@@ -11,6 +11,7 @@ import { Button } from "@/components/ui/button";
 import { ConfirmDialog } from "@/components/common/ConfirmDialog";
 import { ArrowRight, Search } from "lucide-react";
 import type { Person } from "@/types/person";
+import { PersonPicker } from "@/components/common/PersonPicker";
 
 function CompareField({ label, a, b }: { label: string; a: string | null; b: string | null }) {
   const same = a === b;
@@ -53,8 +54,6 @@ interface Props {
 }
 
 export function PersonCompare({ treeId, personAId, personBId, onMerged }: Props) {
-  const [searchA, setSearchA] = useState("");
-  const [searchB, setSearchB] = useState("");
   const [selectedA, setSelectedA] = useState<string | null>(personAId ?? null);
   const [selectedB, setSelectedB] = useState<string | null>(personBId ?? null);
   const [confirmMerge, setConfirmMerge] = useState<"a-into-b" | "b-into-a" | null>(null);
@@ -63,13 +62,6 @@ export function PersonCompare({ treeId, personAId, personBId, onMerged }: Props)
 
   const personA = selectedA ? persons.find(p => p.id === selectedA) : null;
   const personB = selectedB ? persons.find(p => p.id === selectedB) : null;
-
-  const filterPersons = (q: string, excludeId: string | null) => {
-    if (q.trim().length < 1) return [];
-    return persons
-      .filter(p => p.id !== excludeId && getFullName(p).toLowerCase().includes(q.toLowerCase()))
-      .slice(0, 6);
-  };
 
   const mergeMut = useTreeMutation(treeId, {
     mutationFn: ({ keeperId, duplicateId }: { keeperId: string; duplicateId: string }) =>
@@ -96,54 +88,30 @@ export function PersonCompare({ treeId, personAId, personBId, onMerged }: Props)
           {personA ? (
             <div className="flex items-center justify-between">
               <PersonHeader person={personA} />
-              <button onClick={() => { setSelectedA(null); setSearchA(""); }} className="text-xs text-muted-foreground hover:text-foreground">Change</button>
+              <button onClick={() => setSelectedA(null)} className="text-xs text-muted-foreground hover:text-foreground">Change</button>
             </div>
           ) : (
-            <div className="relative">
-              <div className="flex items-center gap-1 border rounded-md px-2 bg-background">
-                <Search className="h-3 w-3 text-muted-foreground" />
-                <input value={searchA} onChange={e => setSearchA(e.target.value)} placeholder="Search person A…"
-                  className="h-8 w-full bg-transparent text-sm outline-none placeholder:text-muted-foreground" />
-              </div>
-              {searchA.trim() && (
-                <div className="absolute z-50 mt-1 w-full rounded-lg border bg-popover shadow-lg overflow-hidden">
-                  {filterPersons(searchA, selectedB).map(p => (
-                    <button key={p.id} className="flex w-full items-center gap-2 px-3 py-1.5 text-sm text-left hover:bg-muted transition-colors"
-                      onClick={() => { setSelectedA(p.id); setSearchA(""); }}>
-                      <span className="font-medium truncate">{getFullName(p)}</span>
-                      {p.birth_date && <span className="text-xs text-muted-foreground ml-auto">b. {p.birth_date.slice(0, 4)}</span>}
-                    </button>
-                  ))}
-                </div>
-              )}
-            </div>
+            <PersonPicker
+              persons={persons.filter(p => p.id !== selectedB)}
+              onSelect={p => { if (p) setSelectedA(p.id); }}
+              icon={<Search className="h-3 w-3 text-muted-foreground" />}
+              placeholder="Search person A…"
+            />
           )}
         </div>
         <div className="space-y-1">
           {personB ? (
             <div className="flex items-center justify-between">
               <PersonHeader person={personB} />
-              <button onClick={() => { setSelectedB(null); setSearchB(""); }} className="text-xs text-muted-foreground hover:text-foreground">Change</button>
+              <button onClick={() => setSelectedB(null)} className="text-xs text-muted-foreground hover:text-foreground">Change</button>
             </div>
           ) : (
-            <div className="relative">
-              <div className="flex items-center gap-1 border rounded-md px-2 bg-background">
-                <Search className="h-3 w-3 text-muted-foreground" />
-                <input value={searchB} onChange={e => setSearchB(e.target.value)} placeholder="Search person B…"
-                  className="h-8 w-full bg-transparent text-sm outline-none placeholder:text-muted-foreground" />
-              </div>
-              {searchB.trim() && (
-                <div className="absolute z-50 mt-1 w-full rounded-lg border bg-popover shadow-lg overflow-hidden">
-                  {filterPersons(searchB, selectedA).map(p => (
-                    <button key={p.id} className="flex w-full items-center gap-2 px-3 py-1.5 text-sm text-left hover:bg-muted transition-colors"
-                      onClick={() => { setSelectedB(p.id); setSearchB(""); }}>
-                      <span className="font-medium truncate">{getFullName(p)}</span>
-                      {p.birth_date && <span className="text-xs text-muted-foreground ml-auto">b. {p.birth_date.slice(0, 4)}</span>}
-                    </button>
-                  ))}
-                </div>
-              )}
-            </div>
+            <PersonPicker
+              persons={persons.filter(p => p.id !== selectedA)}
+              onSelect={p => { if (p) setSelectedB(p.id); }}
+              icon={<Search className="h-3 w-3 text-muted-foreground" />}
+              placeholder="Search person B…"
+            />
           )}
         </div>
       </div>

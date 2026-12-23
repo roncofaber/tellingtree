@@ -14,7 +14,6 @@ import {
 import { PageHeader } from "@/components/common/PageHeader";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
-import { Label } from "@/components/ui/label";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
@@ -33,6 +32,9 @@ import {
   Users, Trees, Mail, ShieldCheck, Clock, MoreHorizontal,
   Globe, Lock, User as UserIcon, ScrollText,
 } from "lucide-react";
+import { Pagination } from "@/components/common/Pagination";
+import { usePagination } from "@/hooks/usePagination";
+import { FormField } from "@/components/common/FormField";
 
 // ── Overview tab ──────────────────────────────────────────────────────────────
 
@@ -93,8 +95,6 @@ function UsersTab() {
 
   const [search,        setSearch]        = useState("");
   const [statusFilter,  setStatusFilter]  = useState<"all" | "pending" | "active" | "superadmin">("all");
-  const [page,          setPage]          = useState(0);
-  const PAGE_SIZE = 25;
   const [rejectTarget,  setRejectTarget]  = useState<{ id: string; username: string } | null>(null);
   const [deleteTarget,  setDeleteTarget]  = useState<{ id: string; username: string } | null>(null);
   const [promoteTarget, setPromoteTarget] = useState<{ id: string; username: string } | null>(null);
@@ -137,8 +137,7 @@ function UsersTab() {
   });
 
   const pendingCount = (users ?? []).filter(u => !u.is_approved).length;
-  const totalPages   = Math.ceil(filtered.length / PAGE_SIZE);
-  const paginated    = filtered.slice(page * PAGE_SIZE, (page + 1) * PAGE_SIZE);
+  const { pageItems, ...paging } = usePagination(filtered, 25, `${search}|${statusFilter}`);
 
   if (isLoading) return <TableRowsSkeleton rows={8} />;
 
@@ -149,12 +148,12 @@ function UsersTab() {
         <Input
           placeholder="Search by name, username or email…"
           value={search}
-          onChange={e => { setSearch(e.target.value); setPage(0); }}
+          onChange={e => setSearch(e.target.value)}
           className="h-8 w-full sm:w-64"
         />
         <div className="flex gap-1 flex-wrap">
           {(["all", "pending", "active", "superadmin"] as const).map(f => (
-            <button key={f} onClick={() => { setStatusFilter(f); setPage(0); }}
+            <button key={f} onClick={() => setStatusFilter(f)}
               className={`text-xs px-2.5 py-1 rounded-md border transition-colors ${statusFilter === f ? "bg-primary text-primary-foreground border-primary" : "bg-card text-muted-foreground border-border hover:bg-muted"}`}>
               {f === "all"     ? `All (${users?.length ?? 0})`
                : f === "pending"  ? `Pending${pendingCount > 0 ? ` (${pendingCount})` : ""}`
@@ -180,7 +179,7 @@ function UsersTab() {
               </TableRow>
             </TableHeader>
             <TableBody>
-              {paginated.map(u => {
+              {pageItems.map(u => {
                 const isPending = !u.is_approved;
                 return (
                   <TableRow key={u.id} className={isPending ? "bg-amber-500/5" : ""}>
@@ -270,18 +269,7 @@ function UsersTab() {
         </div>
       </div>
 
-      {/* Pagination */}
-      {totalPages > 1 && (
-        <div className="flex items-center justify-between shrink-0 px-1">
-          <span className="text-xs text-muted-foreground">Page {page + 1} of {totalPages} · {filtered.length} users</span>
-          <div className="flex gap-1">
-            <Button variant="outline" size="sm" className="h-7 px-2 text-xs" disabled={page === 0} onClick={() => setPage(0)}>«</Button>
-            <Button variant="outline" size="sm" className="h-7 px-2 text-xs" disabled={page === 0} onClick={() => setPage(p => p - 1)}>‹ Prev</Button>
-            <Button variant="outline" size="sm" className="h-7 px-2 text-xs" disabled={page >= totalPages - 1} onClick={() => setPage(p => p + 1)}>Next ›</Button>
-            <Button variant="outline" size="sm" className="h-7 px-2 text-xs" disabled={page >= totalPages - 1} onClick={() => setPage(totalPages - 1)}>»</Button>
-          </div>
-        </div>
-      )}
+      <Pagination {...paging}><span className="text-xs text-muted-foreground">{filtered.length} users</span></Pagination>
 
       {/* Password reset link dialog */}
       <Dialog open={!!resetUrl} onOpenChange={(o) => { if (!o) setResetUrl(null); }}>
@@ -428,19 +416,16 @@ function InvitesTab() {
         <CardContent>
           <form onSubmit={(e: FormEvent) => { e.preventDefault(); createMut.mutate(); }} className="space-y-3">
             <div className="grid grid-cols-1 md:grid-cols-3 gap-3">
-              <div className="space-y-1.5 md:col-span-2">
-                <Label className="text-xs">Email <span className="text-muted-foreground">(optional — locks invite to this address)</span></Label>
+              <FormField label={<>Email <span className="text-muted-foreground">(optional — locks invite to this address)</span></>} small className="space-y-1.5 md:col-span-2">
                 <Input type="email" value={inviteEmail} onChange={(e) => setInviteEmail(e.target.value)} placeholder="cousin@example.com" />
-              </div>
-              <div className="space-y-1.5">
-                <Label className="text-xs">Expires in (days)</Label>
+              </FormField>
+              <FormField label="Expires in (days)" small className="space-y-1.5">
                 <Input type="number" min={1} max={365} value={inviteDays} onChange={(e) => setInviteDays(Number(e.target.value) || 7)} />
-              </div>
+              </FormField>
             </div>
-            <div className="space-y-1.5">
-              <Label className="text-xs">Note <span className="text-muted-foreground">(only visible to admins)</span></Label>
+            <FormField label={<>Note <span className="text-muted-foreground">(only visible to admins)</span></>} small className="space-y-1.5">
               <Input value={inviteNote} onChange={(e) => setInviteNote(e.target.value)} placeholder="e.g. Aunt Mary" />
-            </div>
+            </FormField>
             <Button type="submit" size="sm" disabled={createMut.isPending}>
               {createMut.isPending ? "Creating…" : "Generate & copy link"}
             </Button>

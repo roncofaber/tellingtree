@@ -21,7 +21,6 @@ import "family-chart/styles/family-chart.css";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
-import { Label } from "@/components/ui/label";
 import { Textarea } from "@/components/ui/textarea";
 import { Dialog, DialogContent, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
@@ -35,6 +34,10 @@ import { PlacesManageTab } from "@/components/tree/PlacesManageTab";
 import { TreeHealthTab } from "@/components/tree/TreeHealthTab";
 import { TreeIcon } from "@/components/tree/TreeIcon";
 import { TreeIconPicker } from "@/components/tree/TreeIconPicker";
+import { PersonPicker } from "@/components/common/PersonPicker";
+import { getFullName } from "@/lib/person";
+import { Field } from "@base-ui/react/field";
+import { FormField, FormGroup } from "@/components/common/FormField";
 
 const PREVIEW_DATA: f3.Data = [
   { id: "gf", data: { gender: "M", _gender: "male", "first name": "James", "last name": "Smith", nickname: "", birthday: "1935–2010" }, rels: { spouses: ["gm"], children: ["dad", "aunt"], parents: [] } },
@@ -165,7 +168,6 @@ export function TreeManagePage() {
 
   // Graph settings (localStorage, keyed by UUID)
   const [graphSettings, setGraphSettings] = useState(() => loadGraphSettings(treeId ?? ""));
-  const [rootSearch, setRootSearch] = useState("");
 
   const [settingsTreeId, setSettingsTreeId] = useState(treeId);
   if (treeId && treeId !== settingsTreeId) {
@@ -290,11 +292,10 @@ export function TreeManagePage() {
             <CardContent>
               {editMode ? (
                 <div className="space-y-4">
-                  <div className="space-y-1.5"><Label className="text-xs font-medium">Name</Label><Input value={name} onChange={(e) => setName(e.target.value)} /></div>
-                  <div className="space-y-1.5"><Label className="text-xs font-medium">Description</Label><Textarea value={desc} onChange={(e) => setDesc(e.target.value)} rows={3} placeholder="A short description of this tree…" /></div>
-                  <div className="space-y-1.5"><Label className="text-xs font-medium">Icon</Label><TreeIconPicker value={icon} onChange={setIcon} /></div>
-                  <div className="space-y-1.5">
-                    <Label className="text-xs font-medium">URL slug</Label>
+                  <FormField label="Name" small className="space-y-1.5"><Input value={name} onChange={(e) => setName(e.target.value)} /></FormField>
+                  <FormField label="Description" small className="space-y-1.5"><Textarea value={desc} onChange={(e) => setDesc(e.target.value)} rows={3} placeholder="A short description of this tree…" /></FormField>
+                  <FormGroup label="Icon" small className="space-y-1.5"><TreeIconPicker value={icon} onChange={setIcon} /></FormGroup>
+                  <FormField label="URL slug" small className="space-y-1.5">
                     <Input
                       value={slug}
                       onChange={(e) => setSlug(e.target.value.toLowerCase().replace(/[^a-z0-9-]/g, "-").replace(/-+/g, "-"))}
@@ -305,7 +306,7 @@ export function TreeManagePage() {
                       Used in the URL: <span className="font-mono">/trees/{slug || "…"}</span>
                       {slug && slug !== tree?.slug && <span className="text-amber-600"> · existing links will break</span>}
                     </p>
-                  </div>
+                  </FormField>
                   {updateMut.error && <p className="text-sm text-destructive">{getErrorMessage(updateMut.error)}</p>}
                   <div className="flex gap-2 pt-1">
                     <Button size="sm" disabled={updateMut.isPending} onClick={() => updateMut.mutate()}>{updateMut.isPending ? "Saving…" : "Save changes"}</Button>
@@ -378,7 +379,7 @@ export function TreeManagePage() {
             <CardContent className="space-y-2">
               {graphSettings.myPersonId && (() => {
                 const me = persons.find(p => p.id === graphSettings.myPersonId);
-                const meName = me ? [me.given_name, me.family_name].filter(Boolean).join(" ") : "Unknown";
+                const meName = me ? getFullName(me) : "Unknown";
                 return (
                   <div className="flex items-center justify-between gap-3 rounded-md border bg-muted/40 px-3 py-2">
                     <div className="text-sm">
@@ -392,37 +393,16 @@ export function TreeManagePage() {
                   </div>
                 );
               })()}
-              <Input
+              <PersonPicker
+                persons={persons}
+                onSelect={p => {
+                  if (!p) return;
+                  const u = { ...graphSettings, myPersonId: p.id, defaultRootPersonId: p.id };
+                  setGraphSettings(u); saveGraphSettings(treeId!, u);
+                  toast.success(`You are now ${getFullName(p)}`);
+                }}
                 placeholder={graphSettings.myPersonId ? "Change…" : "Search by name to set as me…"}
-                value={rootSearch}
-                onChange={e => setRootSearch(e.target.value)}
-                className="h-8"
               />
-              {rootSearch && (
-                <div className="border rounded-md max-h-40 overflow-y-auto">
-                  {persons
-                    .filter(p => [p.given_name, p.family_name].join(" ").toLowerCase().includes(rootSearch.toLowerCase()))
-                    .slice(0, 8)
-                    .map(p => {
-                      const pName = [p.given_name, p.family_name].filter(Boolean).join(" ") || "Unnamed";
-                      const year = p.birth_date?.slice(0, 4);
-                      const isSelected = graphSettings.myPersonId === p.id;
-                      return (
-                        <button key={p.id}
-                          className={`flex w-full items-center gap-2 px-3 py-2 text-sm text-left transition-colors ${isSelected ? "bg-primary/10 text-primary" : "hover:bg-muted"}`}
-                          onClick={() => {
-                            const u = { ...graphSettings, myPersonId: p.id, defaultRootPersonId: p.id };
-                            setGraphSettings(u); saveGraphSettings(treeId!, u);
-                            setRootSearch("");
-                            toast.success(`You are now ${pName}`);
-                          }}>
-                          <span className="font-medium truncate">{pName}</span>
-                          {year && <span className="text-xs text-muted-foreground ml-auto">b. {year}</span>}
-                        </button>
-                      );
-                    })}
-                </div>
-              )}
               <p className="text-xs text-muted-foreground">Used as the graph's default center and to power @me / @mom / @dad shortcuts in stories.</p>
             </CardContent>
           </Card>
@@ -525,36 +505,16 @@ export function TreeManagePage() {
                   <div className="space-y-2">
                     <h3 className="text-xs font-semibold uppercase tracking-wide text-muted-foreground">Navigation</h3>
                     <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 sm:gap-4">
-                      <div className="space-y-1">
-                        <Label className="text-xs">Center person</Label>
-                        <Input placeholder="Search…" value={rootSearch} onChange={e => setRootSearch(e.target.value)} className="h-7 text-xs" />
-                        {rootSearch && (
-                          <ul className="border rounded-md max-h-32 overflow-y-auto text-xs">
-                            {persons
-                              .filter(p => [p.given_name, p.family_name].join(" ").toLowerCase().includes(rootSearch.toLowerCase()))
-                              .slice(0, 6)
-                              .map(p => {
-                                const pName = [p.given_name, p.family_name].filter(Boolean).join(" ") || "Unnamed";
-                                return (
-                                  <li key={p.id} className={`px-2 py-1.5 cursor-pointer hover:bg-muted ${graphSettings.defaultRootPersonId === p.id ? "bg-primary/10 font-medium" : ""}`}
-                                    onClick={() => { const u = { ...graphSettings, defaultRootPersonId: p.id }; setGraphSettings(u); saveGraphSettings(treeId!, u); setRootSearch(""); }}>
-                                    {pName}
-                                  </li>
-                                );
-                              })}
-                          </ul>
-                        )}
-                        {graphSettings.defaultRootPersonId && (
-                          <div className="flex items-center gap-1">
-                            <span className="text-xs text-muted-foreground truncate">
-                              {(() => { const p = persons.find(p => p.id === graphSettings.defaultRootPersonId); return p ? [p.given_name, p.family_name].filter(Boolean).join(" ") : "—"; })()}
-                            </span>
-                            <button className="text-xs text-primary hover:underline" onClick={() => { const u = { ...graphSettings, defaultRootPersonId: null }; setGraphSettings(u); saveGraphSettings(treeId!, u); }}>clear</button>
-                          </div>
-                        )}
-                      </div>
-                      <div className="space-y-1">
-                        <Label className="text-xs">Default depth</Label>
+                      <FormField label="Center person" small>
+                        <PersonPicker
+                          persons={persons}
+                          value={graphSettings.defaultRootPersonId}
+                          onSelect={p => { const u = { ...graphSettings, defaultRootPersonId: p?.id ?? null }; setGraphSettings(u); saveGraphSettings(treeId!, u); }}
+                          placeholder="Search…"
+                          className="h-7 text-xs md:text-xs"
+                        />
+                      </FormField>
+                      <FormGroup label="Default depth" small>
                         <div className="flex items-center gap-1">
                           {[1,2,3,4,5,6,0].map(d => (
                             <button key={d} className={`w-6 h-6 rounded text-xs font-medium transition-colors ${graphSettings.maxDepth===d?"bg-primary text-primary-foreground":"bg-muted hover:bg-muted/80"}`}
@@ -563,7 +523,7 @@ export function TreeManagePage() {
                             </button>
                           ))}
                         </div>
-                      </div>
+                      </FormGroup>
                     </div>
                   </div>
 
@@ -573,24 +533,21 @@ export function TreeManagePage() {
                   <div className="space-y-2">
                     <h3 className="text-xs font-semibold uppercase tracking-wide text-muted-foreground">Layout</h3>
                     <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
-                      <div className="space-y-0.5">
-                        <Label className="text-xs">Speed</Label>
-                        <input type="range" min="200" max="1500" step="100" value={layout.transitionTime}
+                      <FormField label="Speed" small className="space-y-0.5">
+                        <Field.Control type="range" min="200" max="1500" step="100" value={layout.transitionTime}
                           onChange={e => updateLayout({ transitionTime: parseInt(e.target.value) })} className="w-full" />
                         <span className="text-xs text-muted-foreground">{layout.transitionTime}ms</span>
-                      </div>
-                      <div className="space-y-0.5">
-                        <Label className="text-xs">H-spacing</Label>
-                        <input type="range" min="140" max="500" step="20" value={layout.cardXSpacing}
+                      </FormField>
+                      <FormField label="H-spacing" small className="space-y-0.5">
+                        <Field.Control type="range" min="140" max="500" step="20" value={layout.cardXSpacing}
                           onChange={e => updateLayout({ cardXSpacing: parseInt(e.target.value) })} className="w-full" />
                         <span className="text-xs text-muted-foreground">{layout.cardXSpacing < 180 ? `overlap ${180 - layout.cardXSpacing}px` : `${layout.cardXSpacing - 180}px gap`}</span>
-                      </div>
-                      <div className="space-y-0.5">
-                        <Label className="text-xs">V-spacing</Label>
-                        <input type="range" min="100" max="300" step="25" value={layout.cardYSpacing}
+                      </FormField>
+                      <FormField label="V-spacing" small className="space-y-0.5">
+                        <Field.Control type="range" min="100" max="300" step="25" value={layout.cardYSpacing}
                           onChange={e => updateLayout({ cardYSpacing: parseInt(e.target.value) })} className="w-full" />
                         <span className="text-xs text-muted-foreground">{layout.cardYSpacing}px</span>
-                      </div>
+                      </FormField>
                     </div>
                     <div className="flex flex-wrap gap-3">
                       <label className="flex items-center gap-1.5 text-xs">

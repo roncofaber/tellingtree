@@ -1,6 +1,5 @@
-import { useId } from "react";
 import { Input } from "@/components/ui/input";
-import { Label } from "@/components/ui/label";
+import { FormField } from "@/components/common/FormField";
 import { MIN_PASSWORD_SCORE, passwordStrength } from "@/lib/password";
 
 function hint(pw: string): string | null {
@@ -29,16 +28,13 @@ export function PasswordFields({
   onPasswordChange, onConfirmChange,
   disabled, passwordLabel = "Password",
 }: Props) {
-  const id = useId();
   const strength = passwordStrength(password);
   const mismatch = confirm.length > 0 && confirm !== password;
 
   return (
     <>
-      <div className="space-y-1.5">
-        <Label htmlFor={`${id}-password`}>{passwordLabel}</Label>
+      <FormField label={passwordLabel} className="space-y-1.5">
         <Input
-          id={`${id}-password`}
           type="password"
           value={password}
           onChange={(e) => onPasswordChange(e.target.value)}
@@ -59,12 +55,10 @@ export function PasswordFields({
             </p>
           </div>
         )}
-      </div>
+      </FormField>
 
-      <div className="space-y-1.5">
-        <Label htmlFor={`${id}-confirm`}>Confirm password</Label>
+      <FormField label="Confirm password" className="space-y-1.5">
         <Input
-          id={`${id}-confirm`}
           type="password"
           value={confirm}
           onChange={(e) => onConfirmChange(e.target.value)}
@@ -74,7 +68,7 @@ export function PasswordFields({
         {mismatch && (
           <p className="text-xs text-destructive">Passwords don't match.</p>
         )}
-      </div>
+      </FormField>
     </>
   );
 }

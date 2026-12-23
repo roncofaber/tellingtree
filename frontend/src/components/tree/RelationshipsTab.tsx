@@ -1,6 +1,5 @@
 import { useMemo, useState } from "react";
 
-const normalize = (s: string) => s.normalize("NFD").replace(/[̀-ͯ]/g, "").toLowerCase();
 import { Link, useParams } from "react-router-dom";
 import { useQuery } from "@tanstack/react-query";
 import { EMPTY_LIST } from "@/lib/constants";
@@ -10,22 +9,23 @@ import { createRelationship, deleteRelationship, updateRelationship } from "@/ap
 import type { Relationship } from "@/types/relationship";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
-import { Label } from "@/components/ui/label";
 import {
   Dialog, DialogContent, DialogHeader, DialogTitle,
 } from "@/components/ui/dialog";
 import {
   Select, SelectContent, SelectItem, SelectTrigger,
 } from "@/components/ui/select";
-import {
-  Table, TableBody, TableCell, TableHead, TableHeader, TableRow,
-} from "@/components/ui/table";
 import { LoadingSpinner } from "@/components/common/LoadingSpinner";
 import { ConfirmDialog } from "@/components/common/ConfirmDialog";
 import { FlexDateInput } from "@/components/common/FlexDateInput";
 import { NO_DATE, toFlexDate, type FlexDate } from "@/lib/dates";
-import { usePage } from "@/hooks/usePage";
+import { usePagination } from "@/hooks/usePagination";
 import { EditIcon, DeleteIcon } from "@/components/common/ActionIcons";
+import { PersonPicker } from "@/components/common/PersonPicker";
+import { Pagination } from "@/components/common/Pagination";
+import { ScrollTable } from "@/components/common/ScrollTable";
+import { getFullName, normalizeText } from "@/lib/person";
+import { FormField, FormGroup } from "@/components/common/FormField";
 
 interface Props {
   treeId: string;
@@ -50,17 +50,16 @@ function EditRelDialog({ rel, treeId, onClose }: { rel: Relationship | null; tre
       <DialogContent>
         <DialogHeader><DialogTitle>Edit Relationship</DialogTitle></DialogHeader>
         <form onSubmit={e => { e.preventDefault(); mut.mutate(); }} className="space-y-4">
-          <div className="space-y-2">
-            <Label>Type</Label>
+          <FormField label="Type">
             <Select value={relType} onValueChange={v => { if (v !== null) setRelType(v); }}>
               <SelectTrigger className="w-full"><span className={relType ? undefined : "text-muted-foreground"}>{(TYPE_LABELS[relType] ?? relType) || "Select type"}</span></SelectTrigger>
               <SelectContent><SelectItem value="parent">Parent</SelectItem><SelectItem value="spouse">Spouse</SelectItem><SelectItem value="partner">Partner</SelectItem></SelectContent>
             </Select>
-          </div>
+          </FormField>
           {ROMANTIC_TYPES.has(relType) && (
             <div className="space-y-3">
-              <div className="space-y-2"><Label className="text-xs">Start Date</Label><FlexDateInput {...start} onChange={(date, precision) => setStart({ date, precision })} /></div>
-              <div className="space-y-2"><Label className="text-xs">End Date</Label><FlexDateInput {...end} onChange={(date, precision) => setEnd({ date, precision })} /></div>
+              <FormGroup label="Start Date" small className="space-y-2"><FlexDateInput {...start} onChange={(date, precision) => setStart({ date, precision })} /></FormGroup>
+              <FormGroup label="End Date" small className="space-y-2"><FlexDateInput {...end} onChange={(date, precision) => setEnd({ date, precision })} /></FormGroup>
             </div>
           )}
           <div className="flex gap-2">
@@ -89,17 +88,16 @@ export function RelationshipsTab({ treeId }: Props) {
   const { data: persons = EMPTY_LIST } = useQuery(personsQuery(treeId));
 
   const [search, setSearch] = useState("");
-  const PAGE_SIZE = 50;
 
   const personName = (id: string) => {
     const p = persons.find((p) => p.id === id);
     return p
-      ? [p.given_name, p.family_name].filter(Boolean).join(" ") || "Unnamed"
+      ? getFullName(p)
       : id.slice(0, 8);
   };
 
   const displayedRels = useMemo(() => {
-    const q = normalize(search.trim());
+    const q = normalizeText(search.trim());
     // Deduplicate: the API auto-creates inverse records (parent↔child, spouse↔spouse).
     // "child" records are always paired with a "parent" record — drop them first so
     // the dedup never has to guess which direction survives. Then collapse symmetric
@@ -116,7 +114,7 @@ export function RelationshipsTab({ treeId }: Props) {
     return deduped
       .filter((r) => PRIMARY_TYPES.has(r.relationship_type))
       .filter((r) => typeFilter === "all" || r.relationship_type === typeFilter)
-      .filter((r) => !q || normalize(personName(r.person_a_id)).includes(q) || normalize(personName(r.person_b_id)).includes(q))
+      .filter((r) => !q || normalizeText(personName(r.person_a_id)).includes(q) || normalizeText(personName(r.person_b_id)).includes(q))
       .sort((a, b) => {
         const cmp = personName(a.person_a_id).localeCompare(personName(b.person_a_id));
         return cmp !== 0 ? cmp : personName(a.person_b_id).localeCompare(personName(b.person_b_id));
@@ -150,9 +148,11 @@ export function RelationshipsTab({ treeId }: Props) {
   const [confirmDeleteId, setConfirmDeleteId] = useState<string | null>(null);
 
   const isFormValid = personA && personB && personA !== personB && relType.length > 0;
-  const totalPages = Math.ceil(displayedRels.length / PAGE_SIZE);
-  const [page, setPage] = usePage(`${typeFilter}|${search}`, totalPages);
-  const paginated = displayedRels.slice(page * PAGE_SIZE, (page + 1) * PAGE_SIZE);
+  const { pageItems, ...paging } = usePagination(displayedRels, 50, `${typeFilter}|${search}`);
+
+  const personLink = (id: string) => (
+    <Link to={`/trees/${treeSlug}/people/${id}`} className="text-sm text-primary hover:underline font-medium">{personName(id)}</Link>
+  );
 
   if (isLoading) return <LoadingSpinner />;
 
@@ -186,26 +186,11 @@ export function RelationshipsTab({ treeId }: Props) {
               }}
               className="space-y-4"
             >
-              <div className="space-y-2">
-                <Label>Person A</Label>
-                <Select value={personA} onValueChange={(v) => { if (v !== null) setPersonA(v); }}>
-                  <SelectTrigger className="w-full">
-                    <span className={personA ? undefined : "text-muted-foreground"}>
-                      {personA ? personName(personA) : "Select person"}
-                    </span>
-                  </SelectTrigger>
-                  <SelectContent>
-                    {persons.map((p) => (
-                      <SelectItem key={p.id} value={p.id}>
-                        {[p.given_name, p.family_name].filter(Boolean).join(" ") || "Unnamed"}
-                      </SelectItem>
-                    ))}
-                  </SelectContent>
-                </Select>
-              </div>
+              <FormField label="Person A">
+                <PersonPicker persons={persons} value={personA || null} onSelect={p => setPersonA(p?.id ?? "")} placeholder="Select person" />
+              </FormField>
 
-              <div className="space-y-2">
-                <Label>Relationship</Label>
+              <FormField label="Relationship">
                 <Select value={relType} onValueChange={(v) => { if (v !== null) setRelType(v); }}>
                   <SelectTrigger className="w-full">
                     <span className={relType ? undefined : "text-muted-foreground"}>
@@ -222,40 +207,22 @@ export function RelationshipsTab({ treeId }: Props) {
                     <SelectItem value="partner">Partner (mutual)</SelectItem>
                   </SelectContent>
                 </Select>
-              </div>
+              </FormField>
 
               {ROMANTIC_TYPES.has(relType) && (
                 <div className="space-y-3">
-                  <div className="space-y-2">
-                    <Label>Start Date</Label>
+                  <FormGroup label="Start Date">
                     <FlexDateInput {...startDate} onChange={(date, precision) => setStartDate({ date, precision })} />
-                  </div>
-                  <div className="space-y-2">
-                    <Label>End Date <span className="text-muted-foreground text-xs">(if ended)</span></Label>
+                  </FormGroup>
+                  <FormGroup label={<>End Date <span className="text-muted-foreground text-xs">(if ended)</span></>}>
                     <FlexDateInput {...endDate} onChange={(date, precision) => setEndDate({ date, precision })} />
-                  </div>
+                  </FormGroup>
                 </div>
               )}
 
-              <div className="space-y-2">
-                <Label>Person B</Label>
-                <Select value={personB} onValueChange={(v) => { if (v !== null) setPersonB(v); }}>
-                  <SelectTrigger className="w-full">
-                    <span className={personB ? undefined : "text-muted-foreground"}>
-                      {personB ? personName(personB) : "Select person"}
-                    </span>
-                  </SelectTrigger>
-                  <SelectContent>
-                    {persons
-                      .filter((p) => p.id !== personA)
-                      .map((p) => (
-                        <SelectItem key={p.id} value={p.id}>
-                          {[p.given_name, p.family_name].filter(Boolean).join(" ") || "Unnamed"}
-                        </SelectItem>
-                      ))}
-                  </SelectContent>
-                </Select>
-              </div>
+              <FormField label="Person B">
+                <PersonPicker persons={persons.filter(p => p.id !== personA)} value={personB || null} onSelect={p => setPersonB(p?.id ?? "")} placeholder="Select person" />
+              </FormField>
 
               <Button type="submit" className="w-full" disabled={createMut.isPending || !isFormValid}>
                 {createMut.isPending ? "Adding..." : "Add"}
@@ -265,88 +232,36 @@ export function RelationshipsTab({ treeId }: Props) {
         </Dialog>
       </div>
 
-      <div className="border rounded-lg flex flex-col min-h-0 flex-1">
-        <Table className="table-fixed">
-          <colgroup>
-            <col className="w-[30%]" />
-            <col className="hidden sm:table-column w-[15%]" />
-            <col className="w-[30%]" />
-            <col className="hidden md:table-column w-[15%]" />
-            <col className="w-[10%]" />
-          </colgroup>
-          <TableHeader className="bg-muted/50">
-            <TableRow>
-              <TableHead>Person A</TableHead>
-              <TableHead className="hidden sm:table-cell">Type</TableHead>
-              <TableHead>Person B</TableHead>
-              <TableHead className="hidden md:table-cell">Period</TableHead>
-              <TableHead>Actions</TableHead>
-            </TableRow>
-          </TableHeader>
-        </Table>
-        <div className="overflow-auto flex-1 min-h-0">
-        <Table className="table-fixed">
-          <colgroup>
-            <col className="w-[30%]" />
-            <col className="hidden sm:table-column w-[15%]" />
-            <col className="w-[30%]" />
-            <col className="hidden md:table-column w-[15%]" />
-            <col className="w-[10%]" />
-          </colgroup>
-          <TableBody>
-            {paginated.map((rel) => {
-              const dateRange = rel.start_date || rel.end_date
-                ? `${rel.start_date?.slice(0, 4) ?? "?"} – ${rel.end_date ? rel.end_date.slice(0, 4) : "present"}`
-                : null;
-              return (
-                <TableRow key={rel.id}>
-                  <TableCell className="truncate">
-                    <Link to={`/trees/${treeSlug}/people/${rel.person_a_id}`} className="text-sm text-primary hover:underline font-medium">
-                      {personName(rel.person_a_id)}
-                    </Link>
-                  </TableCell>
-                  <TableCell className="text-sm hidden sm:table-cell">
-                    {TYPE_LABELS[rel.relationship_type] ?? rel.relationship_type}
-                    {rel.relationship_type === "parent" ? " →" : " ↔"}
-                  </TableCell>
-                  <TableCell className="truncate">
-                    <Link to={`/trees/${treeSlug}/people/${rel.person_b_id}`} className="text-sm text-primary hover:underline font-medium">
-                      {personName(rel.person_b_id)}
-                    </Link>
-                  </TableCell>
-                  <TableCell className="text-muted-foreground text-sm hidden md:table-cell">{dateRange ?? "—"}</TableCell>
-                  <TableCell>
-                    <div className="flex gap-1.5">
-                      <EditIcon onClick={() => setEditing(rel)} />
-                      <DeleteIcon onClick={() => setConfirmDeleteId(rel.id)} disabled={deleteMut.isPending} />
-                    </div>
-                  </TableCell>
-                </TableRow>
-              );
-            })}
-            {displayedRels.length === 0 && (
-              <TableRow>
-                <TableCell colSpan={5} className="text-center text-muted-foreground py-8">
-                  No relationships yet. Use the graph tab to add people in context.
-                </TableCell>
-              </TableRow>
-            )}
-          </TableBody>
-        </Table>
-        </div>
-      </div>
+      <ScrollTable
+        items={pageItems}
+        rowKey={rel => rel.id}
+        emptyMessage="No relationships yet. Use the graph tab to add people in context."
+        columns={[
+          { header: "Person A", width: "w-[30%]", className: "truncate", cell: rel => personLink(rel.person_a_id) },
+          {
+            header: "Type", width: "w-[15%]", from: "sm", className: "text-sm",
+            cell: rel => `${TYPE_LABELS[rel.relationship_type] ?? rel.relationship_type} ${rel.relationship_type === "parent" ? "→" : "↔"}`,
+          },
+          { header: "Person B", width: "w-[30%]", className: "truncate", cell: rel => personLink(rel.person_b_id) },
+          {
+            header: "Period", width: "w-[15%]", from: "md", className: "text-muted-foreground text-sm",
+            cell: rel => rel.start_date || rel.end_date
+              ? `${rel.start_date?.slice(0, 4) ?? "?"} – ${rel.end_date ? rel.end_date.slice(0, 4) : "present"}`
+              : "—",
+          },
+          {
+            header: "Actions", width: "w-[10%]",
+            cell: rel => (
+              <div className="flex gap-1.5">
+                <EditIcon onClick={() => setEditing(rel)} />
+                <DeleteIcon onClick={() => setConfirmDeleteId(rel.id)} disabled={deleteMut.isPending} />
+              </div>
+            ),
+          },
+        ]}
+      />
 
-      {totalPages > 1 && (
-        <div className="flex items-center justify-between shrink-0 px-1">
-          <span className="text-xs text-muted-foreground">Page {page + 1} of {totalPages}</span>
-          <div className="flex gap-1">
-            <Button variant="outline" size="sm" className="h-7 px-2 text-xs" disabled={page === 0} onClick={() => setPage(0)}>«</Button>
-            <Button variant="outline" size="sm" className="h-7 px-2 text-xs" disabled={page === 0} onClick={() => setPage(p => p - 1)}>‹ Prev</Button>
-            <Button variant="outline" size="sm" className="h-7 px-2 text-xs" disabled={page >= totalPages - 1} onClick={() => setPage(p => p + 1)}>Next ›</Button>
-            <Button variant="outline" size="sm" className="h-7 px-2 text-xs" disabled={page >= totalPages - 1} onClick={() => setPage(totalPages - 1)}>»</Button>
-          </div>
-        </div>
-      )}
+      <Pagination {...paging} />
 
       <ConfirmDialog
         open={!!confirmDeleteId}

@@ -1,14 +1,13 @@
-import { useMemo, useState, useCallback, useEffect, useRef, lazy, Suspense } from "react";
+import { useMemo, useState, lazy, Suspense } from "react";
 import { useParams, Link, useNavigate, useLocation } from "react-router-dom";
 import { Users, BookOpen, MapPin, Calendar, Globe, Briefcase, Settings, ImageIcon, Cake, AlertTriangle, Search, UserPlus, PenLine } from "lucide-react";
 import { AddPersonDialog } from "@/components/common/AddPersonDialog";
 import { PageHeader } from "@/components/common/PageHeader";
-import { genderColor, getFullName } from "@/lib/person";
+import { genderColor, getFullName, nameKey, getInitials } from "@/lib/person";
 import { useQuery } from "@tanstack/react-query";
 import { getErrorMessage } from "@/lib/errors";
 import { personCountQuery, personsQuery, relationshipsQuery, storiesQuery, storyCountQuery, treePlaceDetailsQuery, treePlacesQuery, treeQuery } from "@/lib/queries";
 import { EMPTY_LIST } from "@/lib/constants";
-import { searchTree, type SearchResult } from "@/api/trees";
 import { formatFlexDate } from "@/lib/dates";
 import { useTreeRole } from "@/hooks/useTreeRole";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
@@ -19,6 +18,7 @@ import { PlacesMap } from "@/components/tree/PlacesMap";
 import { PeopleTabWrapper } from "@/components/tree/PeopleTabWrapper";
 import { MediaTab }         from "@/components/tree/MediaTab";
 import { useTreeTabShortcuts } from "@/hooks/useKeyboardShortcuts";
+import { TreeSearch } from "@/components/tree/TreeSearch";
 
 const GraphTab  = lazy(() => import("@/components/tree/GraphTab").then(m => ({ default: m.GraphTab })));
 const StoriesTab = lazy(() => import("@/components/tree/StoriesTab").then(m => ({ default: m.StoriesTab })));
@@ -136,7 +136,7 @@ function DashboardTab({ treeId, treeSlug }: { treeId: string; treeSlug: string }
     // Possible duplicates (same name, birth years within 15 years)
     const nameGroups = new Map<string, typeof persons>();
     for (const p of persons) {
-      const key = [p.given_name, p.family_name].filter(Boolean).join(" ").toLowerCase();
+      const key = nameKey(p);
       if (!key) continue;
       if (!nameGroups.has(key)) nameGroups.set(key, []);
       nameGroups.get(key)!.push(p);
@@ -347,7 +347,7 @@ function DashboardTab({ treeId, treeSlug }: { treeId: string; treeSlug: string }
           <div className="flex gap-3 overflow-x-auto pb-1">
             {upcomingBirthdays.map(({ person: p, month, day, turnsAge, daysAway, deceased }) => {
               const name = getFullName(p);
-              const ini = ((p.given_name?.[0] ?? "") + (p.family_name?.[0] ?? "")).toUpperCase() || "?";
+              const ini = getInitials(p);
               const avatarBg = genderColor(p.gender);
               const monthName = new Date(2000, month - 1, 1).toLocaleString(undefined, { month: "short" });
               const isToday = daysAway === 0;
@@ -384,8 +384,8 @@ function DashboardTab({ treeId, treeSlug }: { treeId: string; treeSlug: string }
             : (
               <div className="space-y-0.5">
                 {recentPersons.map((p) => {
-                  const name    = [p.given_name, p.family_name].filter(Boolean).join(" ") || "Unnamed";
-                  const ini     = ((p.given_name?.[0] ?? "") + (p.family_name?.[0] ?? "")).toUpperCase() || "?";
+                  const name    = getFullName(p);
+                  const ini     = getInitials(p);
                   const bdate   = formatFlexDate(p.birth_date, p.birth_date_qualifier, p.birth_date_2, p.birth_date_original, p.birth_date_precision, p.birth_date_2_precision);
                   const added   = new Date(p.created_at).toLocaleDateString();
                   const avatarBg = genderColor(p.gender ?? "unknown");
@@ -497,41 +497,7 @@ export function TreeDetailPage() {
   const { data: personCount } = useQuery(personCountQuery(treeId));
   const { data: storyCount } = useQuery(storyCountQuery(treeId));
 
-  const [searchQuery, setSearchQuery] = useState("");
-  const [searchResults, setSearchResults] = useState<SearchResult[]>([]);
-  const [searchOpen, setSearchOpen] = useState(false);
   const [mobileSearchOpen, setMobileSearchOpen] = useState(false);
-  const mobileSearchRef = useRef<HTMLInputElement>(null);
-  const searchRef = useRef<HTMLDivElement>(null);
-  const searchTimeout = useRef<ReturnType<typeof setTimeout> | null>(null);
-
-  useEffect(() => {
-    function handleClick(e: MouseEvent) {
-      if (searchRef.current && !searchRef.current.contains(e.target as Node)) setSearchOpen(false);
-    }
-    function handleKeydown(e: KeyboardEvent) {
-      if (e.key === "Escape") { setSearchOpen(false); setSearchQuery(""); setMobileSearchOpen(false); }
-    }
-    document.addEventListener("mousedown", handleClick);
-    document.addEventListener("keydown", handleKeydown);
-    return () => {
-      document.removeEventListener("mousedown", handleClick);
-      document.removeEventListener("keydown", handleKeydown);
-    };
-  }, []);
-
-  const handleSearchChange = useCallback((val: string) => {
-    setSearchQuery(val);
-    if (searchTimeout.current) clearTimeout(searchTimeout.current);
-    if (val.trim().length < 2) { setSearchResults([]); setSearchOpen(false); return; }
-    searchTimeout.current = setTimeout(async () => {
-      try {
-        const results = await searchTree(treeSlug!, val.trim());
-        setSearchResults(results);
-        setSearchOpen(results.length > 0);
-      } catch { setSearchResults([]); }
-    }, 300);
-  }, [treeSlug]);
 
   if (isLoading) return <LoadingSpinner />;
   if (error) return <ErrorMessage message={getErrorMessage(error)} />;
@@ -556,42 +522,11 @@ export function TreeDetailPage() {
         actions={
           <>
             {/* Search */}
-            <div ref={searchRef} className="relative hidden sm:block">
-              <div className="flex items-center gap-1.5 border border-input rounded-md px-2.5 bg-background">
-                <Search className="h-4 w-4 text-muted-foreground" />
-                <input
-                  type="text"
-                  value={searchQuery}
-                  onChange={e => handleSearchChange(e.target.value)}
-                  onFocus={() => searchResults.length > 0 && setSearchOpen(true)}
-                  placeholder="Search… (Ctrl+K)"
-                  className="h-9 w-32 sm:w-36 bg-transparent text-sm outline-none placeholder:text-muted-foreground"
-                />
-              </div>
-              {searchOpen && searchResults.length > 0 && (
-                <div className="absolute top-full mt-1 right-0 z-50 w-64 rounded-lg border bg-popover shadow-lg overflow-hidden">
-                  {searchResults.map(r => (
-                    <Link
-                      key={r.id}
-                      to={`${base}/${r.type === "person" ? "people" : "stories"}/${r.id}`}
-                      className="flex items-center gap-2 px-3 py-2 text-sm hover:bg-muted transition-colors"
-                      onClick={() => { setSearchOpen(false); setSearchQuery(""); }}
-                    >
-                      {r.type === "person"
-                        ? <Users className="h-3.5 w-3.5 text-muted-foreground shrink-0" />
-                        : <BookOpen className="h-3.5 w-3.5 text-muted-foreground shrink-0" />
-                      }
-                      <span className="font-medium truncate">{r.label}</span>
-                      {r.detail && <span className="text-xs text-muted-foreground ml-auto shrink-0">{r.detail}</span>}
-                    </Link>
-                  ))}
-                </div>
-              )}
-            </div>
+            <TreeSearch tree={tree} placeholder="Search… (Ctrl+K)" className="hidden sm:flex h-9 w-48 bg-background" />
             <button
               className="sm:hidden shrink-0 flex items-center justify-center h-9 w-9 rounded-md border border-input bg-background hover:bg-accent hover:text-accent-foreground transition-colors"
               title="Search"
-              onClick={() => { setMobileSearchOpen(o => !o); setTimeout(() => mobileSearchRef.current?.focus(), 50); }}
+              onClick={() => setMobileSearchOpen(o => !o)}
             >
               <Search className="h-4 w-4" />
             </button>
@@ -608,44 +543,7 @@ export function TreeDetailPage() {
 
       {/* Mobile search bar */}
       {mobileSearchOpen && (
-        <div className="sm:hidden relative shrink-0" ref={searchRef}>
-          <div className="flex items-center gap-1.5 border border-input rounded-md px-2.5 bg-background">
-            <Search className="h-4 w-4 text-muted-foreground shrink-0" />
-            <input
-              ref={mobileSearchRef}
-              type="text"
-              value={searchQuery}
-              onChange={e => handleSearchChange(e.target.value)}
-              onFocus={() => searchResults.length > 0 && setSearchOpen(true)}
-              placeholder="Search people and stories…"
-              className="h-9 flex-1 bg-transparent text-sm outline-none placeholder:text-muted-foreground"
-            />
-            {searchQuery && (
-              <button onClick={() => { setSearchQuery(""); setSearchResults([]); setSearchOpen(false); }} className="text-muted-foreground hover:text-foreground">
-                ×
-              </button>
-            )}
-          </div>
-          {searchOpen && searchResults.length > 0 && (
-            <div className="absolute top-full mt-1 left-0 right-0 z-50 rounded-lg border bg-popover shadow-lg overflow-hidden">
-              {searchResults.map(r => (
-                <Link
-                  key={r.id}
-                  to={`${base}/${r.type === "person" ? "people" : "stories"}/${r.id}`}
-                  className="flex items-center gap-2 px-3 py-2 text-sm hover:bg-muted transition-colors"
-                  onClick={() => { setSearchOpen(false); setSearchQuery(""); setMobileSearchOpen(false); }}
-                >
-                  {r.type === "person"
-                    ? <Users className="h-3.5 w-3.5 text-muted-foreground shrink-0" />
-                    : <BookOpen className="h-3.5 w-3.5 text-muted-foreground shrink-0" />
-                  }
-                  <span className="font-medium truncate">{r.label}</span>
-                  {r.detail && <span className="text-xs text-muted-foreground ml-auto shrink-0">{r.detail}</span>}
-                </Link>
-              ))}
-            </div>
-          )}
-        </div>
+        <TreeSearch tree={tree} placeholder="Search people and stories…" className="sm:hidden h-9 shrink-0 bg-background" autoFocus onClose={() => setMobileSearchOpen(false)} />
       )}
 
       {/* Tabs */}

@@ -11,6 +11,7 @@ import { LoadingSpinner } from "@/components/common/LoadingSpinner";
 import { ConfirmDialog } from "@/components/common/ConfirmDialog";
 import type { Person } from "@/types/person";
 import type { Story } from "@/types/story";
+import { getFullName } from "@/lib/person";
 
 type DeleteTarget = { kind: "person" | "story"; id: string; label: string };
 
@@ -29,7 +30,7 @@ function PersonDetailDialog({
   restoring: boolean;
   deleting: boolean;
 }) {
-  const name = [person.given_name, person.family_name].filter(Boolean).join(" ") || "Unnamed";
+  const name = getFullName(person);
   const birthFmt = formatFlexDate(person.birth_date, person.birth_date_qualifier, person.birth_date_2, person.birth_date_original, person.birth_date_precision, person.birth_date_2_precision);
   const deathFmt = formatFlexDate(person.death_date, person.death_date_qualifier, person.death_date_2, person.death_date_original, person.death_date_precision, person.death_date_2_precision);
   const deletedAt = person.deleted_at ? new Date(person.deleted_at).toLocaleDateString() : null;
@@ -186,7 +187,7 @@ export function TrashTab({ treeId }: { treeId: string }) {
               </TableHeader>
               <TableBody>
                 {persons.map(p => {
-                  const name = [p.given_name, p.family_name].filter(Boolean).join(" ") || "Unnamed";
+                  const name = getFullName(p);
                   const deletedAt = p.deleted_at ? new Date(p.deleted_at).toLocaleDateString() : "—";
                   return (
                     <TableRow key={p.id}>
@@ -264,7 +265,7 @@ export function TrashTab({ treeId }: { treeId: string }) {
         <PersonDetailDialog
           person={viewPerson}
           onRestore={() => restorePersonMut.mutate(viewPerson.id)}
-          onDelete={() => setDeleteTarget({ kind: "person", id: viewPerson.id, label: [viewPerson.given_name, viewPerson.family_name].filter(Boolean).join(" ") || "Unnamed" })}
+          onDelete={() => setDeleteTarget({ kind: "person", id: viewPerson.id, label: getFullName(viewPerson) })}
           onClose={() => setViewPerson(null)}
           restoring={restorePersonMut.isPending}
           deleting={permDeletePersonMut.isPending}

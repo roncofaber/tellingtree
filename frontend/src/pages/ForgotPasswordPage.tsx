@@ -4,8 +4,8 @@ import { useMutation } from "@tanstack/react-query";
 import { apiClient } from "@/api/client";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
-import { Label } from "@/components/ui/label";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
+import { FormField } from "@/components/common/FormField";
 
 export function ForgotPasswordPage() {
   const [email, setEmail] = useState("");
@@ -45,11 +45,10 @@ export function ForgotPasswordPage() {
         </CardHeader>
         <CardContent>
           <form onSubmit={(e: FormEvent) => { e.preventDefault(); mut.mutate(email); }} className="space-y-4">
-            <div className="space-y-2">
-              <Label>Email</Label>
+            <FormField label="Email">
               <Input type="email" value={email} onChange={(e) => setEmail(e.target.value)}
                 required disabled={mut.isPending} autoFocus />
-            </div>
+            </FormField>
             <Button type="submit" className="w-full" disabled={mut.isPending}>
               {mut.isPending ? "Sending…" : "Send reset link"}
             </Button>

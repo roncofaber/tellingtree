@@ -14,7 +14,6 @@ import { Link } from "react-router-dom";
 import { Plus, X, Pencil, Trash2, Check } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
-import { Label } from "@/components/ui/label";
 import { Badge } from "@/components/ui/badge";
 import { LoadingSpinner } from "@/components/common/LoadingSpinner";
 import { ErrorMessage } from "@/components/common/ErrorMessage";
@@ -25,6 +24,8 @@ import { extractMentionPersonIds } from "@/components/editor/storyContent";
 import { StoryAttachments } from "@/components/tree/StoryAttachments";
 import { StoryRenderer } from "@/components/editor/StoryRenderer";
 import { LocationInput } from "@/components/common/LocationInput";
+import { getFullName } from "@/lib/person";
+import { FormField, FormGroup } from "@/components/common/FormField";
 
 function LinkedPeople({ treeId, treeSlug, personIds }: { treeId: string; treeSlug: string; personIds: string[] }) {
   const { data } = useQuery(personsQuery(treeId));
@@ -35,7 +36,7 @@ function LinkedPeople({ treeId, treeSlug, personIds }: { treeId: string; treeSlu
       <h3 className="text-xs font-semibold uppercase tracking-wide text-muted-foreground">People in this story</h3>
       <div className="flex flex-wrap gap-2">
         {persons.map(p => {
-          const name = [p.given_name, p.family_name].filter(Boolean).join(" ") || "Unnamed";
+          const name = getFullName(p);
           return (
             <Link key={p.id} to={`/trees/${treeSlug}/people/${p.id}`}>
               <Badge variant="secondary" className="hover:bg-primary/10 cursor-pointer">{name}</Badge>
@@ -358,13 +359,11 @@ export function StoryDetailPage() {
           }}
           className="space-y-4"
         >
-          <div className="space-y-2">
-            <Label>Title</Label>
+          <FormField label="Title">
             <Input value={form.title} onChange={(e) => setForm({ ...form, title: e.target.value })} required />
-          </div>
+          </FormField>
 
-          <div className="space-y-2">
-            <Label>Content</Label>
+          <FormGroup label="Content">
             <StoryEditor
               initialContent={story.content}
               onChange={(content) => {
@@ -376,21 +375,18 @@ export function StoryDetailPage() {
               relationships={relationships}
               myPersonId={myPersonId}
             />
-          </div>
+          </FormGroup>
 
           <div className="grid grid-cols-1 sm:grid-cols-3 gap-3 sm:gap-4">
-            <div className="space-y-2">
-              <Label>Start Date</Label>
+            <FormField label="Start Date">
               <Input type="date" value={form.event_date} onChange={(e) => setForm({ ...form, event_date: e.target.value })} />
-            </div>
-            <div className="space-y-2">
-              <Label>End Date</Label>
+            </FormField>
+            <FormField label="End Date">
               <Input type="date" value={form.event_end_date} onChange={(e) => setForm({ ...form, event_end_date: e.target.value })} />
-            </div>
-            <div className="space-y-2">
-              <Label>Location</Label>
+            </FormField>
+            <FormField label="Location">
               <LocationInput value={form.event_location} onChange={(v) => setForm({ ...form, event_location: v })} placeholder="Search for a location…" />
-            </div>
+            </FormField>
           </div>
           <div className="flex gap-2">
             <Button type="submit" disabled={updateMut.isPending}>Save</Button>

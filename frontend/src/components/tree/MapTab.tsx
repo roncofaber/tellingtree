@@ -8,6 +8,8 @@ import { PlacesMap, type StoryMarker, type MapFilters } from "@/components/tree/
 import { LoadingSpinner } from "@/components/common/LoadingSpinner";
 import { MapPin, Search, X, Maximize2, Minimize2, ScanSearch, ChevronDown } from "lucide-react";
 import type { Place } from "@/types/place";
+import { PersonPicker } from "@/components/common/PersonPicker";
+import { getFullName } from "@/lib/person";
 
 export function MapTab({ treeId }: { treeId: string }) {
   const { treeSlug } = useParams<{ treeSlug: string }>();
@@ -19,11 +21,8 @@ export function MapTab({ treeId }: { treeId: string }) {
   const [storyPlaceCache, setStoryPlaceCache] = useState<Map<string, { lat: number; lon: number } | null>>(new Map());
 
   // Person search
-  const [personSearch, setPersonSearch] = useState("");
-  const [searchOpen, setSearchOpen] = useState(false);
   const [highlightPersonId, setHighlightPersonId] = useState<string | null>(null);
   const [highlightPersonName, setHighlightPersonName] = useState<string | null>(null);
-  const searchRef = useRef<HTMLDivElement>(null);
 
   // Fullscreen
   const mapWrapRef = useRef<HTMLDivElement>(null);
@@ -32,14 +31,6 @@ export function MapTab({ treeId }: { treeId: string }) {
   // Legend & fit
   const [legendOpen, setLegendOpen] = useState(true);
   const [fitSignal, setFitSignal] = useState(0);
-
-  useEffect(() => {
-    function handleClick(e: MouseEvent) {
-      if (searchRef.current && !searchRef.current.contains(e.target as Node)) setSearchOpen(false);
-    }
-    document.addEventListener("mousedown", handleClick);
-    return () => document.removeEventListener("mousedown", handleClick);
-  }, []);
 
   useEffect(() => {
     function onChange() { setIsFullscreen(!!document.fullscreenElement); }
@@ -61,14 +52,6 @@ export function MapTab({ treeId }: { treeId: string }) {
   const { data: stories = EMPTY_LIST, isLoading: loadingStories } = useQuery(storiesQuery(treeId));
 
   const geocoded = (placeDetails ?? []).filter(p => p.lat !== null && p.lon !== null);
-
-  const filteredPersons = useMemo(() => {
-    const q = personSearch.trim().toLowerCase();
-    if (!q) return [];
-    return persons
-      .filter(p => [p.given_name, p.family_name].filter(Boolean).join(" ").toLowerCase().includes(q))
-      .slice(0, 8);
-  }, [personSearch, persons]);
 
   // Story location resolving
   const unresolvedLocations = useMemo(() => {
@@ -164,7 +147,7 @@ export function MapTab({ treeId }: { treeId: string }) {
         </div>
 
         {/* Person search */}
-        <div ref={searchRef} className="relative">
+        <div>
           {highlightPersonId ? (
             <div className="flex items-center gap-1.5 text-xs border rounded-md px-2 py-1 bg-emerald-50 text-emerald-700 border-emerald-200">
               <span className="w-2 h-2 rounded-full bg-emerald-500" />
@@ -174,40 +157,14 @@ export function MapTab({ treeId }: { treeId: string }) {
               </button>
             </div>
           ) : (
-            <>
-              <div className="flex items-center gap-1.5 bg-card rounded-md border px-2.5">
-                <Search className="h-4 w-4 text-muted-foreground" />
-                <input
-                  type="text"
-                  value={personSearch}
-                  onChange={e => { setPersonSearch(e.target.value); setSearchOpen(true); }}
-                  onFocus={() => personSearch.trim() && setSearchOpen(true)}
-                  placeholder="Find person…"
-                  className="h-9 w-36 bg-transparent text-sm outline-none placeholder:text-muted-foreground"
-                />
-              </div>
-              {searchOpen && filteredPersons.length > 0 && (
-                <div className="absolute top-full mt-1 right-0 z-50 w-56 rounded-lg border bg-popover shadow-lg overflow-hidden">
-                  {filteredPersons.map(p => {
-                    const name = [p.given_name, p.family_name].filter(Boolean).join(" ") || "Unnamed";
-                    return (
-                      <button
-                        key={p.id}
-                        className="flex w-full items-center gap-2 px-3 py-1.5 text-sm text-left hover:bg-muted transition-colors"
-                        onClick={() => {
-                          setHighlightPersonId(p.id);
-                          setHighlightPersonName(name);
-                          setPersonSearch("");
-                          setSearchOpen(false);
-                        }}
-                      >
-                        <span className="font-medium truncate">{name}</span>
-                      </button>
-                    );
-                  })}
-                </div>
-              )}
-            </>
+            <PersonPicker
+              persons={persons}
+              onSelect={p => { if (p) { setHighlightPersonId(p.id); setHighlightPersonName(getFullName(p)); } }}
+              icon={<Search className="h-4 w-4 text-muted-foreground" />}
+              placeholder="Find person…"
+              className="h-9 w-48 bg-card"
+              align="end"
+            />
           )}
         </div>
       </div>

@@ -7,10 +7,8 @@ import { EMPTY_LIST } from "@/lib/constants";
 import { toast } from "sonner";
 import { createPerson, deletePerson } from "@/api/persons";
 import { createRelationship } from "@/api/relationships";
-import { X } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
-import { Label } from "@/components/ui/label";
 import { Select, SelectContent, SelectItem, SelectTrigger } from "@/components/ui/select";
 import { Dialog, DialogContent, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { Textarea } from "@/components/ui/textarea";
@@ -18,6 +16,9 @@ import { LocationInput } from "@/components/common/LocationInput";
 import { FlexDateInput } from "@/components/common/FlexDateInput";
 import { NO_DATE, type FlexDate } from "@/lib/dates";
 import { QualifierSelect } from "@/components/common/QualifierSelect";
+import { PersonPicker } from "@/components/common/PersonPicker";
+import { getFullName } from "@/lib/person";
+import { FormField, FormGroup } from "@/components/common/FormField";
 
 export type RelativeKind = "child" | "spouse" | "parent" | "sibling";
 
@@ -40,7 +41,6 @@ export function AddPersonDialog({ open, onClose, treeId, relationship }: Props) 
 
   // Link existing person state
   const [linkPersonId, setLinkPersonId] = useState("");
-  const [linkSearch, setLinkSearch] = useState("");
 
   // Create new person state
   const [givenName,    setGivenName]    = useState("");
@@ -128,34 +128,21 @@ export function AddPersonDialog({ open, onClose, treeId, relationship }: Props) 
     });
     if (matches.length === 0) return null;
     const names = matches.slice(0, 3).map(p => {
-      const name = [p.given_name, p.family_name].filter(Boolean).join(" ");
+      const name = getFullName(p);
       const year = p.birth_date?.slice(0, 4);
       return year ? `${name} (b. ${year})` : name;
     });
     return `Similar person${matches.length > 1 ? "s" : ""} already in this tree: ${names.join(", ")}${matches.length > 3 ? ` and ${matches.length - 3} more` : ""}`;
   }, [mode, givenName, familyName, persons]);
 
-  const normalize = (s: string) => s.normalize("NFD").replace(/[̀-ͯ]/g, "").toLowerCase();
-
-  const filteredPersons = useMemo(() => {
-    const q = normalize(linkSearch.trim());
-    if (!q) return [];
-    return persons
-      .filter(p => {
-        const name = [p.given_name, p.family_name].filter(Boolean).join(" ");
-        return normalize(name).includes(q);
-      })
-      .slice(0, 10);
-  }, [persons, linkSearch]);
-
   const personName = (id: string) => {
     const p = persons.find(pp => pp.id === id);
-    return p ? [p.given_name, p.family_name].filter(Boolean).join(" ") || "Unnamed" : id.slice(0, 8);
+    return p ? getFullName(p) : id.slice(0, 8);
   };
 
   const reset = () => {
     setSubmitted(false); setMode("create");
-    setLinkPersonId(""); setLinkSearch("");
+    setLinkPersonId("");
     setGivenName(""); setFamilyName(""); setMaidenName(""); setNickname("");
     setBirthDate(NO_DATE); setBirthDateQ("exact"); setBirthDate2(NO_DATE);
     setBirthLoc(""); setBirthPlaceId(null);
@@ -300,51 +287,9 @@ export function AddPersonDialog({ open, onClose, treeId, relationship }: Props) 
           {mode === "link" ? (
             /* ── Link existing person ── */
             <div className="space-y-3">
-              <div className="space-y-1">
-                <Label className="text-xs">Search person</Label>
-                {linkPersonId ? (
-                  <div className="flex items-center gap-2 h-9 px-3 rounded-md border bg-primary/10 text-primary">
-                    <span className="text-sm font-medium flex-1 truncate">{linkSearch}</span>
-                    <button
-                      type="button"
-                      onClick={() => { setLinkPersonId(""); setLinkSearch(""); }}
-                      className="shrink-0 text-primary/60 hover:text-primary transition-colors"
-                    >
-                      <X className="h-3.5 w-3.5" />
-                    </button>
-                  </div>
-                ) : (
-                  <div className="space-y-1">
-                    <Input
-                      value={linkSearch}
-                      onChange={e => setLinkSearch(e.target.value)}
-                      placeholder="Type a name…"
-                      autoFocus
-                    />
-                    {linkSearch.trim() && (
-                      <div className="rounded-lg border bg-muted/40 overflow-hidden">
-                        {filteredPersons.length === 0 ? (
-                          <p className="text-xs text-muted-foreground text-center py-3">No matches found.</p>
-                        ) : filteredPersons.map(p => {
-                          const name = [p.given_name, p.family_name].filter(Boolean).join(" ") || "Unnamed";
-                          const year = p.birth_date?.slice(0, 4);
-                          return (
-                            <button
-                              key={p.id}
-                              type="button"
-                              onClick={() => { setLinkPersonId(p.id); setLinkSearch(name); }}
-                              className="flex w-full items-center gap-2 px-3 py-2 text-sm text-left hover:bg-muted transition-colors"
-                            >
-                              <span className="font-medium truncate flex-1">{name}</span>
-                              {year && <span className="text-xs text-muted-foreground shrink-0">b. {year}</span>}
-                            </button>
-                          );
-                        })}
-                      </div>
-                    )}
-                  </div>
-                )}
-              </div>
+              <FormField label="Search person" small>
+                <PersonPicker persons={persons} value={linkPersonId || null} onSelect={p => setLinkPersonId(p?.id ?? "")} placeholder="Type a name…" autoFocus />
+              </FormField>
               {submitted && !linkPersonId && <p className="text-xs text-destructive">Select a person to link.</p>}
             </div>
           ) : (
@@ -353,16 +298,14 @@ export function AddPersonDialog({ open, onClose, treeId, relationship }: Props) 
               <fieldset className="space-y-2">
                 <legend className="text-xs font-semibold uppercase tracking-wide text-muted-foreground">Names</legend>
                 <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
-                  <div className="space-y-1">
-                    <Label className="text-xs">First Name</Label>
+                  <FormField label="First Name" small>
                     <Input value={givenName} onChange={(e) => setGivenName(e.target.value)} autoFocus className={fieldBorder("givenName")} />
-                  </div>
-                  <div className="space-y-1">
-                    <Label className="text-xs">Last Name</Label>
+                  </FormField>
+                  <FormField label="Last Name" small>
                     <Input value={familyName} onChange={(e) => setFamilyName(e.target.value)} className={fieldBorder("familyName")} />
-                  </div>
-                  <div className="space-y-1"><Label className="text-xs">Maiden / Birth Name</Label><Input value={maidenName} onChange={(e) => setMaidenName(e.target.value)} placeholder="Birth surname" /></div>
-                  <div className="space-y-1"><Label className="text-xs">Nickname</Label><Input value={nickname} onChange={(e) => setNickname(e.target.value)} placeholder='"Bud"' /></div>
+                  </FormField>
+                  <FormField label="Maiden / Birth Name" small><Input value={maidenName} onChange={(e) => setMaidenName(e.target.value)} placeholder="Birth surname" /></FormField>
+                  <FormField label="Nickname" small><Input value={nickname} onChange={(e) => setNickname(e.target.value)} placeholder='"Bud"' /></FormField>
                 </div>
                 {submitted && !hasName && <p className="text-xs text-destructive">At least a given name or family name is required.</p>}
                 {duplicateWarning && <p className="text-xs text-amber-600 bg-amber-50 dark:bg-amber-950/30 border border-amber-200 dark:border-amber-800 rounded px-2 py-1.5">{duplicateWarning}</p>}
@@ -370,15 +313,14 @@ export function AddPersonDialog({ open, onClose, treeId, relationship }: Props) 
 
               <fieldset className="space-y-2">
                 <legend className="text-xs font-semibold uppercase tracking-wide text-muted-foreground">Dates & Places</legend>
-                <div className="space-y-1">
-                  <Label className="text-xs">Birth Date</Label>
+                <FormGroup label="Birth Date" small>
                   <div className="flex gap-2">
                     <QualifierSelect value={birthDateQ} onChange={setBirthDateQ} />
                     <FlexDateInput {...birthDate} onChange={(date, precision) => setBirthDate({ date, precision })} />
                   </div>
                   {birthDateQ === "between" && <FlexDateInput {...birthDate2} onChange={(date, precision) => setBirthDate2({ date, precision })} />}
-                </div>
-                <div className="space-y-1"><Label className="text-xs">Birth Location</Label><LocationInput value={birthLoc} onChange={(v, pid) => { setBirthLoc(v); setBirthPlaceId(pid); }} /></div>
+                </FormGroup>
+                <FormField label="Birth Location" small><LocationInput value={birthLoc} onChange={(v, pid) => { setBirthLoc(v); setBirthPlaceId(pid); }} /></FormField>
                 <div className="space-y-1">
                   <label className="flex items-center gap-2 cursor-pointer">
                     <input
@@ -398,15 +340,14 @@ export function AddPersonDialog({ open, onClose, treeId, relationship }: Props) 
                 </div>
                 {isDeceased && (
                   <>
-                    <div className="space-y-1">
-                      <Label className="text-xs">Death Date</Label>
+                    <FormGroup label="Death Date" small>
                       <div className="flex gap-2">
                         <QualifierSelect value={deathDateQ} onChange={setDeathDateQ} />
                         <FlexDateInput {...deathDate} onChange={(date, precision) => setDeathDate({ date, precision })} />
                       </div>
                       {deathDateQ === "between" && <FlexDateInput {...deathDate2} onChange={(date, precision) => setDeathDate2({ date, precision })} />}
-                    </div>
-                    <div className="space-y-1"><Label className="text-xs">Death Location</Label><LocationInput value={deathLoc} onChange={(v, pid) => { setDeathLoc(v); setDeathPlaceId(pid); }} /></div>
+                    </FormGroup>
+                    <FormField label="Death Location" small><LocationInput value={deathLoc} onChange={(v, pid) => { setDeathLoc(v); setDeathPlaceId(pid); }} /></FormField>
                   </>
                 )}
               </fieldset>
@@ -414,20 +355,19 @@ export function AddPersonDialog({ open, onClose, treeId, relationship }: Props) 
               <fieldset className="space-y-2">
                 <legend className="text-xs font-semibold uppercase tracking-wide text-muted-foreground">Identity</legend>
                 <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
-                  <div className="space-y-1">
-                    <Label className="text-xs">Sex</Label>
+                  <FormField label="Sex" small>
                     <Select value={sex} onValueChange={(v) => { if (v !== null) setSex(v); }}>
                       <SelectTrigger className="w-full"><span>{sex.charAt(0).toUpperCase() + sex.slice(1)}</span></SelectTrigger>
                       <SelectContent><SelectItem value="male">Male</SelectItem><SelectItem value="female">Female</SelectItem><SelectItem value="other">Other</SelectItem><SelectItem value="unknown">Unknown</SelectItem></SelectContent>
                     </Select>
-                  </div>
-                  <div className="space-y-1"><Label className="text-xs">Occupation</Label><Input value={occupation} onChange={e => setOccupation(e.target.value)} /></div>
-                  <div className="space-y-1"><Label className="text-xs">Nationalities</Label><Input value={nationalities} onChange={e => setNationalities(e.target.value)} placeholder="e.g. Italian, Swiss" /></div>
-                  <div className="space-y-1 col-span-2"><Label className="text-xs">Education</Label><Input value={education} onChange={e => setEducation(e.target.value)} /></div>
+                  </FormField>
+                  <FormField label="Occupation" small><Input value={occupation} onChange={e => setOccupation(e.target.value)} /></FormField>
+                  <FormField label="Nationalities" small><Input value={nationalities} onChange={e => setNationalities(e.target.value)} placeholder="e.g. Italian, Swiss" /></FormField>
+                  <FormField label="Education" small className="col-span-2"><Input value={education} onChange={e => setEducation(e.target.value)} /></FormField>
                 </div>
               </fieldset>
 
-              <div className="space-y-1"><Label className="text-xs">Bio</Label><Textarea value={bio} onChange={e => setBio(e.target.value)} rows={2} placeholder="Life story, notes, context…" /></div>
+              <FormField label="Bio" small><Textarea value={bio} onChange={e => setBio(e.target.value)} rows={2} placeholder="Life story, notes, context…" /></FormField>
             </>
           )}
 
@@ -435,17 +375,15 @@ export function AddPersonDialog({ open, onClose, treeId, relationship }: Props) 
           {relationship?.relation === "spouse" && (
             <fieldset className="space-y-2">
               <legend className="text-xs font-semibold uppercase tracking-wide text-muted-foreground">Relationship</legend>
-              <div className="space-y-2">
-                <Label className="text-xs">Type</Label>
+              <FormField label="Type" small className="space-y-2">
                 <Select value={coupleType} onValueChange={(v) => { if (v !== null) setCoupleType(v as "spouse" | "partner"); }}>
                   <SelectTrigger className="w-full"><span>{coupleType === "spouse" ? "Spouse (married)" : "Partner"}</span></SelectTrigger>
                   <SelectContent><SelectItem value="spouse">Spouse (married)</SelectItem><SelectItem value="partner">Partner</SelectItem></SelectContent>
                 </Select>
-              </div>
-              <div className="space-y-1">
-                <Label className="text-xs">Start Date <span className="text-muted-foreground">(optional)</span></Label>
+              </FormField>
+              <FormGroup label={<>Start Date <span className="text-muted-foreground">(optional)</span></>} small>
                 <FlexDateInput {...relStart} onChange={(date, precision) => setRelStart({ date, precision })} />
-              </div>
+              </FormGroup>
               <div className="space-y-1">
                 <label className="flex items-center gap-2 cursor-pointer">
                   <input
@@ -458,10 +396,9 @@ export function AddPersonDialog({ open, onClose, treeId, relationship }: Props) 
                 </label>
               </div>
               {relEnded && (
-                <div className="space-y-1">
-                  <Label className="text-xs">End Date</Label>
+                <FormGroup label="End Date" small>
                   <FlexDateInput {...relEnd} onChange={(date, precision) => setRelEnd({ date, precision })} />
-                </div>
+                </FormGroup>
               )}
             </fieldset>
           )}

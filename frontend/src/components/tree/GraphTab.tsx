@@ -17,6 +17,7 @@ import { X, Search, UserPlus, Calendar, MapPin, Briefcase, BookOpen, TreePine, M
 import { getFullName, getInitials, genderColor } from "@/lib/person";
 import { formatFlexDate } from "@/lib/dates";
 import { loadGraphSettings, saveGraphSettings, getResolvedStyle, getResolvedLayout, applyGraphStyle, accentForGender, buildCardHtml, buildBubbleHtml } from "@/lib/graphSettings";
+import { PersonPicker } from "@/components/common/PersonPicker";
 
 // ─── Data transformer ────────────────────────────────────────────────────────
 
@@ -622,65 +623,6 @@ function SidePanel({
 }
 
 
-// ─── Person Search ───────────────────────────────────────────────────────────
-
-function PersonSearch({ persons, onSelect }: { persons: Person[]; onSelect: (id: string) => void }) {
-  const [query, setQuery] = useState("");
-  const [open, setOpen] = useState(false);
-  const containerRef = useRef<HTMLDivElement>(null);
-
-  useEffect(() => {
-    function handleClick(e: MouseEvent) {
-      if (containerRef.current && !containerRef.current.contains(e.target as Node)) setOpen(false);
-    }
-    document.addEventListener("mousedown", handleClick);
-    return () => document.removeEventListener("mousedown", handleClick);
-  }, []);
-
-  const filtered = useMemo(() => {
-    const q = query.trim().toLowerCase();
-    if (!q) return [];
-    return persons
-      .filter(p => [p.given_name, p.family_name].filter(Boolean).join(" ").toLowerCase().includes(q))
-      .slice(0, 8);
-  }, [query, persons]);
-
-  return (
-    <div ref={containerRef} className="relative">
-      <div className="flex items-center gap-1 bg-background/80 rounded-md border px-2">
-        <Search className="h-3 w-3 text-muted-foreground" />
-        <input
-          type="text"
-          value={query}
-          onChange={e => { setQuery(e.target.value); setOpen(true); }}
-          onFocus={() => query.trim() && setOpen(true)}
-          placeholder="Find person…"
-          className="h-6 w-28 bg-transparent text-xs outline-none placeholder:text-muted-foreground"
-        />
-      </div>
-      {open && filtered.length > 0 && (
-        <div className="absolute top-full mt-1 right-0 z-50 w-56 rounded-lg border bg-popover shadow-lg overflow-hidden">
-          {filtered.map(p => {
-            const name = getFullName(p);
-            const year = p.birth_date?.slice(0, 4);
-            return (
-              <button
-                key={p.id}
-                className="flex w-full items-center gap-2 px-3 py-1.5 text-sm text-left hover:bg-muted transition-colors"
-                onClick={() => { onSelect(p.id); setQuery(""); setOpen(false); }}
-              >
-                <span className="font-medium truncate">{name}</span>
-                {year && <span className="text-xs text-muted-foreground ml-auto">b. {year}</span>}
-              </button>
-            );
-          })}
-        </div>
-      )}
-    </div>
-  );
-}
-
-
 // ─── GraphTab ─────────────────────────────────────────────────────────────────
 
 export function GraphTab({ treeId }: { treeId: string }) {
@@ -893,7 +835,14 @@ export function GraphTab({ treeId }: { treeId: string }) {
             </button>
           </div>
           <div className="w-px h-4 bg-border" />
-          <PersonSearch persons={persons} onSelect={handleRecenter} />
+          <PersonPicker
+            persons={persons}
+            onSelect={p => { if (p) handleRecenter(p.id); }}
+            icon={<Search className="h-3 w-3 text-muted-foreground" />}
+            placeholder="Find person…"
+            className="h-7 w-40 text-xs md:text-xs bg-background/80"
+            align="end"
+          />
           {document.fullscreenEnabled && (
             <>
               <div className="w-px h-4 bg-border" />

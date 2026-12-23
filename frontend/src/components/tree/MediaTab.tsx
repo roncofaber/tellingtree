@@ -6,7 +6,6 @@ import { uploadMedia, deleteMedia, fetchMediaBlob } from "@/api/media";
 import { AuthImage } from "@/components/common/AuthImage";
 import { useTreeRole } from "@/hooks/useTreeRole";
 import { Button } from "@/components/ui/button";
-import { ChevronLeft, ChevronRight } from "lucide-react";
 import { Input } from "@/components/ui/input";
 import { Badge } from "@/components/ui/badge";
 import { Select, SelectContent, SelectItem, SelectTrigger } from "@/components/ui/select";
@@ -14,6 +13,8 @@ import { MediaGridSkeleton } from "@/components/common/Skeleton";
 import { ConfirmDialog } from "@/components/common/ConfirmDialog";
 import { Download, Trash2 } from "lucide-react";
 import type { Media } from "@/types/media";
+import { Pagination } from "@/components/common/Pagination";
+import { usePagination } from "@/hooks/usePagination";
 
 function formatSize(bytes: number | null): string {
   if (bytes === null) return "—";
@@ -28,8 +29,6 @@ export function MediaTab({ treeId }: { treeId: string }) {
   const [search, setSearch] = useState("");
   const [typeFilter, setTypeFilter] = useState("all");
   const [confirmDeleteId, setConfirmDeleteId] = useState<string | null>(null);
-  const [page, setPage] = useState(0);
-  const PAGE_SIZE = 24;
 
   const { data: items, isLoading } = useQuery(mediaQuery(treeId));
 
@@ -54,8 +53,7 @@ export function MediaTab({ treeId }: { treeId: string }) {
     return list;
   }, [items, typeFilter, search]);
 
-  const totalPages = Math.ceil(filtered.length / PAGE_SIZE);
-  const paginated = filtered.slice(page * PAGE_SIZE, (page + 1) * PAGE_SIZE);
+  const { pageItems, ...paging } = usePagination(filtered, 24, `${search}|${typeFilter}`);
 
   const handleUpload = (e: React.ChangeEvent<HTMLInputElement>) => {
     const file = e.target.files?.[0];
@@ -71,8 +69,8 @@ export function MediaTab({ treeId }: { treeId: string }) {
       {/* Toolbar */}
       <div className="flex flex-wrap gap-2 items-center justify-between">
         <div className="flex flex-wrap gap-2 items-center flex-1 min-w-0">
-          <Input placeholder="Search files…" value={search} onChange={e => { setSearch(e.target.value); setPage(0); }} className="h-8 w-full sm:w-48" />
-          <Select value={typeFilter} onValueChange={v => { if (v !== null) { setTypeFilter(v); setPage(0); } }}>
+          <Input placeholder="Search files…" value={search} onChange={e => setSearch(e.target.value)} className="h-8 w-full sm:w-48" />
+          <Select value={typeFilter} onValueChange={v => { if (v !== null) setTypeFilter(v); }}>
             <SelectTrigger className="h-8 w-36">
               <span className="text-sm">{typeFilter === "all" ? "All types" : typeFilter.charAt(0).toUpperCase() + typeFilter.slice(1)}</span>
             </SelectTrigger>
@@ -98,7 +96,7 @@ export function MediaTab({ treeId }: { treeId: string }) {
         <p className="text-center text-muted-foreground py-12">{search || typeFilter !== "all" ? "No files match." : "No media yet. Upload photos, documents, or audio."}</p>
       ) : (
         <div className="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 gap-3">
-          {paginated.map(m => (
+          {pageItems.map(m => (
             <div key={m.id} className="group border rounded-lg overflow-hidden bg-card hover:shadow-md transition-shadow">
               {/* Preview */}
               <div className="aspect-square bg-muted flex items-center justify-center overflow-hidden">
@@ -140,17 +138,7 @@ export function MediaTab({ treeId }: { treeId: string }) {
           ))}
         </div>
       )}
-      {totalPages > 1 && (
-        <div className="flex items-center justify-between pt-1">
-          <span className="text-xs text-muted-foreground">Page {page + 1} of {totalPages}</span>
-          <div className="flex gap-1">
-            <Button variant="outline" size="sm" className="h-7 px-2 text-xs" disabled={page === 0} onClick={() => setPage(0)}>«</Button>
-            <Button variant="outline" size="sm" className="h-7 px-2" disabled={page === 0} onClick={() => setPage(p => p - 1)}><ChevronLeft className="h-3.5 w-3.5" /></Button>
-            <Button variant="outline" size="sm" className="h-7 px-2" disabled={page >= totalPages - 1} onClick={() => setPage(p => p + 1)}><ChevronRight className="h-3.5 w-3.5" /></Button>
-            <Button variant="outline" size="sm" className="h-7 px-2 text-xs" disabled={page >= totalPages - 1} onClick={() => setPage(totalPages - 1)}>»</Button>
-          </div>
-        </div>
-      )}
+      <Pagination {...paging} />
       <ConfirmDialog
         open={!!confirmDeleteId}
         onClose={() => setConfirmDeleteId(null)}

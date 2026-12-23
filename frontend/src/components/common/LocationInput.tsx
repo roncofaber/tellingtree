@@ -1,6 +1,9 @@
-import { useState, useEffect, useRef, useCallback } from "react";
-import { Input } from "@/components/ui/input";
-import { searchPlaces } from "@/api/places";
+import { useState } from "react";
+import { useQuery } from "@tanstack/react-query";
+import { Autocomplete, AutocompleteItem, ComboboxContent, ComboboxInput, ComboboxList } from "@/components/ui/combobox";
+import { useDebouncedValue } from "@/hooks/useDebouncedValue";
+import { EMPTY_LIST } from "@/lib/constants";
+import { placeSearchQuery } from "@/lib/queries";
 import type { Place } from "@/types/place";
 
 interface Props {
@@ -11,82 +14,45 @@ interface Props {
 }
 
 export function LocationInput({ value, onChange, placeholder = "City, region, country…", className }: Props) {
-  const [results, setResults] = useState<Place[]>([]);
-  const [open,    setOpen]    = useState(false);
-  const [loading, setLoading] = useState(false);
-  const debounceRef           = useRef<ReturnType<typeof setTimeout> | null>(null);
-  const containerRef          = useRef<HTMLDivElement>(null);
-
-  useEffect(() => {
-    function handleClick(e: MouseEvent) {
-      if (containerRef.current && !containerRef.current.contains(e.target as Node))
-        setOpen(false);
-    }
-    document.addEventListener("mousedown", handleClick);
-    return () => document.removeEventListener("mousedown", handleClick);
-  }, []);
-
-  const search = useCallback(async (q: string) => {
-    if (q.trim().length < 3) { setResults([]); setOpen(false); return; }
-    setLoading(true);
-    try {
-      const places = await searchPlaces(q);
-      setResults(places);
-      setOpen(places.length > 0);
-    } catch {
-      setResults([]);
-    } finally {
-      setLoading(false);
-    }
-  }, []);
-
-  const handleChange = (e: React.ChangeEvent<HTMLInputElement>) => {
-    const val = e.target.value;
-    onChange(val, null); // clear place_id when typing manually
-    if (debounceRef.current) clearTimeout(debounceRef.current);
-    debounceRef.current = setTimeout(() => search(val), 400);
-  };
-
-  const handleSelect = (place: Place) => {
-    onChange(place.display_name, place.id);
-    setOpen(false);
-    setResults([]);
-  };
+  // Only typed text is looked up, not a saved location or a chosen suggestion
+  const [typed, setTyped] = useState("");
+  const query = useDebouncedValue(typed, 400);
+  const active = typed === query && query.trim().length >= 3;
+  const { data: places = EMPTY_LIST, isFetching } = useQuery(placeSearchQuery(active ? query.trim() : ""));
 
   return (
-    <div ref={containerRef} className="relative">
-      <Input
-        value={value}
-        onChange={handleChange}
-        onFocus={() => results.length > 0 && setOpen(true)}
-        placeholder={placeholder}
-        className={className}
-        autoComplete="off"
-      />
-      {loading && (
-        <span className="absolute right-3 top-1/2 -translate-y-1/2 text-xs text-muted-foreground">…</span>
-      )}
-      {open && results.length > 0 && (
-        <ul className="absolute z-50 mt-1 w-full rounded-md border bg-popover shadow-lg max-h-60 overflow-y-auto text-sm">
-          {results.map((place) => {
-            const parts = place.display_name.split(", ");
-            const primary = parts[0];
-            const secondary = parts.slice(1).join(", ");
+    <Autocomplete<Place>
+      mode="none"
+      items={active ? places : EMPTY_LIST}
+      itemToStringValue={place => place.display_name}
+      value={value}
+      onValueChange={(text, { reason }) => {
+        if (reason === "item-press") return;
+        onChange(text, null);
+        setTyped(text);
+      }}
+    >
+      <ComboboxInput placeholder={placeholder} className={className}>
+        {isFetching && <span className="text-xs text-muted-foreground">…</span>}
+      </ComboboxInput>
+      <ComboboxContent className="data-empty:hidden">
+        <ComboboxList>
+          {(place: Place) => {
+            const [primary, ...rest] = place.display_name.split(", ");
             return (
-              <li
+              <AutocompleteItem
                 key={place.id}
-                className="px-3 py-2 cursor-pointer hover:bg-muted"
-                onMouseDown={(e) => { e.preventDefault(); handleSelect(place); }}
+                value={place}
+                className="block py-2"
+                onClick={() => { onChange(place.display_name, place.id); setTyped(""); }}
               >
                 <span className="font-medium">{primary}</span>
-                {secondary && (
-                  <span className="text-muted-foreground ml-1 text-xs">{secondary}</span>
-                )}
-              </li>
+                {rest.length > 0 && <span className="text-muted-foreground ml-1 text-xs">{rest.join(", ")}</span>}
+              </AutocompleteItem>
             );
-          })}
-        </ul>
-      )}
-    </div>
+          }}
+        </ComboboxList>
+      </ComboboxContent>
+    </Autocomplete>
   );
 }
