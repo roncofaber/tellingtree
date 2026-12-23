@@ -1,16 +1,7 @@
 import { apiClient } from "./client";
+import type { Schemas } from "@/types/api";
 
-export interface Notification {
-  id: string;
-  tree_id: string;
-  type: string;
-  actor_id: string | null;
-  entity_type: string;
-  entity_id: string | null;
-  message: string;
-  read_at: string | null;
-  created_at: string;
-}
+export type Notification = Schemas["NotificationResponse"];
 
 export function listNotifications(unread = false, limit = 30) {
   return apiClient.get<Notification[]>("/notifications", {

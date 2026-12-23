@@ -1,17 +1,19 @@
 from __future__ import annotations
 
+from typing import Self
+
 import httpx
 
 from client.auth import AuthClient
-from client.users import UsersClient
-from client.trees import TreesClient
+from client.imports import ImportsClient
+from client.media import MediaClient
 from client.persons import PersonsClient
+from client.places import PlacesClient
 from client.relationships import RelationshipsClient
 from client.stories import StoriesClient
-from client.media import MediaClient
 from client.tags import TagsClient
-from client.places import PlacesClient
-from client.imports import ImportsClient
+from client.trees import TreesClient
+from client.users import UsersClient
 
 
 class TellingTreeClient:
@@ -43,7 +45,7 @@ class TellingTreeClient:
     def close(self) -> None:
         self._http.close()
 
-    def __enter__(self) -> TellingTreeClient:
+    def __enter__(self) -> Self:
         return self
 
     def __exit__(self, *args) -> None:

@@ -7,7 +7,8 @@ import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { LoadingSpinner } from "@/components/common/LoadingSpinner";
-import { PasswordFields, passwordStrength, MIN_PASSWORD_SCORE } from "@/components/common/PasswordFields";
+import { PasswordFields } from "@/components/common/PasswordFields";
+import { passwordStrength, MIN_PASSWORD_SCORE } from "@/lib/password";
 
 export function RegisterPage() {
   const { register } = useAuth();

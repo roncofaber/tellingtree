@@ -1,8 +1,9 @@
-import { useRef } from "react";
+import { useRef, useState } from "react";
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
 import { toast } from "sonner";
 import { listMedia, uploadMedia, deleteMedia, fetchMediaBlob } from "@/api/media";
 import { queryKeys } from "@/lib/queryKeys";
+import { ConfirmDialog } from "@/components/common/ConfirmDialog";
 import { Button } from "@/components/ui/button";
 import { FileText, Music, Video, Paperclip, Download, Trash2, Upload } from "lucide-react";
 import type { Media } from "@/types/media";
@@ -39,6 +40,8 @@ export function StoryAttachments({ treeId, storyId, editable = false }: Props) {
   const attachments = (allMedia ?? []).filter(
     (m) => m.story_id === storyId && !m.mime_type?.startsWith("image/")
   );
+
+  const [confirmDeleteId, setConfirmDeleteId] = useState<string | null>(null);
 
   const uploadMut = useMutation({
     mutationFn: (file: File) => uploadMedia(treeId, file, { story_id: storyId }),
@@ -87,6 +90,7 @@ export function StoryAttachments({ treeId, storyId, editable = false }: Props) {
               }}
             />
             <Button
+              type="button"
               size="sm"
               variant="outline"
               className="h-7 text-xs"
@@ -118,6 +122,7 @@ export function StoryAttachments({ treeId, storyId, editable = false }: Props) {
               </div>
               <div className="flex gap-1 shrink-0">
                 <button
+                  type="button"
                   onClick={() => handleDownload(m)}
                   className="p-1.5 rounded-md hover:bg-muted transition-colors text-muted-foreground hover:text-foreground"
                   title="Download"
@@ -126,7 +131,9 @@ export function StoryAttachments({ treeId, storyId, editable = false }: Props) {
                 </button>
                 {editable && (
                   <button
-                    onClick={() => deleteMut.mutate(m.id)}
+                    type="button"
+                    disabled={deleteMut.isPending}
+                    onClick={() => setConfirmDeleteId(m.id)}
                     className="p-1.5 rounded-md hover:bg-muted transition-colors text-muted-foreground hover:text-destructive"
                     title="Remove"
                   >
@@ -142,6 +149,15 @@ export function StoryAttachments({ treeId, storyId, editable = false }: Props) {
       {editable && attachments.length === 0 && (
         <p className="text-xs text-muted-foreground italic">No attachments yet. Upload audio, video, or documents.</p>
       )}
+      <ConfirmDialog
+        open={!!confirmDeleteId}
+        onClose={() => setConfirmDeleteId(null)}
+        onConfirm={() => { if (confirmDeleteId) deleteMut.mutate(confirmDeleteId); }}
+        title="Remove attachment?"
+        message="This file will be permanently deleted."
+        confirmLabel="Remove"
+        isPending={deleteMut.isPending}
+      />
     </div>
   );
 }

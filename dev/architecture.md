@@ -143,6 +143,8 @@ Test stack: `pytest` + `FastAPI TestClient` + `httpx`.
 
 Run tests: `uv run pytest tests/ -v`
 
+Browser tests in `frontend/e2e/` run with Playwright against the real API and PostgreSQL. CI (`.github/workflows/ci.yml`) runs Ruff, pytest, the migrations, ESLint, the build, the generated-types check and the browser tests.
+
 ## Python Client SDK
 
 The `client/` package provides a typed Python SDK for the API. It's a developer/admin tool — end-users interact through the web frontend.
@@ -151,7 +153,9 @@ The `client/` package provides a typed Python SDK for the API. It's a developer/
 from client import TellingTreeClient
 
 with TellingTreeClient("http://localhost:8000") as c:
-    c.auth.register(email="grandma@family.com", username="grandma", password="password123")
+    c.auth.register(
+        email="grandma@family.com", username="grandma", password="password123"
+    )
     c.auth.login(username="grandma", password="password123")
 
     tree = c.trees.create(name="The Johnson Family")
@@ -206,7 +210,7 @@ Person[] + Relationship[]
 
 ### Date display
 
-All dates go through `formatFlexDate(date, qualifier, date2, original)` in `frontend/src/lib/dates.ts`. Dates parsed with `new Date(year, month-1, day)` to avoid timezone offset bugs. Raw ISO strings are never displayed directly.
+All dates go through `formatFlexDate(date, qualifier, date2, original, precision, precision2)` in `frontend/src/lib/dates.ts`. Dates parsed with `new Date(year, month-1, day)` to avoid timezone offset bugs. Raw ISO strings are never displayed directly.
 
 ## Story Editor
 
@@ -243,7 +247,7 @@ Field mapping:
 |------------|-------------|
 | `NAME/GIVN` | `given_name` |
 | `NAME/SURN` | `family_name` |
-| `NAME/_MARNM` | `maiden_name` (Heredis extension) |
+| `NAME/_MARNM`, second `NAME` with `TYPE married` | `family_name`; the surname in the main `NAME` becomes `maiden_name` |
 | `SEX` | `gender` (M→male, F→female) |
 | `BIRT/DATE` | `birth_date` + `birth_date_qualifier` + `birth_date_original` |
 | `BIRT/PLAC` | `birth_location` |

@@ -216,7 +216,76 @@ This document tracks key design decisions and user suggestions for the project.
 **Decision**: Redesigned tree home tab with: clickable stat cards (navigate to corresponding tab on click), a map + insights grid, completeness progress bar, and recent people/stories panels.
 **Rationale**: The previous home was a plain list. The new design gives users an at-a-glance overview of their tree's breadth and data quality, and surfaces actionable entry points (click a stat to jump to that tab).
 
+## Correctness Audit (2026-12-23)
+
+### Accounts: content outlives its author
+**Decision**: `stories.author_id` and `media.uploaded_by_id` are nullable with `ON DELETE SET NULL`.
+**Rationale**: Deleting a user who had contributed to someone else's tree failed on the foreign key.
+
+### Tree transfer: the previous owner becomes an admin
+**Decision**: A transfer swaps roles: the new owner's member row becomes `owner`, the previous owner's becomes `admin`.
+**Rationale**: The previous owner kept an `owner` row that granted no access, and the new owner disappeared from the member list.
+
+### Places: shared, but protected
+**Decision**: A place can be edited or deleted only by users who can edit every tree using it (superadmins always can).
+**Rationale**: Places are global, so any account could change or unlink the places of other users' trees.
+
+### Relationships: no ancestor cycles
+**Decision**: Parent links that would make someone their own ancestor are rejected, and editing a relationship also updates its inverse row. The graph ignores cycles that already exist.
+**Rationale**: `family-chart` never terminates on a cycle.
+
+### GEDCOM import: duplicates only match people already in the tree
+**Decision**: Each existing person matches at most one record, matched records keep their family links, and namesakes within a file are all imported. Files are decoded from their declared encoding. People born over 110 years ago without a death record have an unknown living status.
+**Rationale**: Namesakes were dropped as duplicates, taking their family links with them.
+
+### JWT: PyJWT instead of python-jose
+**Decision**: Tokens are signed with PyJWT. In production `JWT_SECRET_KEY` must have at least 32 characters.
+**Rationale**: `python-jose` and its `ecdsa` dependency have known vulnerabilities without a fixed release.
+
+### Dates: precision is stored separately from the qualifier
+**Decision**: Every person and relationship date has a `_precision` column (`day`, `month`, `year`), which replaces the `year-only` qualifier. Changing a date clears the old precision and original text unless new ones are sent. Dates the importer cannot convert are kept as text and exported as a GEDCOM date phrase.
+**Rationale**: "May 1900" became 1 May 1900 and "ABT 1900" was exported as "ABT JAN 1900". Precision and certainty are independent, so one field cannot hold "about May 1900".
+
+### Existing marriage dates on 1 January become year-only
+**Decision**: The migration recovers the precision of birth and death dates from the original text. For relationships, which kept no original text, 1 January is treated as "only the year is known".
+**Rationale**: The importer stored a marriage in "1900" as 1 January 1900.
+
+### GEDCOM: `_MARNM` is the married name
+**Decision**: On import, `_MARNM` or a second `NAME` of `TYPE married` becomes `family_name`, and the surname in the main `NAME` becomes `maiden_name`. The export writes the birth name first and the married name as a second `NAME`. `_MARNM` in older TellingTree exports is still read as the maiden name.
+**Rationale**: MyHeritage defines `_MARNM` as the married surname. It was imported as the maiden name.
+
+### Rate limiting: proxy headers are opt-in
+**Decision**: `X-Forwarded-For` is used only with `TRUST_PROXY_HEADERS=true`, set in `docker-compose.prod.yml`. Caddy overwrites the header with the address reported by Cloudflare.
+**Rationale**: Clients could bypass the login limit by sending the header themselves.
+
+## Foundations (2026-12-23)
+
+### Order of the refactor
+**Decision**: Four steps, each on its own branch: safety net, shared building blocks, performance, visual consistency.
+**Rationale**: The later steps rewrite most screens, so automated checks come first.
+
+### Frontend types are generated from the API
+**Decision**: `openapi-typescript` generates `frontend/src/api/schema.d.ts` from the FastAPI schema, and CI fails when it is out of date. Response models extend `ResponseModel`, which marks fields with a default as always present.
+**Rationale**: The types were copied by hand and could drift from the backend unnoticed.
+
+### Ruff for the backend
+**Decision**: Ruff lints and formats all Python code with its default rules. FastAPI's `Depends`, `Query`, `File` and `Form` are declared as allowed in argument defaults.
+
+### Browser tests with Playwright
+**Decision**: A few tests cover the main journeys against the real API and PostgreSQL. The database is wiped on every run, and its name must contain `e2e`.
+**Rationale**: The backend tests use SQLite and cannot detect a broken screen.
+
+### Compression in Caddy
+**Decision**: Caddy compresses all responses with `encode`.
+**Rationale**: Every production response passes through it, so the API needs no middleware of its own.
+
 ## User Suggestions
+
+- (2026-12-23) Tackle performance, shared UI, consistency and industry standards together. Breaking changes are fine at this stage.
+
+- (2026-12-23) Keep the precision of dates and never overwrite it silently. Implemented as `_precision` columns.
+- (2026-12-23) Search covers people first: searching the text of stories is postponed.
+- (2026-12-23) The last superadmin must not be able to delete their account.
 
 ### Documentation in dev/ folder (2026-04-18)
 **Suggestion**: All design decisions and architecture should be documented in a `dev/` folder.

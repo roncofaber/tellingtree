@@ -4,20 +4,11 @@ import { useNavigate } from "react-router-dom";
 import { Check } from "lucide-react";
 import { listNotifications, markAllRead, markRead, type Notification } from "@/api/notifications";
 import { listTrees } from "@/api/trees";
+import { formatRelativeTime } from "@/lib/dates";
 import { queryKeys } from "@/lib/queryKeys";
 import { Button } from "@/components/ui/button";
 import { LoadingSpinner } from "@/components/common/LoadingSpinner";
 import { PageHeader } from "@/components/common/PageHeader";
-
-function timeAgo(dateStr: string) {
-  const diff = Date.now() - new Date(dateStr).getTime();
-  const mins = Math.floor(diff / 60000);
-  if (mins < 1) return "just now";
-  if (mins < 60) return `${mins}m ago`;
-  const hrs = Math.floor(mins / 60);
-  if (hrs < 24) return `${hrs}h ago`;
-  return `${Math.floor(hrs / 24)}d ago`;
-}
 
 export function NotificationsPage() {
   const navigate = useNavigate();
@@ -98,7 +89,7 @@ export function NotificationsPage() {
                 {!n.read_at && <span className="w-2 h-2 rounded-full bg-primary shrink-0 mt-1.5" />}
                 <div className={`min-w-0 flex-1 ${n.read_at ? "pl-5" : ""}`}>
                   <p className={`leading-snug ${!n.read_at ? "font-medium" : "text-muted-foreground"}`}>{n.message}</p>
-                  <p className="text-xs text-muted-foreground mt-0.5">{timeAgo(n.created_at)}</p>
+                  <p className="text-xs text-muted-foreground mt-0.5">{formatRelativeTime(n.created_at)}</p>
                 </div>
                 {!n.read_at && (
                   <button

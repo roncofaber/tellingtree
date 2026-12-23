@@ -2,13 +2,12 @@ from __future__ import annotations
 
 import uuid
 
-from client._base import BaseClient
 from app.schemas.common import PaginatedResponse
 from app.schemas.tree import TreeMemberResponse, TreeResponse
+from client._base import BaseClient
 
 
 class TreesClient(BaseClient):
-
     def list(self, skip: int = 0, limit: int = 20) -> PaginatedResponse[TreeResponse]:
         resp = self._get("/trees", params={"skip": skip, "limit": limit})
         data = resp.json()
@@ -21,11 +20,14 @@ class TreesClient(BaseClient):
         description: str | None = None,
         is_public: bool = False,
     ) -> TreeResponse:
-        resp = self._post("/trees", json={
-            "name": name,
-            "description": description,
-            "is_public": is_public,
-        })
+        resp = self._post(
+            "/trees",
+            json={
+                "name": name,
+                "description": description,
+                "is_public": is_public,
+            },
+        )
         return TreeResponse.model_validate(resp.json())
 
     def get(self, tree_id: uuid.UUID | str) -> TreeResponse:
@@ -93,7 +95,5 @@ class TreesClient(BaseClient):
         )
         return TreeMemberResponse.model_validate(resp.json())
 
-    def remove_member(
-        self, tree_id: uuid.UUID | str, user_id: uuid.UUID | str
-    ) -> None:
+    def remove_member(self, tree_id: uuid.UUID | str, user_id: uuid.UUID | str) -> None:
         self._delete(f"/trees/{self._sid(tree_id)}/members/{self._sid(user_id)}")

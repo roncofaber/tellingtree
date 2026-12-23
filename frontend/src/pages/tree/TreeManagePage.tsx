@@ -1,3 +1,4 @@
+import { authFetch } from "@/api/client";
 import { useEffect, useRef, useState } from "react";
 import { Globe, Lock } from "lucide-react";
 import { useParams, useNavigate } from "react-router-dom";
@@ -9,6 +10,7 @@ import { useAuth } from "@/hooks/useAuth";
 import { resetTreeGeocoding } from "@/api/places";
 import { listPersons } from "@/api/persons";
 import { importGedcomStreaming, type ImportResult, type ImportProgress } from "@/api/imports";
+import { useTreeRole } from "@/hooks/useTreeRole";
 import { queryKeys } from "@/lib/queryKeys";
 import { loadGraphSettings, saveGraphSettings, getResolvedStyle, getResolvedLayout, applyGraphStyle, buildCardHtml, type GraphStyle, type GraphLayout } from "@/lib/graphSettings";
 import * as f3 from "family-chart";
@@ -28,7 +30,8 @@ import { TrashTab } from "@/components/tree/TrashTab";
 import { PlacesManageTab } from "@/components/tree/PlacesManageTab";
 
 import { TreeHealthTab } from "@/components/tree/TreeHealthTab";
-import { TreeIconPicker, resolveTreeIcon } from "@/components/tree/TreeIconPicker";
+import { TreeIcon } from "@/components/tree/TreeIcon";
+import { TreeIconPicker } from "@/components/tree/TreeIconPicker";
 
 const PREVIEW_DATA: f3.Data = [
   { id: "gf", data: { gender: "M", _gender: "male", "first name": "James", "last name": "Smith", nickname: "", birthday: "1935–2010" }, rels: { spouses: ["gm"], children: ["dad", "aunt"], parents: [] } },
@@ -108,11 +111,7 @@ function rgbToHex(color: string): string {
 }
 
 async function downloadTreeFile(treeId: string, path: string, filename: string): Promise<void> {
-  const { getAccessToken } = await import("@/api/client");
-  const { API_PREFIX } = await import("@/lib/constants");
-  const token = getAccessToken();
-  const headers: Record<string, string> = token ? { Authorization: `Bearer ${token}` } : {};
-  const resp = await fetch(`${API_PREFIX}/trees/${treeId}/${path}`, { headers, credentials: "include" });
+  const resp = await authFetch(`/trees/${treeId}/${path}`);
   if (!resp.ok) throw new Error("Export failed");
   const blob = await resp.blob();
   const url = URL.createObjectURL(blob);
@@ -169,9 +168,11 @@ export function TreeManagePage() {
   const [graphSettings, setGraphSettings] = useState(() => loadGraphSettings(treeId ?? ""));
   const [rootSearch, setRootSearch] = useState("");
 
-  useEffect(() => {
-    if (treeId) setGraphSettings(loadGraphSettings(treeId));
-  }, [treeId]);
+  const [settingsTreeId, setSettingsTreeId] = useState(treeId);
+  if (treeId && treeId !== settingsTreeId) {
+    setSettingsTreeId(treeId);
+    setGraphSettings(loadGraphSettings(treeId));
+  }
 
   const { data: personsData } = useQuery({
     queryKey: queryKeys.persons.full(treeId!),
@@ -181,8 +182,8 @@ export function TreeManagePage() {
 
   const updateMut = useMutation({
     mutationFn: () => {
-      const payload: { name: string; description?: string; icon?: string; slug?: string } = {
-        name, description: desc || undefined, icon,
+      const payload: { name: string; description: string | null; icon?: string; slug?: string } = {
+        name, description: desc || null, icon,
       };
       if (slug && slug !== tree?.slug) payload.slug = slug;
       return updateTree(treeId!, payload);
@@ -224,6 +225,7 @@ export function TreeManagePage() {
     },
   });
 
+  const { canEdit, canManage } = useTreeRole();
   const isOwner = !!user && !!tree && user.id === tree.owner_id;
 
   const { data: members } = useQuery({
@@ -303,9 +305,9 @@ export function TreeManagePage() {
         <TabsList className="overflow-x-auto flex-nowrap w-full justify-start shrink-0 max-w-6xl mx-auto">
           <TabsTrigger value="general"    className="shrink-0 sm:flex-1">General</TabsTrigger>
           <TabsTrigger value="appearance" className="shrink-0 sm:flex-1">Appearance</TabsTrigger>
-          <TabsTrigger value="health"     className="shrink-0 sm:flex-1">Health</TabsTrigger>
-          <TabsTrigger value="places"     className="shrink-0 sm:flex-1">Places</TabsTrigger>
-          <TabsTrigger value="data"       className="shrink-0 sm:flex-1">Data & Trash</TabsTrigger>
+          {canEdit && <TabsTrigger value="health"     className="shrink-0 sm:flex-1">Health</TabsTrigger>}
+          {canEdit && <TabsTrigger value="places"     className="shrink-0 sm:flex-1">Places</TabsTrigger>}
+          <TabsTrigger value="data"       className="shrink-0 sm:flex-1">{canEdit ? "Data & Trash" : "Data"}</TabsTrigger>
         </TabsList>
 
         {/* ── General ── */}
@@ -316,7 +318,7 @@ export function TreeManagePage() {
             <CardHeader>
               <div className="flex items-center justify-between">
                 <CardTitle className="text-base">Tree details</CardTitle>
-                {!editMode && <Button variant="outline" size="sm" onClick={startEdit}>Edit</Button>}
+                {canManage && !editMode && <Button variant="outline" size="sm" onClick={startEdit}>Edit</Button>}
               </div>
             </CardHeader>
             <CardContent>
@@ -359,7 +361,7 @@ export function TreeManagePage() {
 
                   <dt className="text-muted-foreground">Icon</dt>
                   <dd className="flex items-center gap-2">
-                    {(() => { const I = resolveTreeIcon(tree?.icon ?? null); return <I className="h-4 w-4 text-muted-foreground" />; })()}
+                    <TreeIcon name={tree?.icon} className="h-4 w-4 text-muted-foreground" />
                     <span className="text-muted-foreground text-xs">{tree?.icon ?? "TreePine"}</span>
                   </dd>
                 </dl>
@@ -389,7 +391,7 @@ export function TreeManagePage() {
                     </p>
                   </div>
                 </div>
-                <Button
+                {canManage && <Button
                   size="sm"
                   variant={tree?.is_public ? "outline" : "default"}
                   disabled={visibilityMut.isPending}
@@ -397,7 +399,7 @@ export function TreeManagePage() {
                   className="shrink-0"
                 >
                   {tree?.is_public ? "Make private" : "Make public"}
-                </Button>
+                </Button>}
               </div>
             </CardContent>
           </Card>
@@ -462,25 +464,24 @@ export function TreeManagePage() {
           {/* Members — direct embed, no Card wrapper (MembersTab has its own layout) */}
           <div>
             <h2 className="text-base font-semibold mb-3 px-1">Members</h2>
-            <MembersTab treeId={treeId!} />
+            <MembersTab treeId={treeId!} canManage={canManage} />
           </div>
 
           {/* ── Danger zone ─────────────────────────────────────────────── */}
-          <div className="pt-4">
+          {isOwner && <div className="pt-4">
             <div className="flex items-center gap-3 mb-3 px-1">
               <div className="h-px flex-1 bg-destructive/20" />
               <span className="text-xs font-semibold uppercase tracking-widest text-destructive/60">Danger zone</span>
               <div className="h-px flex-1 bg-destructive/20" />
             </div>
             <div className="space-y-3">
-              {isOwner && (
                 <Card>
                   <CardHeader>
                     <CardTitle className="text-base">Transfer ownership</CardTitle>
                   </CardHeader>
                   <CardContent className="space-y-3">
                     <p className="text-sm text-muted-foreground">
-                      Hand this tree over to another member. After transfer you'll lose access unless the new owner re-invites you.
+                      Hand this tree over to another member. You stay on as an admin.
                       Required before deleting your account if you own trees.
                     </p>
                     {transferableMembers.length === 0 ? (
@@ -516,7 +517,6 @@ export function TreeManagePage() {
                     )}
                   </CardContent>
                 </Card>
-              )}
 
               <Card className="border-destructive/40">
                 <CardHeader><CardTitle className="text-base text-destructive">Delete tree</CardTitle></CardHeader>
@@ -528,7 +528,7 @@ export function TreeManagePage() {
                 </CardContent>
               </Card>
             </div>
-          </div>
+          </div>}
           </div>
         </TabsContent>
 
@@ -743,7 +743,7 @@ export function TreeManagePage() {
                 The export includes people, families, stories as notes, and media references.
               </p>
               <div className="flex gap-2">
-                <Button variant="outline" onClick={() => { resetImport(); setImportOpen(true); }}>Import…</Button>
+                {canEdit && <Button variant="outline" onClick={() => { resetImport(); setImportOpen(true); }}>Import…</Button>}
                 <Button variant="outline" onClick={async () => {
                   try {
                     await downloadTreeFile(treeId!, `export/gedcom`, `${treeSlug}.ged`);
@@ -771,10 +771,10 @@ export function TreeManagePage() {
           </Card>
 
           {/* Trash */}
-          <div>
+          {canEdit && <div>
             <h2 className="text-base font-semibold mb-3 px-1">Trash</h2>
             <TrashTab treeId={treeId!} />
-          </div>
+          </div>}
           </div>
         </TabsContent>
       </Tabs>
@@ -839,7 +839,7 @@ export function TreeManagePage() {
                 <span className="text-sm text-muted-foreground truncate">{selectedFile?.name ?? "No file selected"}</span>
               </div>
               {importError && <p className="text-sm text-destructive">{importError}</p>}
-              <Button className="w-full" onClick={handleImport} disabled={!selectedFile}>Import</Button>
+              <Button className="w-full" onClick={handleImport} disabled={!selectedFile || importing}>{importing ? "Uploading…" : "Import"}</Button>
             </div>
           )}
         </DialogContent>

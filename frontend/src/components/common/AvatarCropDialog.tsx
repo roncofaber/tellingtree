@@ -14,45 +14,36 @@ const OUTPUT = 400;
 export function AvatarCropDialog({ file, onConfirm, onCancel }: Props) {
   const imgRef = useRef<HTMLImageElement>(null);
   const sliderRef = useRef<HTMLDivElement>(null);
-  const baseScale = useRef(1);
   const drag = useRef<{ mx: number; my: number; ox: number; oy: number } | null>(null);
 
-  const [src, setSrc] = useState("");
   const [natDim, setNatDim] = useState({ w: 0, h: 0 });
-  const [ready, setReady] = useState(false);
   const [offsetX, setOffsetX] = useState(0);
   const [offsetY, setOffsetY] = useState(0);
   const [scale, setScale] = useState(1);
   const [dragging, setDragging] = useState(false);
+  const ready = natDim.w > 0;
+  const baseScale = ready ? Math.max(VIEWPORT / natDim.w, VIEWPORT / natDim.h) : 1;
 
   useEffect(() => {
     const url = URL.createObjectURL(file);
-    setSrc(url);
-    setReady(false);
-    setOffsetX(0);
-    setOffsetY(0);
-    setScale(1);
+    if (imgRef.current) imgRef.current.src = url;
     return () => URL.revokeObjectURL(url);
   }, [file]);
 
   const onLoad = useCallback(() => {
     const img = imgRef.current;
     if (!img) return;
-    baseScale.current = Math.max(VIEWPORT / img.naturalWidth, VIEWPORT / img.naturalHeight);
     setNatDim({ w: img.naturalWidth, h: img.naturalHeight });
-    setReady(true);
   }, []);
 
   const clamp = useCallback((ox: number, oy: number, s: number) => {
-    const img = imgRef.current;
-    if (!img) return { ox, oy };
-    const maxX = Math.max(0, (img.naturalWidth * baseScale.current * s - VIEWPORT) / 2);
-    const maxY = Math.max(0, (img.naturalHeight * baseScale.current * s - VIEWPORT) / 2);
+    const maxX = Math.max(0, (natDim.w * baseScale * s - VIEWPORT) / 2);
+    const maxY = Math.max(0, (natDim.h * baseScale * s - VIEWPORT) / 2);
     return {
       ox: Math.max(-maxX, Math.min(maxX, ox)),
       oy: Math.max(-maxY, Math.min(maxY, oy)),
     };
-  }, []);
+  }, [natDim, baseScale]);
 
   // ── Image drag ───────────────────────────────────────────────────────────────
 
@@ -125,7 +116,7 @@ export function AvatarCropDialog({ file, onConfirm, onCancel }: Props) {
   const confirm = () => {
     const img = imgRef.current;
     if (!img) return;
-    const s = baseScale.current * scale;
+    const s = baseScale * scale;
     const srcX = img.naturalWidth / 2 - (VIEWPORT / 2 + offsetX) / s;
     const srcY = img.naturalHeight / 2 - (VIEWPORT / 2 + offsetY) / s;
     const srcSize = VIEWPORT / s;
@@ -137,8 +128,8 @@ export function AvatarCropDialog({ file, onConfirm, onCancel }: Props) {
   };
 
   // Derived image display dimensions
-  const imgW = ready ? natDim.w * baseScale.current * scale : 0;
-  const imgH = ready ? natDim.h * baseScale.current * scale : 0;
+  const imgW = ready ? natDim.w * baseScale * scale : 0;
+  const imgH = ready ? natDim.h * baseScale * scale : 0;
 
   return (
     <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/60 backdrop-blur-sm">
@@ -167,25 +158,22 @@ export function AvatarCropDialog({ file, onConfirm, onCancel }: Props) {
           onPointerCancel={onImgPointerUp}
           onWheel={onWheel}
         >
-          {src && (
-            <img
-              ref={imgRef}
-              src={src}
-              alt=""
-              draggable={false}
-              onLoad={onLoad}
-              style={{
-                position: "absolute",
-                top: "50%",
-                left: "50%",
-                width: imgW || "auto",
-                height: imgH || "auto",
-                maxWidth: "none",  // Tailwind preflight sets max-width:100% which clamps to container width
-                // translate(-50%,-50%) centers on the viewport; offset shifts from there
-                transform: `translate(calc(-50% + ${offsetX}px), calc(-50% + ${offsetY}px))`,
-              }}
-            />
-          )}
+          <img
+            ref={imgRef}
+            alt=""
+            draggable={false}
+            onLoad={onLoad}
+            style={{
+              position: "absolute",
+              top: "50%",
+              left: "50%",
+              width: imgW || "auto",
+              height: imgH || "auto",
+              maxWidth: "none",  // Tailwind preflight sets max-width:100% which clamps to container width
+              // translate(-50%,-50%) centers on the viewport; offset shifts from there
+              transform: `translate(calc(-50% + ${offsetX}px), calc(-50% + ${offsetY}px))`,
+            }}
+          />
         </div>
 
         {/* Zoom controls */}

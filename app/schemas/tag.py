@@ -1,7 +1,9 @@
 import uuid
 from datetime import datetime
 
-from pydantic import BaseModel, Field
+from pydantic import BaseModel, Field, field_validator
+
+from app.schemas.common import ResponseModel, reject_null
 
 
 class TagCreate(BaseModel):
@@ -13,12 +15,15 @@ class TagUpdate(BaseModel):
     name: str | None = Field(None, min_length=1, max_length=100)
     color: str | None = Field(None, max_length=7, pattern=r"^#[0-9a-fA-F]{6}$")
 
+    @field_validator("name")
+    @classmethod
+    def _not_null(cls, v):
+        return reject_null(v)
 
-class TagResponse(BaseModel):
+
+class TagResponse(ResponseModel):
     id: uuid.UUID
     tree_id: uuid.UUID
     name: str
     color: str | None
     created_at: datetime
-
-    model_config = {"from_attributes": True}

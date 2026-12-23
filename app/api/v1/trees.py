@@ -1,18 +1,19 @@
 import uuid
+from typing import Literal
 
 from fastapi import APIRouter, Depends, Query
-from pydantic import BaseModel
-from sqlalchemy import or_, func
+from sqlalchemy import func, or_
 from sqlalchemy.orm import Session
 
+from app.api.v1.deps import pagination_params
 from app.core.auth import get_current_user
 from app.core.errors import BadRequestError, ForbiddenError, NotFoundError
 from app.db.session import get_db
 from app.models.person import Person
 from app.models.story import Story
-from app.models.tree import Tree, TreeMember, slugify
+from app.models.tree import Tree, TreeMember
 from app.models.user import User
-from app.schemas.common import PaginatedResponse
+from app.schemas.common import PaginatedResponse, ResponseModel
 from app.schemas.tree import (
     TreeCreate,
     TreeMemberCreate,
@@ -22,10 +23,16 @@ from app.schemas.tree import (
     TreeTransfer,
     TreeUpdate,
 )
-from app.services.permission import check_tree_access, resolve_tree_id
-from app.api.v1.deps import pagination_params
+from app.services.permission import check_tree_access, get_tree_roles, resolve_tree_id
 
 router = APIRouter(prefix="/trees", tags=["trees"])
+
+
+def _with_role(db: Session, trees: list[Tree], user: User) -> list[Tree]:
+    roles = get_tree_roles(db, user.id, trees)
+    for tree in trees:
+        tree.role = roles[tree.id]
+    return trees
 
 
 @router.get("", response_model=PaginatedResponse[TreeResponse])
@@ -38,14 +45,24 @@ def list_trees(
         or_(
             Tree.owner_id == current_user.id,
             Tree.id.in_(
-                db.query(TreeMember.tree_id).filter(TreeMember.user_id == current_user.id)
+                db.query(TreeMember.tree_id).filter(
+                    TreeMember.user_id == current_user.id
+                )
             ),
         )
     )
     total = query.count()
-    items = query.offset(pagination["skip"]).limit(pagination["limit"]).all()
+    items = (
+        query.order_by(Tree.created_at, Tree.id)
+        .offset(pagination["skip"])
+        .limit(pagination["limit"])
+        .all()
+    )
     return PaginatedResponse(
-        items=items, total=total, skip=pagination["skip"], limit=pagination["limit"]
+        items=_with_role(db, items, current_user),
+        total=total,
+        skip=pagination["skip"],
+        limit=pagination["limit"],
     )
 
 
@@ -56,6 +73,7 @@ def create_tree(
     db: Session = Depends(get_db),
 ):
     from app.services.permission import make_unique_slug
+
     slug = make_unique_slug(db, data.name)
     tree = Tree(owner_id=current_user.id, slug=slug, **data.model_dump())
     db.add(tree)
@@ -63,7 +81,7 @@ def create_tree(
     db.add(TreeMember(tree_id=tree.id, user_id=current_user.id, role="owner"))
     db.commit()
     db.refresh(tree)
-    return tree
+    return _with_role(db, [tree], current_user)[0]
 
 
 @router.get("/{tree_id}", response_model=TreeResponse)
@@ -73,7 +91,8 @@ def get_tree(
     db: Session = Depends(get_db),
 ):
     resolved_id = resolve_tree_id(db, tree_id)
-    return check_tree_access(db, resolved_id, current_user.id, "viewer")
+    tree = check_tree_access(db, resolved_id, current_user.id, "viewer")
+    return _with_role(db, [tree], current_user)[0]
 
 
 @router.put("/{tree_id}", response_model=TreeResponse)
@@ -84,10 +103,12 @@ def update_tree(
     db: Session = Depends(get_db),
 ):
     from app.services.permission import make_unique_slug
+
     tree = check_tree_access(db, tree_id, current_user.id, "admin")
     update_data = data.model_dump(exclude_unset=True)
 
     explicit_slug = update_data.pop("slug", None)
+    renamed = "name" in update_data and update_data["name"] != tree.name
     for key, value in update_data.items():
         setattr(tree, key, value)
 
@@ -100,12 +121,12 @@ def update_tree(
         if existing is not None:
             raise BadRequestError("This URL slug is already taken by another tree")
         tree.slug = explicit_slug
-    elif "name" in update_data:
+    elif renamed:
         tree.slug = make_unique_slug(db, tree.name, exclude_id=tree.id)
 
     db.commit()
     db.refresh(tree)
-    return tree
+    return _with_role(db, [tree], current_user)[0]
 
 
 @router.delete("/{tree_id}", status_code=204)
@@ -143,11 +164,20 @@ def transfer_tree(
     if member is None:
         raise BadRequestError("New owner must be a member of the tree")
 
+    previous = (
+        db.query(TreeMember)
+        .filter(TreeMember.tree_id == tree_id, TreeMember.user_id == current_user.id)
+        .first()
+    )
+    if previous is None:
+        db.add(TreeMember(tree_id=tree_id, user_id=current_user.id, role="admin"))
+    else:
+        previous.role = "admin"
+    member.role = "owner"
     tree.owner_id = data.new_owner_id
-    db.delete(member)
     db.commit()
     db.refresh(tree)
-    return tree
+    return _with_role(db, [tree], current_user)[0]
 
 
 # --- Tree Members ---
@@ -209,7 +239,9 @@ def update_member(
     current_user: User = Depends(get_current_user),
     db: Session = Depends(get_db),
 ):
-    check_tree_access(db, tree_id, current_user.id, "admin")
+    tree = check_tree_access(db, tree_id, current_user.id, "admin")
+    if user_id == tree.owner_id:
+        raise ForbiddenError("Cannot change the role of the tree owner")
 
     member = (
         db.query(TreeMember)
@@ -254,8 +286,8 @@ def remove_member(
 # --- Search ---
 
 
-class SearchResult(BaseModel):
-    type: str
+class SearchResult(ResponseModel):
+    type: Literal["person", "story"]
     id: uuid.UUID
     label: str
     detail: str | None = None
@@ -279,7 +311,11 @@ def search_tree(
             Person.tree_id == resolved_id,
             Person.deleted_at.is_(None),
             or_(
-                func.concat(func.coalesce(Person.given_name, ""), " ", func.coalesce(Person.family_name, "")).ilike(pattern),
+                func.concat(
+                    func.coalesce(Person.given_name, ""),
+                    " ",
+                    func.coalesce(Person.family_name, ""),
+                ).ilike(pattern),
                 Person.nickname.ilike(pattern),
             ),
         )
@@ -289,7 +325,14 @@ def search_tree(
     for p in persons:
         name = f"{p.given_name or ''} {p.family_name or ''}".strip() or "Unnamed"
         year = str(p.birth_date.year) if p.birth_date else None
-        results.append(SearchResult(type="person", id=p.id, label=name, detail=f"b. {year}" if year else None))
+        results.append(
+            SearchResult(
+                type="person",
+                id=p.id,
+                label=name,
+                detail=f"b. {year}" if year else None,
+            )
+        )
 
     stories = (
         db.query(Story)
@@ -298,7 +341,6 @@ def search_tree(
             Story.deleted_at.is_(None),
             or_(
                 Story.title.ilike(pattern),
-                Story.content.ilike(pattern),
                 Story.event_location.ilike(pattern),
             ),
         )
@@ -306,6 +348,8 @@ def search_tree(
         .all()
     )
     for s in stories:
-        results.append(SearchResult(type="story", id=s.id, label=s.title, detail=s.event_location))
+        results.append(
+            SearchResult(type="story", id=s.id, label=s.title, detail=s.event_location)
+        )
 
     return results

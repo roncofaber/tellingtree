@@ -6,6 +6,7 @@ from datetime import date
 
 from sqlalchemy.orm import Session
 
+from app.core.date_precision import effective_precision
 from app.models.media import Media
 from app.models.person import Person
 from app.models.relationship import Relationship
@@ -13,39 +14,55 @@ from app.models.story import Story, StoryPerson
 from app.models.tree import Tree
 from app.services.storage import read_story_content
 
-
 _MONTH_NAMES = {
-    1: "JAN", 2: "FEB", 3: "MAR", 4: "APR", 5: "MAY", 6: "JUN",
-    7: "JUL", 8: "AUG", 9: "SEP", 10: "OCT", 11: "NOV", 12: "DEC",
+    1: "JAN",
+    2: "FEB",
+    3: "MAR",
+    4: "APR",
+    5: "MAY",
+    6: "JUN",
+    7: "JUL",
+    8: "AUG",
+    9: "SEP",
+    10: "OCT",
+    11: "NOV",
+    12: "DEC",
 }
 
 
-def _format_date(d: date | None, qualifier: str | None = None, d2: date | None = None) -> str | None:
-    if d is None:
-        return None
-    day = d.day
-    month = _MONTH_NAMES.get(d.month, "")
-    year = d.year
-    if qualifier == "year-only":
-        raw = str(year)
-    elif day == 1 and qualifier != "exact":
-        raw = f"{month} {year}"
-    else:
-        raw = f"{day} {month} {year}"
-    if qualifier == "about":
-        return f"ABT {raw}"
-    if qualifier == "before":
-        return f"BEF {raw}"
-    if qualifier == "after":
-        return f"AFT {raw}"
-    if qualifier == "estimated":
-        return f"EST {raw}"
-    if qualifier == "calculated":
-        return f"CAL {raw}"
-    if qualifier == "between" and d2:
-        raw2 = f"{d2.day} {_MONTH_NAMES.get(d2.month, '')} {d2.year}"
-        return f"BET {raw} AND {raw2}"
-    return raw
+_PREFIXES = {
+    "about": "ABT ",
+    "before": "BEF ",
+    "after": "AFT ",
+    "estimated": "EST ",
+    "calculated": "CAL ",
+}
+
+
+def _format_day(value: date, precision: str) -> str:
+    if precision == "year":
+        return f"{value.year:04d}"
+    month = f"{_MONTH_NAMES[value.month]} {value.year:04d}"
+    return month if precision == "month" else f"{value.day} {month}"
+
+
+def _format_date(
+    value: date | None,
+    qualifier: str | None = None,
+    precision: str | None = None,
+    value_2: date | None = None,
+    precision_2: str | None = None,
+    original: str | None = None,
+) -> str | None:
+    if value is None:
+        # A date phrase, or text the importer could not convert
+        return f"({original.strip('()')})" if original else None
+    text = _format_day(value, effective_precision(value, qualifier, precision))
+    if qualifier == "between":
+        if value_2 is None:
+            return f"AFT {text}"
+        return f"BET {text} AND {_format_day(value_2, effective_precision(value_2, qualifier, precision_2))}"
+    return _PREFIXES.get(qualifier or "", "") + text
 
 
 def _lexical_to_text(content_json: str | None) -> str:
@@ -54,7 +71,7 @@ def _lexical_to_text(content_json: str | None) -> str:
         return ""
     try:
         node = json.loads(content_json)
-    except Exception:
+    except json.JSONDecodeError:
         return content_json
     parts: list[str] = []
 
@@ -75,25 +92,30 @@ def _lexical_to_text(content_json: str | None) -> str:
     return "".join(parts).strip()
 
 
-def _emit_note_text(level: int, text: str, lines: list[str]) -> None:
-    """Emit NOTE + CONT lines for potentially multi-line text."""
-    text_lines = text.replace("\r\n", "\n").split("\n")
-    for i, line in enumerate(text_lines):
-        tag = "NOTE" if i == 0 else "CONT"
-        lines.append(f"{level} {tag} {line}")
+def _expand_multiline(line: str) -> list[str]:
+    """Split a line whose value has line breaks into the line plus CONT records."""
+    first, *rest = line.replace("\r\n", "\n").replace("\r", "\n").split("\n")
+    if not rest:
+        return [first]
+    level, tag = first.split(" ")[:2]
+    # CONT at the same level when the line is itself a CONT
+    cont_level = int(level) if tag == "CONT" else int(level) + 1
+    return [first] + [f"{cont_level} CONT {text}" for text in rest]
 
 
 def export_gedcom(db: Session, tree_id: uuid.UUID) -> str:
     tree = db.query(Tree).filter(Tree.id == tree_id).first()
-    persons = db.query(Person).filter(
-        Person.tree_id == tree_id, Person.deleted_at.is_(None)
-    ).all()
-    relationships = db.query(Relationship).filter(
-        Relationship.tree_id == tree_id
-    ).all()
-    stories = db.query(Story).filter(
-        Story.tree_id == tree_id, Story.deleted_at.is_(None)
-    ).all()
+    persons = (
+        db.query(Person)
+        .filter(Person.tree_id == tree_id, Person.deleted_at.is_(None))
+        .all()
+    )
+    relationships = db.query(Relationship).filter(Relationship.tree_id == tree_id).all()
+    stories = (
+        db.query(Story)
+        .filter(Story.tree_id == tree_id, Story.deleted_at.is_(None))
+        .all()
+    )
     media_items = db.query(Media).filter(Media.tree_id == tree_id).all()
 
     person_ids = {p.id for p in persons}
@@ -114,7 +136,9 @@ def export_gedcom(db: Session, tree_id: uuid.UUID) -> str:
             story_persons.setdefault(sp.story_id, []).append(sp.person_id)
 
     linked_stories = [s for s in stories if s.id in story_persons]
-    note_xref_map: dict[uuid.UUID, str] = {s.id: f"@N{i}@" for i, s in enumerate(linked_stories, 1)}
+    note_xref_map: dict[uuid.UUID, str] = {
+        s.id: f"@N{i}@" for i, s in enumerate(linked_stories, 1)
+    }
 
     # person_id → note xrefs
     person_note_xrefs: dict[uuid.UUID, list[str]] = {}
@@ -123,7 +147,9 @@ def export_gedcom(db: Session, tree_id: uuid.UUID) -> str:
             person_note_xrefs.setdefault(pid, []).append(note_xref_map[s.id])
 
     # OBJE xrefs for all media
-    obje_xref_map: dict[uuid.UUID, str] = {m.id: f"@M{i}@" for i, m in enumerate(media_items, 1)}
+    obje_xref_map: dict[uuid.UUID, str] = {
+        m.id: f"@M{i}@" for i, m in enumerate(media_items, 1)
+    }
 
     # ── Build families ────────────────────────────────────────────────────────
 
@@ -132,7 +158,65 @@ def export_gedcom(db: Session, tree_id: uuid.UUID) -> str:
     couple_seen: set[tuple] = set()
     person_fam_s: dict[uuid.UUID, list[str]] = {}
     person_fam_c: dict[uuid.UUID, list[str]] = {}
-    couple_notes: dict[str, str | None] = {}  # fam_xref → notes
+
+    person_by_id = {p.id: p for p in persons}
+    parents_of: dict[uuid.UUID, set[uuid.UUID]] = {}
+    children_of: dict[uuid.UUID, set[uuid.UUID]] = {}
+    for r in relationships:
+        if r.person_a_id not in person_ids or r.person_b_id not in person_ids:
+            continue
+        if r.relationship_type == "parent":
+            parent_id, child_id = r.person_a_id, r.person_b_id
+        elif r.relationship_type == "child":
+            parent_id, child_id = r.person_b_id, r.person_a_id
+        else:
+            continue
+        parents_of.setdefault(child_id, set()).add(parent_id)
+        children_of.setdefault(parent_id, set()).add(child_id)
+
+    def add_family(
+        parents: tuple[uuid.UUID, ...],
+        children: set[uuid.UUID],
+        couple: Relationship | None = None,
+    ) -> None:
+        nonlocal fam_idx
+        fam_xref = f"@F{fam_idx}@"
+        fam_idx += 1
+        # HUSB/WIFE are positional in GEDCOM 5.5.1; a parent of unknown or same gender takes the free slot
+        ordered = sorted(
+            parents,
+            key=lambda pid: {"male": 0, "female": 2}.get(
+                person_by_id[pid].gender or "", 1
+            ),
+        )
+        if len(ordered) == 2:
+            husb_id, wife_id = ordered
+        elif person_by_id[ordered[0]].gender == "male":
+            husb_id, wife_id = ordered[0], None
+        else:
+            husb_id, wife_id = None, ordered[0]
+        families.append(
+            {
+                "xref": fam_xref,
+                "husb": husb_id,
+                "wife": wife_id,
+                "children": sorted(
+                    children, key=lambda c: person_by_id[c].birth_date or date.min
+                ),
+                "start_date": couple.start_date if couple else None,
+                "start_date_precision": couple.start_date_precision if couple else None,
+                "end_date": couple.end_date if couple else None,
+                "end_date_precision": couple.end_date_precision if couple else None,
+                "notes": couple.notes if couple else None,
+            }
+        )
+        for parent_id in parents:
+            person_fam_s.setdefault(parent_id, []).append(fam_xref)
+        for child_id in children:
+            person_fam_c.setdefault(child_id, []).append(fam_xref)
+
+    # Parents not yet covered by one of the child's families
+    uncovered = {child_id: set(parents) for child_id, parents in parents_of.items()}
 
     for r in relationships:
         if r.relationship_type not in ("spouse", "partner"):
@@ -143,61 +227,24 @@ def export_gedcom(db: Session, tree_id: uuid.UUID) -> str:
         if key in couple_seen:
             continue
         couple_seen.add(key)
+        shared = children_of.get(key[0], set()) & children_of.get(key[1], set())
+        add_family(key, shared, couple=r)
+        for child_id in shared:
+            uncovered[child_id] -= set(key)
 
-        children_a = {rel.person_b_id for rel in relationships
-                      if rel.relationship_type == "parent" and rel.person_a_id == r.person_a_id
-                      and rel.person_b_id in person_ids}
-        children_b = {rel.person_b_id for rel in relationships
-                      if rel.relationship_type == "parent" and rel.person_a_id == r.person_b_id
-                      and rel.person_b_id in person_ids}
-        shared_children = children_a & children_b
-
-        fam_xref = f"@F{fam_idx}@"
-        fam_idx += 1
-
-        pa = next((p for p in persons if p.id == r.person_a_id), None)
-        husb_id = r.person_a_id if (pa and pa.gender == "male") else r.person_b_id
-        wife_id = r.person_b_id if husb_id == r.person_a_id else r.person_a_id
-
-        families.append({
-            "xref": fam_xref,
-            "husb": husb_id,
-            "wife": wife_id,
-            "children": sorted(shared_children, key=lambda c: next(
-                (p.birth_date or date.min for p in persons if p.id == c), date.min
-            )),
-            "start_date": r.start_date,
-            "end_date": r.end_date,
-            "notes": r.notes,
-        })
-        person_fam_s.setdefault(husb_id, []).append(fam_xref)
-        person_fam_s.setdefault(wife_id, []).append(fam_xref)
-        for child_id in shared_children:
-            person_fam_c.setdefault(child_id, []).append(fam_xref)
-
-    for r in relationships:
-        if r.relationship_type != "parent":
-            continue
-        if r.person_a_id not in person_ids or r.person_b_id not in person_ids:
-            continue
-        child_id = r.person_b_id
-        parent_id = r.person_a_id
-        if child_id in person_fam_c:
-            continue
-        fam_xref = f"@F{fam_idx}@"
-        fam_idx += 1
-        parent = next((p for p in persons if p.id == parent_id), None)
-        families.append({
-            "xref": fam_xref,
-            "husb": parent_id if (parent and parent.gender == "male") else None,
-            "wife": parent_id if (parent and parent.gender != "male") else None,
-            "children": [child_id],
-            "start_date": None,
-            "end_date": None,
-            "notes": r.notes,
-        })
-        person_fam_s.setdefault(parent_id, []).append(fam_xref)
-        person_fam_c.setdefault(child_id, []).append(fam_xref)
+    # Remaining parents: an unmarried pair forms one family, anyone else a single-parent one
+    other_families: dict[tuple[uuid.UUID, ...], set[uuid.UUID]] = {}
+    for child_id, parents in uncovered.items():
+        groups = (
+            [tuple(sorted(parents))]
+            if len(parents) == 2
+            else [(pid,) for pid in parents]
+        )
+        for group in groups:
+            if group:
+                other_families.setdefault(group, set()).add(child_id)
+    for group, children in other_families.items():
+        add_family(group, children)
 
     # ── Assemble GEDCOM ───────────────────────────────────────────────────────
 
@@ -228,35 +275,58 @@ def export_gedcom(db: Session, tree_id: uuid.UUID) -> str:
         lines.append(f"0 {xref} INDI")
 
         # NAME
-        surn = (p.family_name or "").upper() if p.family_name else ""
-        name_val = f"{p.given_name or ''} /{surn}/"
+        # The main name is the one at birth, a married name follows as a second one
+        birth_surname = p.maiden_name or p.family_name
+        name_val = f"{p.given_name or ''} /{birth_surname or ''}/"
         lines.append(f"1 NAME {name_val.strip()}")
         if p.given_name:
             lines.append(f"2 GIVN {p.given_name}")
-        if p.family_name:
-            lines.append(f"2 SURN {p.family_name.upper()}")
+        if birth_surname:
+            lines.append(f"2 SURN {birth_surname}")
         if p.nickname:
             lines.append(f"2 NICK {p.nickname}")
-        if p.maiden_name:
-            lines.append(f"2 _MARNM {p.maiden_name}")
+        if p.maiden_name and p.family_name:
+            married_name = f"{p.given_name or ''} /{p.family_name}/"
+            lines.append(f"1 NAME {married_name.strip()}")
+            lines.append("2 TYPE married")
+            lines.append(f"2 SURN {p.family_name}")
 
         # SEX
         sex = "M" if p.gender == "male" else "F" if p.gender == "female" else "U"
         lines.append(f"1 SEX {sex}")
 
         # BIRT
-        if p.birth_date or p.birth_location:
+        if p.birth_date or p.birth_date_original or p.birth_location:
             lines.append("1 BIRT")
-            bd = _format_date(p.birth_date, p.birth_date_qualifier, p.birth_date_2)
+            bd = _format_date(
+                p.birth_date,
+                p.birth_date_qualifier,
+                p.birth_date_precision,
+                p.birth_date_2,
+                p.birth_date_2_precision,
+                p.birth_date_original,
+            )
             if bd:
                 lines.append(f"2 DATE {bd}")
             if p.birth_location:
                 lines.append(f"2 PLAC {p.birth_location}")
 
         # DEAT
-        if p.death_date or p.death_location or p.is_living is False:
+        if (
+            p.death_date
+            or p.death_date_original
+            or p.death_location
+            or p.is_living is False
+        ):
             lines.append("1 DEAT")
-            dd = _format_date(p.death_date, p.death_date_qualifier, p.death_date_2)
+            dd = _format_date(
+                p.death_date,
+                p.death_date_qualifier,
+                p.death_date_precision,
+                p.death_date_2,
+                p.death_date_2_precision,
+                p.death_date_original,
+            )
             if dd:
                 lines.append(f"2 DATE {dd}")
             if p.death_location:
@@ -281,12 +351,16 @@ def export_gedcom(db: Session, tree_id: uuid.UUID) -> str:
 
         # NOTE (bio)
         if p.bio:
-            _emit_note_text(1, p.bio, lines)
+            lines.append(f"1 NOTE {p.bio}")
 
         # Profile picture OBJE
         if p.profile_picture_id and p.profile_picture_id in media_by_id:
             m = media_by_id[p.profile_picture_id]
-            ext = m.original_filename.rsplit(".", 1)[-1].upper() if "." in m.original_filename else ""
+            ext = (
+                m.original_filename.rsplit(".", 1)[-1].upper()
+                if "." in m.original_filename
+                else ""
+            )
             lines.append("1 OBJE")
             lines.append(f"2 FILE {m.original_filename}")
             if ext:
@@ -312,16 +386,16 @@ def export_gedcom(db: Session, tree_id: uuid.UUID) -> str:
             lines.append(f"1 WIFE {xref_map.get(fam['wife'], '')}")
         if fam["start_date"]:
             lines.append("1 MARR")
-            md = _format_date(fam["start_date"])
+            md = _format_date(fam["start_date"], precision=fam["start_date_precision"])
             if md:
                 lines.append(f"2 DATE {md}")
         if fam["end_date"]:
             lines.append("1 DIV")
-            dd = _format_date(fam["end_date"])
+            dd = _format_date(fam["end_date"], precision=fam["end_date_precision"])
             if dd:
                 lines.append(f"2 DATE {dd}")
         if fam.get("notes"):
-            _emit_note_text(1, fam["notes"], lines)
+            lines.append(f"1 NOTE {fam['notes']}")
         for child_id in fam["children"]:
             lines.append(f"1 CHIL {xref_map.get(child_id, '')}")
 
@@ -344,7 +418,11 @@ def export_gedcom(db: Session, tree_id: uuid.UUID) -> str:
     # Level-0 OBJE records (all tree media)
     for m in media_items:
         oxref = obje_xref_map[m.id]
-        ext = m.original_filename.rsplit(".", 1)[-1].upper() if "." in m.original_filename else ""
+        ext = (
+            m.original_filename.rsplit(".", 1)[-1].upper()
+            if "." in m.original_filename
+            else ""
+        )
         lines.append(f"0 {oxref} OBJE")
         lines.append(f"1 FILE {m.original_filename}")
         if ext:
@@ -356,4 +434,4 @@ def export_gedcom(db: Session, tree_id: uuid.UUID) -> str:
     # Trailer
     lines.append("0 TRLR")
 
-    return "\n".join(lines) + "\n"
+    return "\n".join(part for line in lines for part in _expand_multiline(line)) + "\n"

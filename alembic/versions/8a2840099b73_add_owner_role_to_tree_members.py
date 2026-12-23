@@ -5,22 +5,23 @@ Revises: 113728a9ca98
 Create Date: 2026-04-21 15:06:52.645759
 
 """
-from typing import Sequence, Union
+
+from collections.abc import Sequence
 
 from alembic import op
-import sqlalchemy as sa
-
 
 # revision identifiers, used by Alembic.
-revision: str = '8a2840099b73'
-down_revision: Union[str, Sequence[str], None] = '113728a9ca98'
-branch_labels: Union[str, Sequence[str], None] = None
-depends_on: Union[str, Sequence[str], None] = None
+revision: str = "8a2840099b73"
+down_revision: str | Sequence[str] | None = "113728a9ca98"
+branch_labels: str | Sequence[str] | None = None
+depends_on: str | Sequence[str] | None = None
 
 
 def upgrade() -> None:
     op.drop_constraint("valid_role", "tree_members", type_="check")
-    op.create_check_constraint("valid_role", "tree_members", "role IN ('viewer', 'editor', 'admin', 'owner')")
+    op.create_check_constraint(
+        "valid_role", "tree_members", "role IN ('viewer', 'editor', 'admin', 'owner')"
+    )
     # Add owner as member for existing trees
     op.execute("""
         INSERT INTO tree_members (id, tree_id, user_id, role, created_at)
@@ -36,4 +37,6 @@ def upgrade() -> None:
 def downgrade() -> None:
     op.execute("DELETE FROM tree_members WHERE role = 'owner'")
     op.drop_constraint("valid_role", "tree_members", type_="check")
-    op.create_check_constraint("valid_role", "tree_members", "role IN ('viewer', 'editor', 'admin')")
+    op.create_check_constraint(
+        "valid_role", "tree_members", "role IN ('viewer', 'editor', 'admin')"
+    )

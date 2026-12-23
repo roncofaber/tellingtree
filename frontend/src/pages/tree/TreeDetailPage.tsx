@@ -5,12 +5,14 @@ import { AddPersonDialog } from "@/components/common/AddPersonDialog";
 import { PageHeader } from "@/components/common/PageHeader";
 import { genderColor, getFullName } from "@/lib/person";
 import { useQuery } from "@tanstack/react-query";
+import { EMPTY_LIST } from "@/lib/constants";
 import { getTree, searchTree, type SearchResult } from "@/api/trees";
 import { listPersons } from "@/api/persons";
 import { listRelationships } from "@/api/relationships";
 import { listStories } from "@/api/stories";
 import { listTreePlaces, listTreePlaceDetails } from "@/api/places";
 import { formatFlexDate } from "@/lib/dates";
+import { useTreeRole } from "@/hooks/useTreeRole";
 import { queryKeys } from "@/lib/queryKeys";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { Card, CardContent } from "@/components/ui/card";
@@ -44,17 +46,18 @@ function topN(items: string[], n: number): { value: string; count: number }[] {
 function DashboardTab({ treeId, treeSlug }: { treeId: string; treeSlug: string }) {
   const navigate = useNavigate();
   const base = `/trees/${treeSlug}`;
+  const { canEdit } = useTreeRole();
   const [addPersonOpen, setAddPersonOpen] = useState(false);
 
   const { data: personsData }     = useQuery({ queryKey: queryKeys.persons.stat(treeId),          queryFn: () => listPersons(treeId, 0, 1),          enabled: !!treeId });
   const { data: storiesData }     = useQuery({ queryKey: queryKeys.stories.stat(treeId),          queryFn: () => listStories(treeId, { limit: 1 }),  enabled: !!treeId });
   const { data: places }          = useQuery({ queryKey: queryKeys.places.forTree(treeId),        queryFn: () => listTreePlaces(treeId),             enabled: !!treeId });
   const { data: fullPersonsData } = useQuery({ queryKey: queryKeys.persons.full(treeId),          queryFn: () => listPersons(treeId, 0, 50000),      enabled: !!treeId });
-  const { data: fullStoriesData } = useQuery({ queryKey: queryKeys.stories.all(treeId),           queryFn: () => listStories(treeId, { limit: 20 }), enabled: !!treeId });
+  const { data: fullStoriesData } = useQuery({ queryKey: queryKeys.stories.recent(treeId),        queryFn: () => listStories(treeId, { limit: 20 }), enabled: !!treeId });
   const { data: fullRelsData }    = useQuery({ queryKey: queryKeys.relationships.full(treeId),    queryFn: () => listRelationships(treeId, 0, 50000),enabled: !!treeId });
   const { data: placeDetails }    = useQuery({ queryKey: queryKeys.places.forTreeDetails(treeId), queryFn: () => listTreePlaceDetails(treeId),       enabled: !!treeId });
 
-  const persons = fullPersonsData?.items ?? [];
+  const persons = fullPersonsData?.items ?? EMPTY_LIST;
 
   const stats = useMemo(() => {
     const genders: Record<string, number> = {};
@@ -194,7 +197,7 @@ function DashboardTab({ treeId, treeSlug }: { treeId: string; treeSlug: string }
       </div>
 
       {/* Quick actions */}
-      <div className="flex gap-3 justify-center">
+      {canEdit && <div className="flex gap-3 justify-center">
         <button
           onClick={() => setAddPersonOpen(true)}
           className="group text-left rounded-xl border bg-card px-4 py-3 flex items-center gap-3 hover:border-blue-500/40 hover:shadow-sm transition-all"
@@ -219,7 +222,7 @@ function DashboardTab({ treeId, treeSlug }: { treeId: string; treeSlug: string }
             <p className="text-xs text-muted-foreground">Preserve a memory or piece of history</p>
           </div>
         </button>
-      </div>
+      </div>}
       <AddPersonDialog open={addPersonOpen} treeId={treeId} onClose={() => setAddPersonOpen(false)} />
 
       <div className="border-t" />
@@ -387,7 +390,7 @@ function DashboardTab({ treeId, treeSlug }: { treeId: string; treeSlug: string }
                 {recentPersons.map((p) => {
                   const name    = [p.given_name, p.family_name].filter(Boolean).join(" ") || "Unnamed";
                   const ini     = ((p.given_name?.[0] ?? "") + (p.family_name?.[0] ?? "")).toUpperCase() || "?";
-                  const bdate   = formatFlexDate(p.birth_date, p.birth_date_qualifier, p.birth_date_2, p.birth_date_original);
+                  const bdate   = formatFlexDate(p.birth_date, p.birth_date_qualifier, p.birth_date_2, p.birth_date_original, p.birth_date_precision, p.birth_date_2_precision);
                   const added   = new Date(p.created_at).toLocaleDateString();
                   const avatarBg = genderColor(p.gender ?? "unknown");
                   return (

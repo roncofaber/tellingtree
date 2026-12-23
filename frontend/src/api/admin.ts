@@ -1,49 +1,13 @@
 import { apiClient } from "./client";
-import type { User } from "@/types/api";
+import type { Schemas, User } from "@/types/api";
 
-export interface RegistrationInvite {
-  id: string;
-  token: string;
-  email: string | null;
-  note: string | null;
-  expires_at: string;
-  used_at: string | null;
-  used_by: string | null;
-  used_by_username: string | null;
-  created_at: string;
-  created_by: string | null;
-}
+export type RegistrationInvite = Schemas["AdminInviteResponse"];
 
-export interface AdminStats {
-  users_total: number;
-  users_pending: number;
-  users_active: number;
-  users_superadmin: number;
-  trees_total: number;
-  trees_public: number;
-  persons_total: number;
-  stories_total: number;
-  invites_outstanding: number;
-  invites_used: number;
-}
+export type AdminStats = Schemas["AdminStats"];
 
-export interface AdminUser extends User {
-  tree_count: number;
-}
+export type AdminUser = Schemas["AdminUserResponse"];
 
-export interface AdminTree {
-  id: string;
-  name: string;
-  slug: string;
-  is_public: boolean;
-  owner_id: string;
-  owner_username: string | null;
-  member_count: number;
-  person_count: number;
-  story_count: number;
-  created_at: string;
-  updated_at: string;
-}
+export type AdminTree = Schemas["AdminTreeResponse"];
 
 export function getAdminStats() {
   return apiClient.get<AdminStats>("/admin/stats");
@@ -53,11 +17,7 @@ export function listRegistrationInvites() {
   return apiClient.get<RegistrationInvite[]>("/admin/registration-invites");
 }
 
-export function createRegistrationInvite(data: {
-  email?: string | null;
-  note?: string | null;
-  expires_in_days?: number;
-}) {
+export function createRegistrationInvite(data: Schemas["RegistrationInviteCreate"]) {
   return apiClient.post<RegistrationInvite>("/admin/registration-invites", data);
 }
 

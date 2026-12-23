@@ -3,6 +3,8 @@ from datetime import datetime
 
 from pydantic import BaseModel, EmailStr, Field
 
+from app.schemas.common import ResponseModel
+
 
 class RegistrationInviteCreate(BaseModel):
     email: EmailStr | None = None
@@ -10,7 +12,7 @@ class RegistrationInviteCreate(BaseModel):
     expires_in_days: int = Field(7, ge=1, le=365)
 
 
-class RegistrationInviteResponse(BaseModel):
+class RegistrationInviteResponse(ResponseModel):
     id: uuid.UUID
     token: str
     email: str | None
@@ -21,16 +23,15 @@ class RegistrationInviteResponse(BaseModel):
     created_at: datetime
     created_by: uuid.UUID | None
 
-    model_config = {"from_attributes": True}
 
-
-class RegistrationInvitePublic(BaseModel):
+class RegistrationInvitePublic(ResponseModel):
     """Returned by the public token-validation endpoint — no PII beyond email lock."""
+
     valid: bool
     email: str | None = None
     expired: bool = False
     used: bool = False
 
 
-class PasswordResetUrlResponse(BaseModel):
+class PasswordResetUrlResponse(ResponseModel):
     url: str

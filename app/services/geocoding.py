@@ -1,12 +1,16 @@
 """Nominatim geocoding service (stdlib only, no extra dependencies)."""
 
+import http.client
 import json
+import logging
 import re
-import time
 import threading
+import time
 import urllib.parse
 import urllib.request
 from dataclasses import dataclass
+
+logger = logging.getLogger(__name__)
 
 _last_request_lock = threading.Lock()
 _last_request_time = 0.0
@@ -22,7 +26,7 @@ class GeoResult:
     lat: float | None
     lon: float | None
     osm_id: int | None
-    osm_type: str | None   # "node" | "way" | "relation"
+    osm_type: str | None  # "node" | "way" | "relation"
     place_type: str | None  # "hamlet" | "city" | "village" | …
 
 
@@ -30,7 +34,7 @@ def _parse_address(r: dict) -> GeoResult:
     addr = r.get("address", {})
 
     village = addr.get("village")
-    town    = addr.get("town")
+    town = addr.get("town")
     city_name = addr.get("city")
 
     # Most-specific sub-locality: explicit sub-types first, then a village that
@@ -138,12 +142,14 @@ def _rate_limit():
 def geocode(query: str, limit: int = 6) -> list[GeoResult]:
     """Call Nominatim and return geocoded results. Returns [] on any error."""
     _rate_limit()
-    params = urllib.parse.urlencode({
-        "q": query,
-        "format": "json",
-        "limit": limit,
-        "addressdetails": 1,
-    })
+    params = urllib.parse.urlencode(
+        {
+            "q": query,
+            "format": "json",
+            "limit": limit,
+            "addressdetails": 1,
+        }
+    )
     url = f"https://nominatim.openstreetmap.org/search?{params}"
     req = urllib.request.Request(
         url,
@@ -155,7 +161,8 @@ def geocode(query: str, limit: int = 6) -> list[GeoResult]:
     try:
         with urllib.request.urlopen(req, timeout=5) as resp:
             data: list[dict] = json.loads(resp.read())
-    except Exception:
+    except (OSError, ValueError, http.client.HTTPException) as exc:
+        logger.warning("Nominatim request failed: %s", type(exc).__name__)
         return []
 
     return [_parse_address(r) for r in data]

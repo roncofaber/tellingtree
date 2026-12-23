@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useState } from "react";
+import { useState } from "react";
 import { Outlet } from "react-router-dom";
 import { Toaster } from "sonner";
 import { Sidebar } from "./Sidebar";
@@ -12,25 +12,16 @@ export function Layout() {
   const { user, updatePreferences } = useAuth();
   const [open, setOpen] = useState(false);
   const [collapsed, setCollapsed] = useState(() =>
-    localStorage.getItem("sidebar-collapsed") === "true"
+    user?.preferences?.sidebar_collapsed ?? localStorage.getItem("sidebar-collapsed") === "true"
   );
   useKeyboardShortcuts();
 
-  // Sync collapsed state from server preferences when user loads
-  useEffect(() => {
-    if (user?.preferences?.sidebar_collapsed !== undefined) {
-      setCollapsed(user.preferences.sidebar_collapsed);
-    }
-  }, [user?.id]); // eslint-disable-line react-hooks/exhaustive-deps
-
-  const handleToggle = useCallback(() => {
-    setCollapsed(prev => {
-      const next = !prev;
-      localStorage.setItem("sidebar-collapsed", String(next));
-      updatePreferences({ sidebar_collapsed: next }).catch(() => {});
-      return next;
-    });
-  }, [updatePreferences]);
+  const handleToggle = () => {
+    const next = !collapsed;
+    setCollapsed(next);
+    localStorage.setItem("sidebar-collapsed", String(next));
+    updatePreferences({ sidebar_collapsed: next }).catch(() => {});
+  };
 
   return (
     <div className="flex h-screen">

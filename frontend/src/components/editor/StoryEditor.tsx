@@ -9,10 +9,6 @@ import { LinkPlugin } from "@lexical/react/LexicalLinkPlugin";
 import { MarkdownShortcutPlugin } from "@lexical/react/LexicalMarkdownShortcutPlugin";
 import { HorizontalRulePlugin } from "@lexical/react/LexicalHorizontalRulePlugin";
 import { LexicalErrorBoundary } from "@lexical/react/LexicalErrorBoundary";
-import { HeadingNode, QuoteNode } from "@lexical/rich-text";
-import { ListNode, ListItemNode } from "@lexical/list";
-import { LinkNode, AutoLinkNode } from "@lexical/link";
-import { HorizontalRuleNode } from "@lexical/react/LexicalHorizontalRuleNode";
 import {
   BOLD_ITALIC_STAR,
   BOLD_ITALIC_UNDERSCORE,
@@ -33,8 +29,8 @@ import {
   $createTextNode,
   type EditorState,
 } from "lexical";
-import { MentionNode } from "./nodes/MentionNode";
-import { ImageNode } from "./nodes/ImageNode";
+import { EDITOR_NODES, EDITOR_THEME } from "./config";
+import { isLexicalJson } from "./storyContent";
 import { MentionPlugin } from "./plugins/MentionPlugin";
 import { ImagePlugin } from "./plugins/ImagePlugin";
 import { ToolbarPlugin } from "./plugins/ToolbarPlugin";
@@ -55,51 +51,6 @@ const STORY_TRANSFORMERS = [
   STRIKETHROUGH,
   LINK,
 ];
-
-const EDITOR_THEME = {
-  paragraph: "editor-paragraph",
-  heading: {
-    h2: "editor-heading-h2",
-    h3: "editor-heading-h3",
-  },
-  quote: "editor-quote",
-  list: {
-    ul: "editor-ul",
-    ol: "editor-ol",
-    listitem: "editor-listitem",
-    nested: { listitem: "editor-nested-listitem" },
-  },
-  link: "editor-link",
-  text: {
-    bold: "editor-text-bold",
-    italic: "editor-text-italic",
-    underline: "editor-text-underline",
-    strikethrough: "editor-text-strikethrough",
-  },
-  horizontalRule: "editor-hr",
-};
-
-const EDITOR_NODES = [
-  HeadingNode,
-  QuoteNode,
-  ListNode,
-  ListItemNode,
-  LinkNode,
-  AutoLinkNode,
-  HorizontalRuleNode,
-  MentionNode,
-  ImageNode,
-];
-
-function isLexicalJson(content: string): boolean {
-  if (!content.startsWith("{")) return false;
-  try {
-    const parsed = JSON.parse(content);
-    return parsed.root !== undefined;
-  } catch {
-    return false;
-  }
-}
 
 function buildInitialState(content: string | null) {
   if (!content) return undefined;
@@ -189,45 +140,3 @@ export function StoryEditor({
     </LexicalComposer>
   );
 }
-
-export function extractMentionPersonIds(jsonString: string): string[] {
-  try {
-    const state = JSON.parse(jsonString);
-    const ids = new Set<string>();
-    function walk(node: Record<string, unknown>) {
-      if (node.type === "mention" && typeof node.personId === "string") {
-        ids.add(node.personId);
-      }
-      const children = node.children as
-        | Record<string, unknown>[]
-        | undefined;
-      if (Array.isArray(children)) {
-        children.forEach(walk);
-      }
-    }
-    if (state.root) walk(state.root);
-    return [...ids];
-  } catch {
-    return [];
-  }
-}
-
-export function extractMediaIds(jsonString: string): string[] {
-  try {
-    const state = JSON.parse(jsonString);
-    const ids = new Set<string>();
-    function walk(node: Record<string, unknown>) {
-      if (node.type === "image" && typeof node.mediaId === "string") {
-        ids.add(node.mediaId as string);
-      }
-      const children = node.children as Record<string, unknown>[] | undefined;
-      if (Array.isArray(children)) children.forEach(walk);
-    }
-    if (state.root) walk(state.root);
-    return [...ids];
-  } catch {
-    return [];
-  }
-}
-
-export { isLexicalJson, EDITOR_THEME, EDITOR_NODES };

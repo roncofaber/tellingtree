@@ -108,6 +108,11 @@ export function genderIcon(g: string): string {
   return "/unknown_icon.svg";
 }
 
+// Card HTML is assigned to innerHTML by family-chart, so person data must be escaped.
+function escapeHtml(text: string): string {
+  return text.replace(/[&<>"']/g, (c) => `&#${c.charCodeAt(0)};`);
+}
+
 export function buildCardHtml(
   dd: Record<string, string>,
   style: GraphStyle,
@@ -137,10 +142,10 @@ export function buildCardHtml(
     ${star}
     <div style="padding:7px 10px 6px 10px;min-width:0;">
       <div style="min-width:0;overflow:hidden;max-width:150px;">
-        ${firstName ? `<div style="font-size:12px;font-weight:500;color:${style.textColor};line-height:1.3;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;">${firstName}</div>` : ""}
-        ${lastName ? `<div style="font-size:10.5px;font-weight:800;color:${accent};letter-spacing:0.06em;line-height:1.3;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;">${lastName.toUpperCase()}</div>` : ""}
-        ${nickname ? `<div style="font-size:9.5px;font-style:italic;color:${style.mutedColor};line-height:1.3;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;">"${nickname}"</div>` : ""}
-        ${birthday ? `<div style="font-size:9px;color:${style.mutedColor};font-variant-numeric:tabular-nums;letter-spacing:0.02em;line-height:1.4;margin-top:1px;">${birthday}</div>` : ""}
+        ${firstName ? `<div style="font-size:12px;font-weight:500;color:${style.textColor};line-height:1.3;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;">${escapeHtml(firstName)}</div>` : ""}
+        ${lastName ? `<div style="font-size:10.5px;font-weight:800;color:${accent};letter-spacing:0.06em;line-height:1.3;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;">${escapeHtml(lastName.toUpperCase())}</div>` : ""}
+        ${nickname ? `<div style="font-size:9.5px;font-style:italic;color:${style.mutedColor};line-height:1.3;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;">"${escapeHtml(nickname)}"</div>` : ""}
+        ${birthday ? `<div style="font-size:9px;color:${style.mutedColor};font-variant-numeric:tabular-nums;letter-spacing:0.02em;line-height:1.4;margin-top:1px;">${escapeHtml(birthday)}</div>` : ""}
       </div>
     </div>
   </div>`;
@@ -166,12 +171,12 @@ export function buildBubbleHtml(
   const avatarId = dd._avatarId || "";
   return `<div class="tt-bubble" style="display:flex;flex-direction:column;align-items:center;gap:4px;padding:4px 4px 6px;position:relative;">
     ${star}
-    <div class="tt-bubble-circle" data-avatar-id="${avatarId}" style="width:60px;height:60px;border-radius:50%;border:${borderWidth} solid ${borderColor};${shadow}display:flex;align-items:center;justify-content:center;overflow:hidden;flex-shrink:0;background:color-mix(in srgb,${accent} 12%,${style.cardBg});">
-      <span class="tt-bubble-initials" style="font-size:20px;font-weight:700;color:${accent};user-select:none;">${initials}</span>
+    <div class="tt-bubble-circle" data-avatar-id="${escapeHtml(avatarId)}" style="width:60px;height:60px;border-radius:50%;border:${borderWidth} solid ${borderColor};${shadow}display:flex;align-items:center;justify-content:center;overflow:hidden;flex-shrink:0;background:color-mix(in srgb,${accent} 12%,${style.cardBg});">
+      <span class="tt-bubble-initials" style="font-size:20px;font-weight:700;color:${accent};user-select:none;">${escapeHtml(initials)}</span>
     </div>
     <div style="text-align:center;width:82px;overflow:hidden;">
-      ${firstName ? `<div style="font-size:9.5px;font-weight:600;color:var(--foreground);line-height:1.3;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;">${firstName}</div>` : ""}
-      ${lastName ? `<div style="font-size:8.5px;font-weight:800;color:${accent};letter-spacing:0.04em;line-height:1.3;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;">${lastName.toUpperCase()}</div>` : ""}
+      ${firstName ? `<div style="font-size:9.5px;font-weight:600;color:var(--foreground);line-height:1.3;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;">${escapeHtml(firstName)}</div>` : ""}
+      ${lastName ? `<div style="font-size:8.5px;font-weight:800;color:${accent};letter-spacing:0.04em;line-height:1.3;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;">${escapeHtml(lastName.toUpperCase())}</div>` : ""}
     </div>
   </div>`;
 }

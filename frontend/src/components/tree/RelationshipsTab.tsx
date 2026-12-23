@@ -22,6 +22,9 @@ import {
 } from "@/components/ui/table";
 import { LoadingSpinner } from "@/components/common/LoadingSpinner";
 import { ConfirmDialog } from "@/components/common/ConfirmDialog";
+import { FlexDateInput } from "@/components/common/FlexDateInput";
+import { NO_DATE, toFlexDate, type FlexDate } from "@/lib/dates";
+import { usePage } from "@/hooks/usePage";
 import { EditIcon, DeleteIcon } from "@/components/common/ActionIcons";
 
 interface Props {
@@ -35,12 +38,13 @@ const ROMANTIC_TYPES = new Set(["spouse", "partner"]);
 function EditRelDialog({ rel, treeId, onClose }: { rel: Relationship | null; treeId: string; onClose: () => void }) {
   const queryClient = useQueryClient();
   const [relType,  setRelType]  = useState(rel?.relationship_type ?? "");
-  const [start,    setStart]    = useState(rel?.start_date ?? "");
-  const [end,      setEnd]      = useState(rel?.end_date ?? "");
+  const [start,    setStart]    = useState(() => toFlexDate(rel?.start_date ?? null, rel?.start_date_precision ?? null));
+  const [end,      setEnd]      = useState(() => toFlexDate(rel?.end_date ?? null, rel?.end_date_precision ?? null));
   const mut = useMutation({
-    mutationFn: () => updateRelationship(treeId, rel!.id, { relationship_type: relType||undefined, start_date: start||undefined, end_date: end||undefined }),
+    mutationFn: () => updateRelationship(treeId, rel!.id, { relationship_type: relType||undefined, start_date: start.date || null, start_date_precision: start.date ? start.precision : null, end_date: end.date || null, end_date_precision: end.date ? end.precision : null }),
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: queryKeys.relationships.all(treeId) });
+      queryClient.invalidateQueries({ queryKey: queryKeys.persons.all(treeId) });
       toast.success("Relationship updated");
       onClose();
     },
@@ -62,9 +66,9 @@ function EditRelDialog({ rel, treeId, onClose }: { rel: Relationship | null; tre
             </Select>
           </div>
           {ROMANTIC_TYPES.has(relType) && (
-            <div className="grid grid-cols-2 gap-3">
-              <div className="space-y-2"><Label className="text-xs">Start Date</Label><Input type="date" value={start} onChange={e => setStart(e.target.value)} /></div>
-              <div className="space-y-2"><Label className="text-xs">End Date</Label><Input type="date" value={end} onChange={e => setEnd(e.target.value)} /></div>
+            <div className="space-y-3">
+              <div className="space-y-2"><Label className="text-xs">Start Date</Label><FlexDateInput {...start} onChange={(date, precision) => setStart({ date, precision })} /></div>
+              <div className="space-y-2"><Label className="text-xs">End Date</Label><FlexDateInput {...end} onChange={(date, precision) => setEnd({ date, precision })} /></div>
             </div>
           )}
           <div className="flex gap-2">
@@ -86,8 +90,8 @@ export function RelationshipsTab({ treeId }: Props) {
   const [personA, setPersonA] = useState("");
   const [personB, setPersonB] = useState("");
   const [relType, setRelType] = useState("");
-  const [startDate, setStartDate] = useState("");
-  const [endDate, setEndDate] = useState("");
+  const [startDate, setStartDate] = useState<FlexDate>(NO_DATE);
+  const [endDate, setEndDate] = useState<FlexDate>(NO_DATE);
 
   const { data: rels, isLoading } = useQuery({
     queryKey: queryKeys.relationships.all(treeId),
@@ -102,7 +106,6 @@ export function RelationshipsTab({ treeId }: Props) {
   });
 
   const [search, setSearch] = useState("");
-  const [page, setPage] = useState(0);
   const PAGE_SIZE = 50;
 
   const personName = (id: string) => {
@@ -113,7 +116,6 @@ export function RelationshipsTab({ treeId }: Props) {
   };
 
   const displayedRels = useMemo(() => {
-    setPage(0);
     const q = normalize(search.trim());
     // Deduplicate: the API auto-creates inverse records (parent↔child, spouse↔spouse).
     // "child" records are always paired with a "parent" record — drop them first so
@@ -144,14 +146,16 @@ export function RelationshipsTab({ treeId }: Props) {
         person_a_id: personA,
         person_b_id: personB,
         relationship_type: relType,
-        start_date: startDate || undefined,
-        end_date: endDate || undefined,
+        start_date: startDate.date || undefined,
+        start_date_precision: startDate.date ? startDate.precision : undefined,
+        end_date: endDate.date || undefined,
+        end_date_precision: endDate.date ? endDate.precision : undefined,
       }),
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: queryKeys.relationships.all(treeId) });
       setDialogOpen(false);
       setPersonA(""); setPersonB(""); setRelType("");
-      setStartDate(""); setEndDate("");
+      setStartDate(NO_DATE); setEndDate(NO_DATE);
       toast.success("Relationship created");
     },
     onError: (e) => {
@@ -172,11 +176,12 @@ export function RelationshipsTab({ treeId }: Props) {
 
   const [confirmDeleteId, setConfirmDeleteId] = useState<string | null>(null);
 
-  if (isLoading) return <LoadingSpinner />;
-
   const isFormValid = personA && personB && personA !== personB && relType.length > 0;
   const totalPages = Math.ceil(displayedRels.length / PAGE_SIZE);
+  const [page, setPage] = usePage(`${typeFilter}|${search}`, totalPages);
   const paginated = displayedRels.slice(page * PAGE_SIZE, (page + 1) * PAGE_SIZE);
+
+  if (isLoading) return <LoadingSpinner />;
 
   return (
     <div className="flex flex-col h-full min-h-0 gap-3">
@@ -247,14 +252,14 @@ export function RelationshipsTab({ treeId }: Props) {
               </div>
 
               {ROMANTIC_TYPES.has(relType) && (
-                <div className="grid grid-cols-2 gap-4">
+                <div className="space-y-3">
                   <div className="space-y-2">
                     <Label>Start Date</Label>
-                    <Input type="date" value={startDate} onChange={(e) => setStartDate(e.target.value)} />
+                    <FlexDateInput {...startDate} onChange={(date, precision) => setStartDate({ date, precision })} />
                   </div>
                   <div className="space-y-2">
                     <Label>End Date <span className="text-muted-foreground text-xs">(if ended)</span></Label>
-                    <Input type="date" value={endDate} onChange={(e) => setEndDate(e.target.value)} />
+                    <FlexDateInput {...endDate} onChange={(date, precision) => setEndDate({ date, precision })} />
                   </div>
                 </div>
               )}
@@ -379,7 +384,7 @@ export function RelationshipsTab({ treeId }: Props) {
         confirmLabel="Delete"
         isPending={deleteMut.isPending}
       />
-      <EditRelDialog rel={editing} treeId={treeId} onClose={() => setEditing(null)} />
+      <EditRelDialog key={editing?.id} rel={editing} treeId={treeId} onClose={() => setEditing(null)} />
     </div>
   );
 }

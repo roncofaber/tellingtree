@@ -1,9 +1,10 @@
 import uuid
-from datetime import datetime, timezone
+from datetime import UTC, datetime
 
 from fastapi import APIRouter, Depends, Query
 from sqlalchemy.orm import Session, selectinload
 
+from app.api.v1.deps import pagination_params
 from app.core.auth import get_current_user
 from app.core.errors import BadRequestError, NotFoundError
 from app.db.session import get_db
@@ -15,8 +16,11 @@ from app.schemas.common import PaginatedResponse
 from app.schemas.story import StoryCreate, StoryResponse, StoryUpdate
 from app.services.notifications import notify_tree_members
 from app.services.permission import check_tree_access
-from app.services.storage import save_story_content, read_story_content, delete_story_content
-from app.api.v1.deps import pagination_params
+from app.services.storage import (
+    delete_story_content,
+    read_story_content,
+    save_story_content,
+)
 
 router = APIRouter(prefix="/trees/{tree_id}/stories", tags=["stories"])
 
@@ -24,7 +28,11 @@ _UNSET = object()
 
 
 def _story_to_response(story: Story, load_content: bool = True) -> StoryResponse:
-    content = read_story_content(story.content_path) if (load_content and story.content_path) else None
+    content = (
+        read_story_content(story.content_path)
+        if (load_content and story.content_path)
+        else None
+    )
     return StoryResponse(
         id=story.id,
         tree_id=story.tree_id,
@@ -60,8 +68,8 @@ def list_stories(
         query = query.join(StoryTag).filter(StoryTag.tag_id == tag_id)
 
     total = query.count()
-    items = (query
-        .options(
+    items = (
+        query.options(
             selectinload(Story.person_links),
             selectinload(Story.tag_links),
         )
@@ -98,11 +106,14 @@ def create_story(
     db.add(story)
     db.flush()  # Populate story.id before writing file and linking relations
 
-    if data.content:
-        story.content_path = save_story_content(tree_id, story.id, data.content)
-
     for pid in data.person_ids:
-        person = db.query(Person).filter(Person.id == pid, Person.tree_id == tree_id, Person.deleted_at.is_(None)).first()
+        person = (
+            db.query(Person)
+            .filter(
+                Person.id == pid, Person.tree_id == tree_id, Person.deleted_at.is_(None)
+            )
+            .first()
+        )
         if person is None:
             raise BadRequestError(f"Person {pid} not found in this tree")
         db.add(StoryPerson(story_id=story.id, person_id=pid))
@@ -113,8 +124,18 @@ def create_story(
             raise BadRequestError(f"Tag {tid} not found in this tree")
         db.add(StoryTag(story_id=story.id, tag_id=tid))
 
-    notify_tree_members(db, tree_id, current_user.id, "story_created", "story", story.id,
-                        f"{current_user.username} wrote \"{data.title}\"")
+    notify_tree_members(
+        db,
+        tree_id,
+        current_user.id,
+        "story_created",
+        "story",
+        story.id,
+        f'{current_user.username} wrote "{data.title}"',
+    )
+
+    if data.content:
+        story.content_path = save_story_content(tree_id, story.id, data.content)
 
     db.commit()
     db.refresh(story)
@@ -129,12 +150,17 @@ def get_story(
     db: Session = Depends(get_db),
 ):
     check_tree_access(db, tree_id, current_user.id, "viewer")
-    story = db.query(Story).options(
-        selectinload(Story.person_links),
-        selectinload(Story.tag_links),
-    ).filter(
-        Story.id == story_id, Story.tree_id == tree_id, Story.deleted_at.is_(None)
-    ).first()
+    story = (
+        db.query(Story)
+        .options(
+            selectinload(Story.person_links),
+            selectinload(Story.tag_links),
+        )
+        .filter(
+            Story.id == story_id, Story.tree_id == tree_id, Story.deleted_at.is_(None)
+        )
+        .first()
+    )
     if story is None:
         raise NotFoundError("Story not found")
     return _story_to_response(story, load_content=True)
@@ -149,12 +175,17 @@ def update_story(
     db: Session = Depends(get_db),
 ):
     check_tree_access(db, tree_id, current_user.id, "editor")
-    story = db.query(Story).options(
-        selectinload(Story.person_links),
-        selectinload(Story.tag_links),
-    ).filter(
-        Story.id == story_id, Story.tree_id == tree_id, Story.deleted_at.is_(None)
-    ).first()
+    story = (
+        db.query(Story)
+        .options(
+            selectinload(Story.person_links),
+            selectinload(Story.tag_links),
+        )
+        .filter(
+            Story.id == story_id, Story.tree_id == tree_id, Story.deleted_at.is_(None)
+        )
+        .first()
+    )
     if story is None:
         raise NotFoundError("Story not found")
 
@@ -165,6 +196,26 @@ def update_story(
     for key, value in update_data.items():
         setattr(story, key, value)
 
+    if person_ids is not None:
+        current_ids = {sp.person_id for sp in story.person_links}
+        wanted_ids = set(person_ids)
+        for pid in wanted_ids - current_ids:
+            person = (
+                db.query(Person)
+                .filter(
+                    Person.id == pid,
+                    Person.tree_id == tree_id,
+                    Person.deleted_at.is_(None),
+                )
+                .first()
+            )
+            if person is None:
+                raise BadRequestError(f"Person {pid} not found in this tree")
+            db.add(StoryPerson(story_id=story.id, person_id=pid))
+        for sp in story.person_links:
+            if sp.person_id not in wanted_ids:
+                db.delete(sp)
+
     if content is not _UNSET:
         if content:
             story.content_path = save_story_content(tree_id, story.id, content)
@@ -172,18 +223,6 @@ def update_story(
             if story.content_path:
                 delete_story_content(story.content_path)
             story.content_path = None
-
-    if person_ids is not None:
-        current_ids = {sp.person_id for sp in story.person_links}
-        wanted_ids = set(person_ids)
-        for pid in wanted_ids - current_ids:
-            person = db.query(Person).filter(Person.id == pid, Person.tree_id == tree_id, Person.deleted_at.is_(None)).first()
-            if person is None:
-                raise BadRequestError(f"Person {pid} not found in this tree")
-            db.add(StoryPerson(story_id=story.id, person_id=pid))
-        for sp in story.person_links:
-            if sp.person_id not in wanted_ids:
-                db.delete(sp)
 
     db.commit()
     db.refresh(story)
@@ -198,12 +237,16 @@ def delete_story(
     db: Session = Depends(get_db),
 ):
     check_tree_access(db, tree_id, current_user.id, "editor")
-    story = db.query(Story).filter(
-        Story.id == story_id, Story.tree_id == tree_id, Story.deleted_at.is_(None)
-    ).first()
+    story = (
+        db.query(Story)
+        .filter(
+            Story.id == story_id, Story.tree_id == tree_id, Story.deleted_at.is_(None)
+        )
+        .first()
+    )
     if story is None:
         raise NotFoundError("Story not found")
-    story.deleted_at = datetime.now(timezone.utc)
+    story.deleted_at = datetime.now(UTC)
     db.commit()
 
 
@@ -219,16 +262,28 @@ def link_person_to_story(
     db: Session = Depends(get_db),
 ):
     check_tree_access(db, tree_id, current_user.id, "editor")
-    story = db.query(Story).filter(Story.id == story_id, Story.tree_id == tree_id).first()
+    story = (
+        db.query(Story).filter(Story.id == story_id, Story.tree_id == tree_id).first()
+    )
     if story is None:
         raise NotFoundError("Story not found")
-    person = db.query(Person).filter(Person.id == person_id, Person.tree_id == tree_id).first()
+    person = (
+        db.query(Person)
+        .filter(
+            Person.id == person_id,
+            Person.tree_id == tree_id,
+            Person.deleted_at.is_(None),
+        )
+        .first()
+    )
     if person is None:
         raise NotFoundError("Person not found")
 
-    existing = db.query(StoryPerson).filter(
-        StoryPerson.story_id == story_id, StoryPerson.person_id == person_id
-    ).first()
+    existing = (
+        db.query(StoryPerson)
+        .filter(StoryPerson.story_id == story_id, StoryPerson.person_id == person_id)
+        .first()
+    )
     if not existing:
         db.add(StoryPerson(story_id=story_id, person_id=person_id))
         db.commit()
@@ -243,9 +298,16 @@ def unlink_person_from_story(
     db: Session = Depends(get_db),
 ):
     check_tree_access(db, tree_id, current_user.id, "editor")
-    link = db.query(StoryPerson).filter(
-        StoryPerson.story_id == story_id, StoryPerson.person_id == person_id
-    ).first()
+    link = (
+        db.query(StoryPerson)
+        .join(Story)
+        .filter(
+            Story.tree_id == tree_id,
+            StoryPerson.story_id == story_id,
+            StoryPerson.person_id == person_id,
+        )
+        .first()
+    )
     if link is None:
         raise NotFoundError("Link not found")
     db.delete(link)
@@ -264,16 +326,20 @@ def tag_story(
     db: Session = Depends(get_db),
 ):
     check_tree_access(db, tree_id, current_user.id, "editor")
-    story = db.query(Story).filter(Story.id == story_id, Story.tree_id == tree_id).first()
+    story = (
+        db.query(Story).filter(Story.id == story_id, Story.tree_id == tree_id).first()
+    )
     if story is None:
         raise NotFoundError("Story not found")
     tag = db.query(Tag).filter(Tag.id == tag_id, Tag.tree_id == tree_id).first()
     if tag is None:
         raise NotFoundError("Tag not found")
 
-    existing = db.query(StoryTag).filter(
-        StoryTag.story_id == story_id, StoryTag.tag_id == tag_id
-    ).first()
+    existing = (
+        db.query(StoryTag)
+        .filter(StoryTag.story_id == story_id, StoryTag.tag_id == tag_id)
+        .first()
+    )
     if not existing:
         db.add(StoryTag(story_id=story_id, tag_id=tag_id))
         db.commit()
@@ -288,9 +354,16 @@ def untag_story(
     db: Session = Depends(get_db),
 ):
     check_tree_access(db, tree_id, current_user.id, "editor")
-    link = db.query(StoryTag).filter(
-        StoryTag.story_id == story_id, StoryTag.tag_id == tag_id
-    ).first()
+    link = (
+        db.query(StoryTag)
+        .join(Story)
+        .filter(
+            Story.tree_id == tree_id,
+            StoryTag.story_id == story_id,
+            StoryTag.tag_id == tag_id,
+        )
+        .first()
+    )
     if link is None:
         raise NotFoundError("Link not found")
     db.delete(link)

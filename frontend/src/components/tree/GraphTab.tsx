@@ -1,6 +1,7 @@
 import { useState, useCallback, useMemo, useEffect, useRef } from "react";
 import { Link, useNavigate, useSearchParams, useParams } from "react-router-dom";
 import { useQuery } from "@tanstack/react-query";
+import { EMPTY_LIST } from "@/lib/constants";
 import * as f3 from "family-chart";
 import "family-chart/styles/family-chart.css";
 import { listPersons } from "@/api/persons";
@@ -8,6 +9,7 @@ import { listRelationships } from "@/api/relationships";
 import { listStories } from "@/api/stories";
 import { listTreePlaces } from "@/api/places";
 import { fetchMediaBlob } from "@/api/media";
+import { useTreeRole } from "@/hooks/useTreeRole";
 import { queryKeys } from "@/lib/queryKeys";
 import type { Person } from "@/types/person";
 import type { Relationship } from "@/types/relationship";
@@ -21,6 +23,31 @@ import { formatFlexDate } from "@/lib/dates";
 import { loadGraphSettings, saveGraphSettings, getResolvedStyle, getResolvedLayout, applyGraphStyle, accentForGender, buildCardHtml, buildBubbleHtml } from "@/lib/graphSettings";
 
 // ─── Data transformer ────────────────────────────────────────────────────────
+
+/** family-chart never terminates if someone is their own ancestor, so drop the links that close a loop. */
+function breakParentCycles(parentOf: Map<string, Set<string>>, childOf: Map<string, Set<string>>) {
+  const done = new Set<string>();
+  for (const start of [...parentOf.keys()]) {
+    if (done.has(start)) continue;
+    const path = new Set([start]);
+    const stack = [{ id: start, parents: [...(parentOf.get(start) ?? [])] }];
+    while (stack.length > 0) {
+      const { id, parents } = stack[stack.length - 1];
+      const parent = parents.pop();
+      if (parent === undefined) {
+        stack.pop();
+        path.delete(id);
+        done.add(id);
+      } else if (path.has(parent)) {
+        parentOf.get(id)?.delete(parent);
+        childOf.get(parent)?.delete(id);
+      } else if (!done.has(parent)) {
+        path.add(parent);
+        stack.push({ id: parent, parents: [...(parentOf.get(parent) ?? [])] });
+      }
+    }
+  }
+}
 
 function indexRelationships(relationships: Relationship[]) {
   const parentOf = new Map<string, Set<string>>();
@@ -48,6 +75,7 @@ function indexRelationships(relationships: Relationship[]) {
     }
   }
 
+  breakParentCycles(parentOf, childOf);
   return { parentOf, childOf, spouseOf };
 }
 
@@ -179,8 +207,9 @@ function FamilyChartView({
   const dataRef = useRef(data);
   dataRef.current = data;
 
-  const cbRef = useRef({ onSelect, onRecenter, onAddRelative });
-  cbRef.current = { onSelect, onRecenter, onAddRelative };
+  const { canEdit } = useTreeRole();
+  const cbRef = useRef({ onSelect, onRecenter, onAddRelative, canEdit });
+  cbRef.current = { onSelect, onRecenter, onAddRelative, canEdit };
 
   useEffect(() => {
     const cont = containerRef.current;
@@ -311,7 +340,7 @@ function FamilyChartView({
           cardEl.style.overflow = "visible";
 
           // Add/relative + buttons
-          if (this.querySelector(".tt-add-btn")) return;
+          if (!cbRef.current.canEdit || this.querySelector(".tt-add-btn")) return;
 
           const buttons = [
             { rel: "parent",  title: "Add parent",  css: "top:-12px;left:50%;transform:translateX(-50%);" },
@@ -400,14 +429,15 @@ function SidePanel({
   onClose: () => void;
 }) {
   const navigate = useNavigate();
+  const { canEdit } = useTreeRole();
   const [bioExpanded, setBioExpanded] = useState(false);
 
   const p = person;
   const name = getFullName(p);
   const initials = getInitials(p);
   const accent = genderColor(p.gender ?? "unknown");
-  const birthFmt = formatFlexDate(p.birth_date, p.birth_date_qualifier, p.birth_date_2, p.birth_date_original);
-  const deathFmt = formatFlexDate(p.death_date, p.death_date_qualifier, p.death_date_2, p.death_date_original);
+  const birthFmt = formatFlexDate(p.birth_date, p.birth_date_qualifier, p.birth_date_2, p.birth_date_original, p.birth_date_precision, p.birth_date_2_precision);
+  const deathFmt = formatFlexDate(p.death_date, p.death_date_qualifier, p.death_date_2, p.death_date_original, p.death_date_precision, p.death_date_2_precision);
   const birthLoc = (p.birth_place_id && placeById.get(p.birth_place_id)) || p.birth_location;
   const deathLoc = (p.death_place_id && placeById.get(p.death_place_id)) || p.death_location;
 
@@ -569,7 +599,7 @@ function SidePanel({
         )}
 
         {/* Add relative shortcuts */}
-        <div className="border-t pt-3">
+        {canEdit && <div className="border-t pt-3">
           <p className="text-xs font-semibold uppercase tracking-wide text-muted-foreground mb-2">Add relative</p>
           <div className="grid grid-cols-2 gap-1.5">
             {(["parent", "child", "sibling", "spouse"] as RelativeKind[]).map(rel => (
@@ -583,7 +613,7 @@ function SidePanel({
               </button>
             ))}
           </div>
-        </div>
+        </div>}
 
         {/* Actions */}
         <div className="flex flex-col gap-2 border-t pt-3">
@@ -667,6 +697,7 @@ export function GraphTab({ treeId }: { treeId: string }) {
   const settings = useMemo(() => loadGraphSettings(treeId), [treeId]);
 
   const urlRoot = searchParams.get("root");
+  const { canEdit } = useTreeRole();
   const [addRelative,      setAddRelative]      = useState<AddPersonRelationship | null>(null);
   const [rootPersonId,     setRootPersonId]     = useState<string | null>(urlRoot ?? settings.defaultRootPersonId);
   const [selectedPersonId, setSelectedPersonId] = useState<string | null>(null);
@@ -684,9 +715,11 @@ export function GraphTab({ treeId }: { treeId: string }) {
   const [cardStyle, setCardStyle] = useState<"card" | "bubble">(settings.cardStyle ?? "card");
   const chartRef = useRef<f3.Chart | null>(null);
 
-  useEffect(() => {
-    if (urlRoot && urlRoot !== rootPersonId) setRootPersonId(urlRoot);
-  }, [urlRoot]);
+  const [lastUrlRoot, setLastUrlRoot] = useState(urlRoot);
+  if (urlRoot !== lastUrlRoot) {
+    setLastUrlRoot(urlRoot);
+    if (urlRoot) setRootPersonId(urlRoot);
+  }
 
   const { data: personsData, isLoading: pLoad, isError: pErr } = useQuery({
     queryKey: queryKeys.persons.full(treeId),
@@ -701,8 +734,8 @@ export function GraphTab({ treeId }: { treeId: string }) {
     queryFn: () => listTreePlaces(treeId),
   });
 
-  const persons = personsData?.items ?? [];
-  const relationships = relsData?.items ?? [];
+  const persons = personsData?.items ?? EMPTY_LIST;
+  const relationships = relsData?.items ?? EMPTY_LIST;
   const placeById = useMemo(() => {
     const map = new Map<string, string>();
     for (const p of placesData ?? []) map.set(p.id, p.display_name);
@@ -779,10 +812,10 @@ export function GraphTab({ treeId }: { treeId: string }) {
         <TreePine className="h-12 w-12 text-muted-foreground/30 mx-auto mb-4" />
         <h3 className="text-lg font-semibold mb-1">Start your family tree</h3>
         <p className="text-sm text-muted-foreground mb-4">Add the first person to begin building your family tree.</p>
-        <Button onClick={() => setAddRelative({ anchorId: "", anchorName: "", relation: "child" })}>
+        {canEdit && <Button onClick={() => setAddRelative({ anchorId: "", anchorName: "", relation: "child" })}>
           <UserPlus className="h-4 w-4 mr-2" />
           Add First Person
-        </Button>
+        </Button>}
       </div>
       <AddPersonDialog open={!!addRelative} treeId={treeId} relationship={addRelative} onClose={() => setAddRelative(null)} />
     </div>

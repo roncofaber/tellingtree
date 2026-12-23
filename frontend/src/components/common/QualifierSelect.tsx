@@ -1,8 +1,7 @@
 import { Select, SelectContent, SelectItem, SelectTrigger } from "@/components/ui/select";
 
-export const DATE_QUALIFIERS = [
+const DATE_QUALIFIERS = [
   { value: "exact",      label: "Exact"      },
-  { value: "year-only",  label: "Year only"  },
   { value: "about",      label: "circa"      },
   { value: "before",     label: "Before"     },
   { value: "after",      label: "After"      },

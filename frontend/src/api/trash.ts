@@ -1,11 +1,7 @@
 import { apiClient } from "./client";
-import type { Person } from "@/types/person";
-import type { Story } from "@/types/story";
+import type { Schemas } from "@/types/api";
 
-export interface TrashResponse {
-  persons: Person[];
-  stories: Story[];
-}
+export type TrashResponse = Schemas["TrashResponse"];
 
 export function listTrash(treeId: string): Promise<TrashResponse> {
   return apiClient.get<TrashResponse>(`/trees/${treeId}/trash`);

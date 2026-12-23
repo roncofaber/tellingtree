@@ -12,3 +12,11 @@ export function genderColor(g: string | null | undefined): string {
   if (g === "other"  || g === "o") return "bg-amber-500";
   return "bg-slate-400";
 }
+
+export function userInitials(fullName?: string | null, username?: string | null): string {
+  return (
+    fullName?.split(" ").map(w => w[0]).join("").slice(0, 2) ||
+    username?.slice(0, 2) ||
+    "?"
+  ).toUpperCase();
+}

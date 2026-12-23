@@ -1,4 +1,5 @@
-import { apiClient } from "./client";
+import { apiClient, authFetch } from "./client";
+import type { Schemas } from "@/types/api";
 import type { Place } from "@/types/place";
 
 export function searchPlaces(q: string): Promise<Place[]> {
@@ -9,11 +10,11 @@ export function getPlace(placeId: string): Promise<Place> {
   return apiClient.get<Place>(`/places/${placeId}`);
 }
 
-export function createPlace(data: Partial<Place>): Promise<Place> {
+export function createPlace(data: Schemas["PlaceCreate"]): Promise<Place> {
   return apiClient.post<Place>("/places", data);
 }
 
-export function updatePlace(placeId: string, data: Partial<Place>): Promise<Place> {
+export function updatePlace(placeId: string, data: Schemas["PlaceUpdate"]): Promise<Place> {
   return apiClient.put<Place>(`/places/${placeId}`, data);
 }
 
@@ -25,15 +26,9 @@ export function listTreePlaces(treeId: string): Promise<Place[]> {
   return apiClient.get<Place[]>(`/trees/${treeId}/places`);
 }
 
-export interface PlacePersonRef {
-  id: string;
-  name: string;
-  field: string;
-}
+export type PlacePersonRef = Schemas["PlacePersonRef"];
 
-export interface PlaceDetail extends Place {
-  persons: PlacePersonRef[];
-}
+export type PlaceDetail = Schemas["PlaceDetailResponse"];
 
 export function listTreePlaceDetails(treeId: string): Promise<PlaceDetail[]> {
   return apiClient.get<PlaceDetail[]>(`/trees/${treeId}/places/details`);
@@ -58,17 +53,7 @@ export async function batchGeocode(
   treeId: string,
   onProgress: (event: BatchGeocodeEvent) => void,
 ): Promise<void> {
-  const { getAccessToken } = await import("./client");
-  const { API_PREFIX } = await import("@/lib/constants");
-  const headers: Record<string, string> = {};
-  const token = getAccessToken();
-  if (token) headers["Authorization"] = `Bearer ${token}`;
-
-  const resp = await fetch(`${API_PREFIX}/trees/${treeId}/places/geocode-all`, {
-    method: "POST",
-    headers,
-    credentials: "include",
-  });
+  const resp = await authFetch(`/trees/${treeId}/places/geocode-all`, { method: "POST" });
 
   if (!resp.ok) throw new Error("Batch geocode failed");
 

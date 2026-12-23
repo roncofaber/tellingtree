@@ -2,10 +2,14 @@ export const queryKeys = {
   auth: {
     me: () => ["auth", "me"] as const,
   },
+  users: {
+    lookup: (username: string) => ["users", "lookup", username] as const,
+  },
   trees: {
     all: () => ["trees"] as const,
     detail: (id: string) => ["trees", id] as const,
     members: (id: string) => ["trees", id, "members"] as const,
+    invites: (id: string) => ["trees", id, "invites"] as const,
   },
   persons: {
     // Paginated listing (PersonsTab) — invalidation anchor for all sub-keys
@@ -34,6 +38,7 @@ export const queryKeys = {
   stories: {
     all:      (treeId: string) => ["trees", treeId, "stories"] as const,
     stat:     (treeId: string) => ["trees", treeId, "stories", "stat"] as const,
+    recent:   (treeId: string) => ["trees", treeId, "stories", "recent"] as const,
     detail:   (treeId: string, id: string) => ["trees", treeId, "stories", id] as const,
     byPerson: (treeId: string, personId: string) =>
       ["trees", treeId, "stories", "by-person", personId] as const,

@@ -1,11 +1,10 @@
 from __future__ import annotations
 
-from client._base import BaseClient
 from app.schemas.user import UserResponse
+from client._base import BaseClient
 
 
 class UsersClient(BaseClient):
-
     def get_me(self) -> UserResponse:
         resp = self._get("/users/me")
         return UserResponse.model_validate(resp.json())
@@ -23,13 +22,14 @@ class UsersClient(BaseClient):
         resp = self._put("/users/me", json=data)
         return UserResponse.model_validate(resp.json())
 
-    def change_password(
-        self, current_password: str, new_password: str
-    ) -> None:
-        self._put("/users/me/password", json={
-            "current_password": current_password,
-            "new_password": new_password,
-        })
+    def change_password(self, current_password: str, new_password: str) -> None:
+        self._put(
+            "/users/me/password",
+            json={
+                "current_password": current_password,
+                "new_password": new_password,
+            },
+        )
 
     def delete_account(self, password: str) -> None:
         self._delete_with_body("/users/me", json={"password": password})

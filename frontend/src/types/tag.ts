@@ -1,7 +1,3 @@
-export interface Tag {
-  id: string;
-  tree_id: string;
-  name: string;
-  color: string | null;
-  created_at: string;
-}
+import type { Schemas } from "./api";
+
+export type Tag = Schemas["TagResponse"];

@@ -8,6 +8,8 @@ import { listPersons } from "@/api/persons";
 import { listRelationships } from "@/api/relationships";
 import { listTags, createTag, updateTag, deleteTag } from "@/api/tags";
 import { listTreePlaces } from "@/api/places";
+import { useTreeRole } from "@/hooks/useTreeRole";
+import { UnsavedChangesGuard } from "@/components/common/UnsavedChangesGuard";
 import { queryKeys } from "@/lib/queryKeys";
 import { loadGraphSettings } from "@/lib/graphSettings";
 import { Link } from "react-router-dom";
@@ -20,7 +22,8 @@ import { LoadingSpinner } from "@/components/common/LoadingSpinner";
 import { ErrorMessage } from "@/components/common/ErrorMessage";
 import { PageHeader } from "@/components/common/PageHeader";
 import { ConfirmDialog } from "@/components/common/ConfirmDialog";
-import { StoryEditor, extractMentionPersonIds } from "@/components/editor/StoryEditor";
+import { StoryEditor } from "@/components/editor/StoryEditor";
+import { extractMentionPersonIds } from "@/components/editor/storyContent";
 import { StoryAttachments } from "@/components/tree/StoryAttachments";
 import { StoryRenderer } from "@/components/editor/StoryRenderer";
 import { LocationInput } from "@/components/common/LocationInput";
@@ -67,7 +70,7 @@ function ColorPicker({ value, onChange }: { value: string; onChange: (c: string)
   );
 }
 
-function StoryTags({ treeId, storyId, tagIds }: { treeId: string; storyId: string; tagIds: string[] }) {
+function StoryTags({ treeId, storyId, tagIds, canEdit }: { treeId: string; storyId: string; tagIds: string[]; canEdit: boolean }) {
   const queryClient = useQueryClient();
   const [showAdd, setShowAdd] = useState(false);
   const [newTagName, setNewTagName] = useState("");
@@ -193,11 +196,11 @@ function StoryTags({ treeId, storyId, tagIds }: { treeId: string; storyId: strin
         {assignedTags.map(tag => (
           <span
             key={tag.id}
-            className="inline-flex items-center gap-1 rounded-full pl-2.5 pr-1 py-0.5 text-xs font-medium group"
+            className={`inline-flex items-center gap-1 rounded-full pl-2.5 ${canEdit ? "pr-1" : "pr-2.5"} py-0.5 text-xs font-medium group`}
             style={tag.color ? { backgroundColor: `${tag.color}20`, color: tag.color } : undefined}
           >
             {tag.name}
-            <button
+            {canEdit && <><button
               onClick={() => setEditingTag({ id: tag.id, name: tag.name, color: tag.color ?? TAG_COLORS[0] })}
               className="rounded-full p-0.5 opacity-0 group-hover:opacity-100 hover:bg-black/10 transition-all"
               title="Edit tag"
@@ -210,12 +213,12 @@ function StoryTags({ treeId, storyId, tagIds }: { treeId: string; storyId: strin
               title="Remove tag"
             >
               <X className="h-3 w-3" />
-            </button>
+            </button></>}
           </span>
         ))}
 
         {/* Add tag */}
-        {!showAdd ? (
+        {!canEdit ? null : !showAdd ? (
           <button
             onClick={() => { setShowAdd(true); setTimeout(() => inputRef.current?.focus(), 50); }}
             className="inline-flex items-center gap-1 rounded-full border border-dashed border-muted-foreground/30 px-2 py-0.5 text-xs text-muted-foreground hover:border-primary hover:text-primary transition-colors"
@@ -286,7 +289,10 @@ export function StoryDetailPage() {
   const { treeSlug, storyId } = useParams<{ treeSlug: string; storyId: string }>();
   const navigate = useNavigate();
   const queryClient = useQueryClient();
+  const { canEdit } = useTreeRole();
   const [editing, setEditing] = useState(false);
+  const [confirmDiscard, setConfirmDiscard] = useState(false);
+  const [initialEdit, setInitialEdit] = useState("");
   const [confirmDelete, setConfirmDelete] = useState(false);
   const [form, setForm] = useState({
     title: "",
@@ -295,6 +301,7 @@ export function StoryDetailPage() {
     event_location: "",
   });
   const [editorContent, setEditorContent] = useState<string | null>(null);
+  const [contentEdited, setContentEdited] = useState(false);
 
   const { data: tree } = useQuery({
     queryKey: queryKeys.trees.detail(treeSlug!),
@@ -335,18 +342,24 @@ export function StoryDetailPage() {
 
   const updateMut = useMutation({
     mutationFn: () => {
-      const personIds = editorContent ? extractMentionPersonIds(editorContent) : [];
+      // Only follow mentions added or removed in this edit: people can also be linked without a mention
+      const before = new Set(extractMentionPersonIds(story?.content ?? ""));
+      const after = new Set(extractMentionPersonIds(editorContent ?? ""));
+      const personIds = [...new Set([
+        ...(story?.person_ids ?? []).filter(id => !before.has(id) || after.has(id)),
+        ...[...after].filter(id => !before.has(id) && persons.some(p => p.id === id)),
+      ])];
       return updateStory(treeId!, storyId!, {
         title: form.title,
-        content: editorContent || undefined,
-        event_date: form.event_date || undefined,
-        event_end_date: form.event_end_date || undefined,
-        event_location: form.event_location || undefined,
+        content: editorContent || null,
+        event_date: form.event_date || null,
+        event_end_date: form.event_end_date || null,
+        event_location: form.event_location || null,
         person_ids: personIds,
       });
     },
-    onSuccess: () => {
-      queryClient.invalidateQueries({ queryKey: queryKeys.stories.detail(treeId!, storyId!) });
+    onSuccess: (updated) => {
+      queryClient.setQueryData(queryKeys.stories.detail(treeId!, storyId!), updated);
       queryClient.invalidateQueries({ queryKey: queryKeys.stories.all(treeId!) });
       setEditing(false);
       toast.success("Story saved");
@@ -372,14 +385,19 @@ export function StoryDetailPage() {
   if (error) return <ErrorMessage message="Story not found" />;
   if (!story) return null;
 
+  const dirty = editing && (contentEdited || JSON.stringify(form) !== initialEdit);
+
   const startEdit = () => {
-    setForm({
+    const initial = {
       title: story.title,
       event_date: story.event_date || "",
       event_end_date: story.event_end_date || "",
       event_location: story.event_location || "",
-    });
+    };
+    setForm(initial);
+    setInitialEdit(JSON.stringify(initial));
     setEditorContent(story.content);
+    setContentEdited(false);
     setEditing(true);
   };
 
@@ -410,7 +428,10 @@ export function StoryDetailPage() {
             <Label>Content</Label>
             <StoryEditor
               initialContent={story.content}
-              onChange={setEditorContent}
+              onChange={(content) => {
+                setContentEdited(true);
+                setEditorContent(content);
+              }}
               persons={persons}
               treeId={treeId}
               relationships={relationships}
@@ -429,18 +450,27 @@ export function StoryDetailPage() {
             </div>
             <div className="space-y-2">
               <Label>Location</Label>
-              <LocationInput value={form.event_location} onChange={(v, _pid) => setForm({ ...form, event_location: v })} placeholder="Search for a location…" />
+              <LocationInput value={form.event_location} onChange={(v) => setForm({ ...form, event_location: v })} placeholder="Search for a location…" />
             </div>
           </div>
           <div className="flex gap-2">
             <Button type="submit" disabled={updateMut.isPending}>Save</Button>
-            <Button type="button" variant="outline" onClick={() => setEditing(false)}>Cancel</Button>
+            <Button type="button" variant="outline" onClick={() => { if (dirty) setConfirmDiscard(true); else setEditing(false); }}>Cancel</Button>
           </div>
 
           {/* Attachments (edit mode) */}
           {treeId && storyId && (
             <StoryAttachments treeId={treeId} storyId={storyId} editable />
           )}
+          <UnsavedChangesGuard when={dirty} />
+          <ConfirmDialog
+            open={confirmDiscard}
+            onClose={() => setConfirmDiscard(false)}
+            onConfirm={() => setEditing(false)}
+            title="Discard changes?"
+            message="Your unsaved changes will be lost."
+            confirmLabel="Discard"
+          />
         </form>
       ) : (
         <>
@@ -448,10 +478,10 @@ export function StoryDetailPage() {
           <div className="space-y-2">
             <div className="flex items-center justify-between">
               <h1 className="text-2xl font-bold">{story.title}</h1>
-              <div className="flex gap-2 shrink-0">
+              {canEdit && <div className="flex gap-2 shrink-0">
                 <Button variant="outline" size="sm" onClick={startEdit}>Edit</Button>
                 <Button variant="destructive" size="sm" onClick={() => setConfirmDelete(true)} disabled={deleteMut.isPending}>Delete</Button>
-              </div>
+              </div>}
             </div>
             {(story.event_date || story.event_location) && (
               <div className="flex gap-2 flex-wrap">
@@ -476,7 +506,7 @@ export function StoryDetailPage() {
 
           {/* Body */}
           <div className="prose prose-sm max-w-none py-2">
-            <StoryRenderer content={story.content} persons={persons} places={placesData ?? undefined} treeSlug={treeSlug!} />
+            <StoryRenderer key={story.updated_at} content={story.content} persons={persons} places={placesData ?? undefined} treeSlug={treeSlug!} />
           </div>
 
           {/* Attachments */}
@@ -490,7 +520,7 @@ export function StoryDetailPage() {
           {/* Metadata: tags + people */}
           <div className="space-y-4">
             {treeId && storyId && (
-              <StoryTags treeId={treeId} storyId={storyId} tagIds={story.tag_ids} />
+              <StoryTags treeId={treeId} storyId={storyId} tagIds={story.tag_ids} canEdit={canEdit} />
             )}
             {story.person_ids.length > 0 && (
               <LinkedPeople treeId={treeId!} treeSlug={treeSlug!} personIds={story.person_ids} />

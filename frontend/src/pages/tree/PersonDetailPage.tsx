@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from "react";
+import { useRef, useState } from "react";
 import { ConfirmDialog } from "@/components/common/ConfirmDialog";
 import { EditIcon, DeleteIcon } from "@/components/common/ActionIcons";
 import { toast } from "sonner";
@@ -6,6 +6,7 @@ import { useParams, Link, useNavigate } from "react-router-dom";
 import { Network, Merge, Printer, Star, UserPlus } from "lucide-react";
 import { loadGraphSettings, saveGraphSettings } from "@/lib/graphSettings";
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
+import { useBlobUrl } from "@/hooks/useBlobUrl";
 import { getPerson, updatePerson, deletePerson, listPersons, mergePersons } from "@/api/persons";
 import { getTree } from "@/api/trees";
 import { getPlace } from "@/api/places";
@@ -14,7 +15,7 @@ import { AuthImage } from "@/components/common/AuthImage";
 import { listPersonRelationships, updateRelationship, deleteRelationship } from "@/api/relationships";
 import { AddPersonDialog, type AddPersonRelationship, type RelativeKind } from "@/components/common/AddPersonDialog";
 import { listStories } from "@/api/stories";
-import { formatFlexDate } from "@/lib/dates";
+import { NO_DATE, effectivePrecision, formatFlexDate, toFlexDate, type DatePrecision, type FlexDate } from "@/lib/dates";
 import { queryKeys } from "@/lib/queryKeys";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -32,12 +33,17 @@ import { PageHeader } from "@/components/common/PageHeader";
 import { AvatarCropDialog } from "@/components/common/AvatarCropDialog";
 import type { Relationship } from "@/types/relationship";
 
+import { FlexDateInput } from "@/components/common/FlexDateInput";
+import { UnsavedChangesGuard } from "@/components/common/UnsavedChangesGuard";
+import { useTreeRole } from "@/hooks/useTreeRole";
 import { QualifierSelect } from "@/components/common/QualifierSelect";
 
 type FormState = {
   given_name: string; family_name: string; maiden_name: string; nickname: string;
   birth_date: string; birth_date_qualifier: string; birth_date_2: string;
+  birth_date_precision: DatePrecision; birth_date_2_precision: DatePrecision; birth_date_original: string;
   death_date: string; death_date_qualifier: string; death_date_2: string;
+  death_date_precision: DatePrecision; death_date_2_precision: DatePrecision; death_date_original: string;
   birth_location: string; birth_place_id: string | null;
   death_location: string; death_place_id: string | null;
   gender: string; is_living: "" | "true" | "false";
@@ -47,7 +53,9 @@ type FormState = {
 const EMPTY_FORM: FormState = {
   given_name: "", family_name: "", maiden_name: "", nickname: "",
   birth_date: "", birth_date_qualifier: "exact", birth_date_2: "",
+  birth_date_precision: "day", birth_date_2_precision: "day", birth_date_original: "",
   death_date: "", death_date_qualifier: "exact", death_date_2: "",
+  death_date_precision: "day", death_date_2_precision: "day", death_date_original: "",
   birth_location: "", birth_place_id: null,
   death_location: "", death_place_id: null,
   gender: "", is_living: "", occupation: "", nationalities: "", education: "", bio: "",
@@ -140,9 +148,11 @@ export function PersonDetailPage() {
   const { treeSlug, personId } = useParams<{ treeSlug: string; personId: string }>();
   const navigate = useNavigate();
   const queryClient = useQueryClient();
+  const { canEdit } = useTreeRole();
   const [editing, setEditing] = useState(false);
+  const [deleteRelId, setDeleteRelId] = useState<string | null>(null);
   const [confirmDelete, setConfirmDelete] = useState(false);
-  const [isMe, setIsMe] = useState(false);
+  const [isMeOverride, setIsMe] = useState<boolean | null>(null);
   const [mergeOpen, setMergeOpen] = useState(false);
   const [mergeSearch, setMergeSearch] = useState("");
   const [mergeTargetId, setMergeTargetId] = useState<string | null>(null);
@@ -153,15 +163,6 @@ export function PersonDetailPage() {
   const [cancelDirtyOpen, setCancelDirtyOpen] = useState(false);
   const [initialForm, setInitialForm] = useState<FormState>(EMPTY_FORM);
 
-  useEffect(() => {
-    if (!editing) return;
-    function handler(e: BeforeUnloadEvent) {
-      e.preventDefault();
-    }
-    window.addEventListener("beforeunload", handler);
-    return () => window.removeEventListener("beforeunload", handler);
-  }, [editing]);
-
   const { data: tree } = useQuery({
     queryKey: queryKeys.trees.detail(treeSlug!),
     queryFn:  () => getTree(treeSlug!),
@@ -171,10 +172,7 @@ export function PersonDetailPage() {
   const treeId = tree?.id;
   const base = `/trees/${treeSlug}`;
 
-  useEffect(() => {
-    if (!treeId || !personId) return;
-    setIsMe(loadGraphSettings(treeId).myPersonId === personId);
-  }, [treeId, personId]);
+  const isMe = isMeOverride ?? (!!treeId && loadGraphSettings(treeId).myPersonId === personId);
 
   const { data: person, isLoading, error } = useQuery({
     queryKey: queryKeys.persons.detail(treeId!, personId!),
@@ -196,7 +194,7 @@ export function PersonDetailPage() {
 
   const { data: stories } = useQuery({
     queryKey: [...queryKeys.stories.all(treeId!), "person", personId],
-    queryFn:  () => listStories(treeId!, { person_id: personId }),
+    queryFn:  () => listStories(treeId!, { person_id: personId, limit: 10000 }),
     enabled:  !!treeId && !!personId,
   });
 
@@ -234,26 +232,27 @@ export function PersonDetailPage() {
 
   const [editingRel, setEditingRel]   = useState<Relationship | null>(null);
   const [relType,    setRelType]      = useState("");
-  const [relStart,   setRelStart]     = useState("");
-  const [relEnd,     setRelEnd]       = useState("");
+  const [relStart,   setRelStart]     = useState<FlexDate>(NO_DATE);
+  const [relEnd,     setRelEnd]       = useState<FlexDate>(NO_DATE);
   const [relEnded,   setRelEnded]     = useState(false);
 
   const [addRelative, setAddRelative] = useState<AddPersonRelationship | null>(null);
 
   const startRelEdit = (rel: Relationship) => {
     setEditingRel(rel); setRelType(rel.relationship_type);
-    setRelStart(rel.start_date ?? ""); setRelEnd(rel.end_date ?? "");
+    setRelStart(toFlexDate(rel.start_date, rel.start_date_precision)); setRelEnd(toFlexDate(rel.end_date, rel.end_date_precision));
     setRelEnded(!!rel.end_date);
   };
 
   const updateRelMut = useMutation({
-    mutationFn: () => updateRelationship(treeId!, editingRel!.id, { relationship_type: relType, start_date: relStart||undefined, end_date: relEnd||undefined }),
+    mutationFn: () => updateRelationship(treeId!, editingRel!.id, { relationship_type: relType, start_date: relStart.date || null, start_date_precision: relStart.date ? relStart.precision : null, end_date: relEnd.date || null, end_date_precision: relEnd.date ? relEnd.precision : null }),
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: queryKeys.relationships.forPerson(treeId!, personId!) });
       queryClient.invalidateQueries({ queryKey: queryKeys.relationships.all(treeId!) });
       toast.success("Relationship updated");
       setEditingRel(null);
     },
+    onError: (e) => { toast.error(e instanceof Error ? e.message : "Failed to update relationship"); },
   });
 
   const deleteRelMut = useMutation({
@@ -263,6 +262,7 @@ export function PersonDetailPage() {
       queryClient.invalidateQueries({ queryKey: queryKeys.relationships.all(treeId!) });
       toast.success("Relationship deleted");
     },
+    onError: (e) => { toast.error(e instanceof Error ? e.message : "Failed to delete relationship"); },
   });
 
   const updateMut = useMutation({
@@ -270,8 +270,16 @@ export function PersonDetailPage() {
       ...form,
       // empty strings are invalid for date fields — convert to null
       birth_date:          form.birth_date          || null,
+      birth_date_precision: form.birth_date ? form.birth_date_precision : null,
+      birth_date_2_precision: form.birth_date_qualifier === "between" && form.birth_date_2 ? form.birth_date_2_precision : null,
+      // With a date, the server drops the imported text when the date changes
+      birth_date_original:  form.birth_date ? undefined : form.birth_date_original || null,
       birth_date_2:        form.birth_date_qualifier === "between" ? form.birth_date_2 || null : null,
       death_date:          form.death_date          || null,
+      death_date_precision: form.death_date ? form.death_date_precision : null,
+      death_date_2_precision: form.death_date_qualifier === "between" && form.death_date_2 ? form.death_date_2_precision : null,
+      // With a date, the server drops the imported text when the date changes
+      death_date_original:  form.death_date ? undefined : form.death_date_original || null,
       death_date_2:        form.death_date_qualifier === "between" ? form.death_date_2 || null : null,
       is_living:           form.is_living === "true" ? true : form.is_living === "false" ? false : null,
       nationalities:       form.nationalities ? form.nationalities.split(",").map(s => s.trim()).filter(Boolean) : null,
@@ -293,6 +301,7 @@ export function PersonDetailPage() {
       toast.success("Person deleted");
       navigate(base);
     },
+    onError: (e) => { toast.error(e instanceof Error ? e.message : "Failed to delete person"); },
   });
 
   const mergeMut = useMutation({
@@ -328,27 +337,31 @@ export function PersonDetailPage() {
   });
 
   const [cropFile, setCropFile] = useState<File | null>(null);
-  const [profilePicUrl, setProfilePicUrl] = useState<string | null>(null);
-  useEffect(() => {
-    if (!person?.profile_picture_id || !treeId) { setProfilePicUrl(null); return; }
-    let revoke: string | null = null;
-    fetchMediaBlob(treeId, person.profile_picture_id).then(url => {
-      revoke = url;
-      setProfilePicUrl(url);
-    }).catch(() => setProfilePicUrl(null));
-    return () => { if (revoke) URL.revokeObjectURL(revoke); };
-  }, [person?.profile_picture_id, treeId]);
+  const pictureId = person?.profile_picture_id;
+  const profilePicUrl = useBlobUrl(
+    treeId && pictureId ? `${treeId}:${pictureId}` : null,
+    () => fetchMediaBlob(treeId!, pictureId!),
+  );
 
   if (isLoading) return <LoadingSpinner />;
   if (error) return <ErrorMessage message="Person not found" />;
   if (!person) return null;
+
+  const precisionOf = (date: string | null, qualifier: string | null, precision: DatePrecision | null) =>
+    date ? effectivePrecision(date, qualifier, precision) : "day";
 
   const startEdit = () => {
     const snapshot: FormState = {
       given_name: person.given_name || "", family_name: person.family_name || "",
       maiden_name: person.maiden_name || "", nickname: person.nickname || "",
       birth_date: person.birth_date || "", birth_date_qualifier: person.birth_date_qualifier || "exact", birth_date_2: person.birth_date_2 || "",
+      birth_date_precision: precisionOf(person.birth_date, person.birth_date_qualifier, person.birth_date_precision),
+      birth_date_2_precision: precisionOf(person.birth_date_2, person.birth_date_qualifier, person.birth_date_2_precision),
+      birth_date_original: person.birth_date_original || "",
       death_date: person.death_date || "", death_date_qualifier: person.death_date_qualifier || "exact", death_date_2: person.death_date_2 || "",
+      death_date_precision: precisionOf(person.death_date, person.death_date_qualifier, person.death_date_precision),
+      death_date_2_precision: precisionOf(person.death_date_2, person.death_date_qualifier, person.death_date_2_precision),
+      death_date_original: person.death_date_original || "",
       birth_location: person.birth_location || "", birth_place_id: person.birth_place_id ?? null,
       death_location: person.death_location || "", death_place_id: person.death_place_id ?? null,
       gender: person.gender || "", is_living: person.is_living === true ? "true" : person.is_living === false ? "false" : "",
@@ -372,8 +385,10 @@ export function PersonDetailPage() {
     toast.success(next ? `${name} set as you in this tree` : `Removed as "you" in this tree`);
   };
 
-  const birthFmt = formatFlexDate(person.birth_date, person.birth_date_qualifier, person.birth_date_2, person.birth_date_original);
-  const deathFmt = formatFlexDate(person.death_date, person.death_date_qualifier, person.death_date_2, person.death_date_original);
+  const birthFmt = formatFlexDate(person.birth_date, person.birth_date_qualifier, person.birth_date_2, person.birth_date_original, person.birth_date_precision, person.birth_date_2_precision);
+  const deathFmt = formatFlexDate(person.death_date, person.death_date_qualifier, person.death_date_2, person.death_date_original, person.death_date_precision, person.death_date_2_precision);
+
+  const dirty = editing && JSON.stringify(form) !== JSON.stringify(initialForm);
 
   // ── Edit mode ──────────────────────────────────────────────────────────────
   if (editing) {
@@ -385,8 +400,8 @@ export function PersonDetailPage() {
           <p className="font-semibold">Editing {name}</p>
           <div className="flex gap-2">
             <Button variant="outline" size="sm" onClick={() => {
-              if (JSON.stringify(form) === JSON.stringify(initialForm)) setEditing(false);
-              else setCancelDirtyOpen(true);
+              if (dirty) setCancelDirtyOpen(true);
+              else setEditing(false);
             }}>Cancel</Button>
             <Button size="sm" disabled={updateMut.isPending} onClick={() => updateMut.mutate()}>{updateMut.isPending ? "Saving…" : "Save"}</Button>
           </div>
@@ -409,9 +424,15 @@ export function PersonDetailPage() {
               <Label className="text-xs">Birth Date</Label>
               <div className="flex gap-2">
                 <QualifierSelect value={form.birth_date_qualifier} onChange={(v) => setForm(f => ({ ...f, birth_date_qualifier: v }))} />
-                <Input type="date" value={form.birth_date} onChange={set("birth_date")} />
+                <FlexDateInput date={form.birth_date} precision={form.birth_date_precision} onChange={(d, p) => setForm(f => ({ ...f, birth_date: d, birth_date_precision: p }))} />
               </div>
-              {form.birth_date_qualifier === "between" && <Input type="date" value={form.birth_date_2} onChange={set("birth_date_2")} placeholder="End date" />}
+              {form.birth_date_qualifier === "between" && <FlexDateInput date={form.birth_date_2} precision={form.birth_date_2_precision} onChange={(d, p) => setForm(f => ({ ...f, birth_date_2: d, birth_date_2_precision: p }))} />}
+              {!form.birth_date && form.birth_date_original && (
+                <p className="text-xs text-muted-foreground">
+                  Recorded as "{form.birth_date_original}"{" "}
+                  <button type="button" className="text-primary hover:underline" onClick={() => setForm(f => ({ ...f, birth_date_original: "" }))}>Clear</button>
+                </p>
+              )}
             </div>
             <div className="space-y-1">
               <Label className="text-xs">Birth Location</Label>
@@ -424,7 +445,7 @@ export function PersonDetailPage() {
                   checked={form.is_living === "false"}
                   onChange={e => setForm(f => e.target.checked
                     ? { ...f, is_living: "false" }
-                    : { ...f, is_living: "", death_date: "", death_date_2: "", death_date_qualifier: "exact", death_location: "", death_place_id: null }
+                    : { ...f, is_living: "", death_date: "", death_date_2: "", death_date_original: "", death_date_qualifier: "exact", death_location: "", death_place_id: null }
                   )}
                   className="rounded"
                 />
@@ -437,9 +458,15 @@ export function PersonDetailPage() {
                   <Label className="text-xs">Death Date</Label>
                   <div className="flex gap-2">
                     <QualifierSelect value={form.death_date_qualifier} onChange={(v) => setForm(f => ({ ...f, death_date_qualifier: v }))} />
-                    <Input type="date" value={form.death_date} onChange={set("death_date")} />
+                    <FlexDateInput date={form.death_date} precision={form.death_date_precision} onChange={(d, p) => setForm(f => ({ ...f, death_date: d, death_date_precision: p }))} />
                   </div>
-                  {form.death_date_qualifier === "between" && <Input type="date" value={form.death_date_2} onChange={set("death_date_2")} placeholder="End date" />}
+                  {form.death_date_qualifier === "between" && <FlexDateInput date={form.death_date_2} precision={form.death_date_2_precision} onChange={(d, p) => setForm(f => ({ ...f, death_date_2: d, death_date_2_precision: p }))} />}
+                  {!form.death_date && form.death_date_original && (
+                    <p className="text-xs text-muted-foreground">
+                      Recorded as "{form.death_date_original}"{" "}
+                      <button type="button" className="text-primary hover:underline" onClick={() => setForm(f => ({ ...f, death_date_original: "" }))}>Clear</button>
+                    </p>
+                  )}
                 </div>
                 <div className="space-y-1">
                   <Label className="text-xs">Death Location</Label>
@@ -473,6 +500,7 @@ export function PersonDetailPage() {
 
         {updateMut.error && <p className="text-sm text-destructive">{updateMut.error instanceof Error ? updateMut.error.message : "Failed to save"}</p>}
       </div>
+      <UnsavedChangesGuard when={dirty} />
       <ConfirmDialog
         open={cancelDirtyOpen}
         onClose={() => setCancelDirtyOpen(false)}
@@ -502,11 +530,11 @@ export function PersonDetailPage() {
         onChange={e => { const f = e.target.files?.[0]; if (f) setCropFile(f); e.target.value = ""; }} />
       <div className="space-y-3">
         <div className="flex items-start gap-4">
-          <button onClick={() => picRef.current?.click()} className="relative group shrink-0" title="Change photo" disabled={picMut.isPending}>
+          <button onClick={() => picRef.current?.click()} className="relative group shrink-0" title={canEdit ? "Change photo" : undefined} disabled={!canEdit || picMut.isPending}>
             <Avatar initials={initials} imgUrl={profilePicUrl} size={72} />
-            <div className="absolute inset-0 rounded-full bg-black/40 flex items-center justify-center opacity-0 group-hover:opacity-100 transition-opacity">
+            {canEdit && <div className="absolute inset-0 rounded-full bg-black/40 flex items-center justify-center opacity-0 group-hover:opacity-100 transition-opacity">
               <span className="text-white text-xs font-medium">{picMut.isPending ? "…" : "Edit"}</span>
-            </div>
+            </div>}
           </button>
           <div className="flex-1 min-w-0">
             <h1 className="text-2xl font-bold leading-tight">
@@ -537,16 +565,16 @@ export function PersonDetailPage() {
             <Network className="h-3.5 w-3.5 mr-1.5" />
             Graph
           </Button>
-          <Button variant="outline" size="sm" onClick={startEdit}>Edit</Button>
-          <Button variant="outline" size="sm" onClick={() => setMergeOpen(true)}>
+          {canEdit && <Button variant="outline" size="sm" onClick={startEdit}>Edit</Button>}
+          {canEdit && <Button variant="outline" size="sm" onClick={() => setMergeOpen(true)}>
             <Merge className="h-3.5 w-3.5 mr-1.5" />
             Merge
-          </Button>
+          </Button>}
           <Button variant="outline" size="sm" onClick={() => window.print()} className="print:hidden">
             <Printer className="h-3.5 w-3.5 mr-1.5" />
             Print
           </Button>
-          <Button variant="destructive" size="sm" onClick={() => setConfirmDelete(true)} disabled={deleteMut.isPending}>Delete</Button>
+          {canEdit && <Button variant="destructive" size="sm" onClick={() => setConfirmDelete(true)} disabled={deleteMut.isPending}>Delete</Button>}
         </div>
       </div>
       <ConfirmDialog
@@ -727,7 +755,7 @@ export function PersonDetailPage() {
         return (
           <SectionCard
             title="Relationships"
-            action={
+            action={canEdit &&
               <div className="flex gap-1">
                 {(["parent", "child", "sibling", "spouse"] as RelativeKind[]).map(rel => (
                   <button
@@ -763,10 +791,10 @@ export function PersonDetailPage() {
                               <span className="text-sm font-medium group-hover:text-primary group-hover:underline truncate">{resolvePersonName(otherId)}</span>
                             </Link>
                             {relDateRange(rel) && <span className="text-xs text-muted-foreground shrink-0">{relDateRange(rel)}</span>}
-                            <div className="flex gap-1 shrink-0 ml-auto">
+                            {canEdit && <div className="flex gap-1 shrink-0 ml-auto">
                               <EditIcon onClick={() => startRelEdit(rel)} />
-                              <DeleteIcon onClick={() => deleteRelMut.mutate(rel.id)} />
-                            </div>
+                              <DeleteIcon onClick={() => setDeleteRelId(rel.id)} disabled={deleteRelMut.isPending} />
+                            </div>}
                           </div>
                         );
                       })}
@@ -807,6 +835,15 @@ export function PersonDetailPage() {
         );
       })()}
 
+      <ConfirmDialog
+        open={!!deleteRelId}
+        onClose={() => setDeleteRelId(null)}
+        onConfirm={() => { if (deleteRelId) deleteRelMut.mutate(deleteRelId); }}
+        title="Delete relationship?"
+        message="Both people stay in the tree. This cannot be undone."
+        isPending={deleteRelMut.isPending}
+      />
+
       {/* Relationship edit dialog */}
       <Dialog open={!!editingRel} onOpenChange={o => { if (!o) setEditingRel(null); }}>
         <DialogContent>
@@ -825,20 +862,20 @@ export function PersonDetailPage() {
             </div>
             {(relType === "spouse" || relType === "partner") && (
               <div className="space-y-3">
-                <div className="space-y-1"><Label className="text-xs">Start Date</Label><Input type="date" value={relStart} onChange={e => setRelStart(e.target.value)} /></div>
+                <div className="space-y-1"><Label className="text-xs">Start Date</Label><FlexDateInput {...relStart} onChange={(date, precision) => setRelStart({ date, precision })} /></div>
                 <div className="space-y-1">
                   <label className="flex items-center gap-2 cursor-pointer">
                     <input
                       type="checkbox"
                       checked={relEnded}
-                      onChange={e => { setRelEnded(e.target.checked); if (!e.target.checked) setRelEnd(""); }}
+                      onChange={e => { setRelEnded(e.target.checked); if (!e.target.checked) setRelEnd(NO_DATE); }}
                       className="rounded"
                     />
                     <span className="text-xs font-medium">Ended</span>
                   </label>
                 </div>
                 {relEnded && (
-                  <div className="space-y-1"><Label className="text-xs">End Date</Label><Input type="date" value={relEnd} onChange={e => setRelEnd(e.target.value)} /></div>
+                  <div className="space-y-1"><Label className="text-xs">End Date</Label><FlexDateInput {...relEnd} onChange={(date, precision) => setRelEnd({ date, precision })} /></div>
                 )}
               </div>
             )}

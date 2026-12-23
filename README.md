@@ -31,7 +31,7 @@ docker compose up
 - API: **http://localhost:8000** — interactive docs at `/docs`
 - Run migrations inside the container:
   ```bash
-  docker compose exec app uv run alembic upgrade head
+  docker compose exec app alembic upgrade head
   ```
 
 ### Option B: Manual setup
@@ -110,7 +110,15 @@ Copy `.env.example` to `.env` and adjust:
 uv run pytest tests/ -v
 ```
 
-Tests use in-memory SQLite — no PostgreSQL needed. 78 tests covering persons, relationships, places, GEDCOM import, and more.
+The browser tests need a PostgreSQL database named `tellingtree_e2e`, which they wipe on every run:
+
+```bash
+cd frontend
+npx playwright install --only-shell chromium
+npm run test:e2e
+```
+
+Tests use in-memory SQLite — no PostgreSQL needed. Tests cover persons, relationships, places, GEDCOM import, and more.
 
 ---
 
@@ -147,7 +155,9 @@ with TellingTreeClient("http://localhost:8000") as c:
 
     # Import from GEDCOM
     result: ImportResult = c.imports.gedcom(tree.id, Path("family.ged"))
-    print(f"Imported {result.persons_created} people, {result.relationships_created} relationships")
+    print(
+        f"Imported {result.persons_created} people, {result.relationships_created} relationships"
+    )
 
     # Create a person with full fields
     person = c.persons.create(
@@ -200,7 +210,7 @@ frontend/
     lib/          Utilities (date formatting, graph settings, query keys)
     types/        TypeScript interfaces
 
-tests/            pytest suite (78 tests, uses in-memory SQLite)
+tests/            pytest suite (uses in-memory SQLite)
 dev/              Architecture docs, API spec, data model, design decisions log
 alembic/          Database migration scripts
 ```
@@ -212,7 +222,7 @@ alembic/          Database migration scripts
 | Layer | Technology |
 |-------|-----------|
 | Backend | FastAPI, SQLAlchemy 2, Alembic, PostgreSQL 16 |
-| Auth | JWT (python-jose), bcrypt, HttpOnly refresh token cookie |
+| Auth | JWT (PyJWT), bcrypt, HttpOnly refresh token cookie |
 | GEDCOM parsing | ged4py |
 | Geocoding | Nominatim (OpenStreetMap), server-side caching |
 | Frontend | React 18, TypeScript, Vite, Shadcn/ui v4 (Base UI), TanStack Query v5 |

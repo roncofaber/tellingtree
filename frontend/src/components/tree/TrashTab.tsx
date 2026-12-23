@@ -30,17 +30,9 @@ function PersonDetailDialog({
   deleting: boolean;
 }) {
   const name = [person.given_name, person.family_name].filter(Boolean).join(" ") || "Unnamed";
-  const birthFmt = formatFlexDate(person.birth_date, person.birth_date_qualifier, person.birth_date_2, person.birth_date_original);
-  const deathFmt = formatFlexDate(person.death_date, person.death_date_qualifier, person.death_date_2, person.death_date_original);
+  const birthFmt = formatFlexDate(person.birth_date, person.birth_date_qualifier, person.birth_date_2, person.birth_date_original, person.birth_date_precision, person.birth_date_2_precision);
+  const deathFmt = formatFlexDate(person.death_date, person.death_date_qualifier, person.death_date_2, person.death_date_original, person.death_date_precision, person.death_date_2_precision);
   const deletedAt = person.deleted_at ? new Date(person.deleted_at).toLocaleDateString() : null;
-
-  const Row = ({ label, value }: { label: string; value: string | null | undefined }) =>
-    value ? (
-      <div className="grid grid-cols-[120px_1fr] gap-2 py-1.5 border-b border-border/40 text-sm">
-        <span className="text-xs text-muted-foreground font-medium">{label}</span>
-        <span>{value}</span>
-      </div>
-    ) : null;
 
   return (
     <Dialog open onOpenChange={o => { if (!o) onClose(); }}>
@@ -121,6 +113,16 @@ function StoryDetailDialog({
         </div>
       </DialogContent>
     </Dialog>
+  );
+}
+
+function Row({ label, value }: { label: string; value: string | null | undefined }) {
+  if (!value) return null;
+  return (
+    <div className="grid grid-cols-[120px_1fr] gap-2 py-1.5 border-b border-border/40 text-sm">
+      <span className="text-xs text-muted-foreground font-medium">{label}</span>
+      <span>{value}</span>
+    </div>
   );
 }
 

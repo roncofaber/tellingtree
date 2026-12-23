@@ -2,6 +2,9 @@ export const API_BASE_URL =
   import.meta.env.VITE_API_BASE_URL ?? "http://localhost:8000";
 export const API_PREFIX = `${API_BASE_URL}/api/v1`;
 
+/** Shared so that a list still loading keeps the same identity between renders. */
+export const EMPTY_LIST: never[] = [];
+
 export const ROLES = {
   viewer: "viewer",
   editor: "editor",

@@ -4,12 +4,15 @@ Set SMTP_HOST, SMTP_USER, SMTP_PASSWORD, SMTP_FROM_EMAIL in the environment to e
 If SMTP_HOST is empty, email sending is silently skipped (dev mode).
 """
 
+import logging
 import smtplib
 import ssl
 from email.mime.multipart import MIMEMultipart
 from email.mime.text import MIMEText
 
 from app.config import settings
+
+logger = logging.getLogger(__name__)
 
 
 def _enabled() -> bool:
@@ -36,6 +39,7 @@ def send_email(to: str, subject: str, html: str) -> bool:
             server.sendmail(settings.smtp_from_email, to, msg.as_string())
         return True
     except Exception:
+        logger.exception("Sending email failed")
         return False
 
 

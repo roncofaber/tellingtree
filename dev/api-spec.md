@@ -28,11 +28,11 @@ All endpoints return JSON. Protected endpoints require `Authorization: Bearer <t
 |--------|------|------|------|-------------|
 | GET | /trees | Yes | — | List user's trees (owned + shared) |
 | POST | /trees | Yes | — | Create new tree |
-| GET | /trees/:tree_id | Yes | viewer+ | Get tree details |
+| GET | /trees/:tree_id | Yes | viewer+ | Get tree details; includes the caller's `role` |
 | PUT | /trees/:tree_id | Yes | admin | Update tree metadata |
 | DELETE | /trees/:tree_id | Yes | owner | Delete tree and all data |
-| PUT | /trees/:tree_id/transfer | Yes | owner | Transfer ownership to an existing member |
-| GET | /trees/:tree_id/search?q= | Yes | viewer+ | Search persons and stories (min 2 chars) |
+| PUT | /trees/:tree_id/transfer | Yes | owner | Transfer ownership to an existing member; the previous owner becomes an admin |
+| GET | /trees/:tree_id/search?q= | Yes | viewer+ | Search person names, story titles and story locations (min 2 chars) |
 
 Note: `GET /trees/:tree_id` accepts tree slug or UUID.
 
@@ -152,8 +152,8 @@ Global geocoding cache (not tree-scoped). Places are shared across trees.
 | GET | /places/search?q=… | Yes | Search local cache + geocode on miss (min 2 chars) |
 | POST | /places | Yes | Create a place manually |
 | GET | /places/:place_id | Yes | Get a single place |
-| PUT | /places/:place_id | Yes | Update a place (e.g. fix wrong geocode) — sets geocoder="manual" |
-| DELETE | /places/:place_id | Yes | Delete; unlinks birth_place_id/death_place_id from all persons |
+| PUT | /places/:place_id | Yes | Update a place (e.g. fix wrong geocode) — sets geocoder="manual"; requires editor on every tree using it |
+| DELETE | /places/:place_id | Yes | Delete; unlinks birth_place_id/death_place_id from all persons; requires editor on every tree using it |
 | GET | /trees/:tree_id/places | Yes | viewer+ | List all places referenced by persons in this tree |
 | GET | /trees/:tree_id/places/details | Yes | viewer+ | List places with associated person info (name, field) |
 | POST | /trees/:tree_id/places/geocode-all | Yes | editor+ | Batch geocode all unlinked raw locations (NDJSON stream) |

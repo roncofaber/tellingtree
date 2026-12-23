@@ -13,13 +13,14 @@ def api_client(client):
     tc._refresh_token = None
 
     from client.auth import AuthClient
-    from client.users import UsersClient
-    from client.trees import TreesClient
+    from client.imports import ImportsClient
+    from client.media import MediaClient
     from client.persons import PersonsClient
     from client.relationships import RelationshipsClient
     from client.stories import StoriesClient
-    from client.media import MediaClient
     from client.tags import TagsClient
+    from client.trees import TreesClient
+    from client.users import UsersClient
 
     tc.auth = AuthClient(tc)
     tc.users = UsersClient(tc)
@@ -29,6 +30,7 @@ def api_client(client):
     tc.stories = StoriesClient(tc)
     tc.media = MediaClient(tc)
     tc.tags = TagsClient(tc)
+    tc.imports = ImportsClient(tc)
     return tc
 
 
@@ -60,7 +62,6 @@ class TestAuth:
         assert api_client.token is not None
 
     def test_refresh(self, authed_client):
-        old_token = authed_client.token
         new_token = authed_client.auth.refresh()
         assert new_token.access_token
         assert authed_client.token == new_token.access_token
@@ -77,9 +78,7 @@ class TestAuth:
 
 class TestTrees:
     def test_crud(self, authed_client):
-        tree = authed_client.trees.create(
-            name="Test Tree", description="A test tree"
-        )
+        tree = authed_client.trees.create(name="Test Tree", description="A test tree")
         assert tree.name == "Test Tree"
 
         fetched = authed_client.trees.get(tree.id)
@@ -194,7 +193,6 @@ class TestStories:
         fetched = authed_client.stories.get(tree.id, story.id)
         assert person.id not in fetched.person_ids
 
-
     def test_add_remove_tag(self, authed_client):
         tree = authed_client.trees.create(name="Family")
         tag = authed_client.tags.create(tree.id, name="war", color="#333333")
@@ -231,6 +229,7 @@ class TestMedia:
 
         authed_client.media.delete(tree.id, media.id)
         import httpx
+
         with pytest.raises(httpx.HTTPStatusError):
             authed_client.media.get(tree.id, media.id)
 
@@ -241,9 +240,7 @@ class TestMedia:
         test_file = tmp_path / "audio.mp3"
         test_file.write_bytes(b"\x00" * 50)
 
-        media = authed_client.media.upload(
-            tree.id, test_file, story_id=story.id
-        )
+        media = authed_client.media.upload(tree.id, test_file, story_id=story.id)
         assert media.story_id == story.id
         assert media.media_type == "audio"
 
@@ -260,6 +257,7 @@ class TestPasswordChange:
 
     def test_wrong_current_password(self, authed_client):
         import httpx
+
         with pytest.raises(httpx.HTTPStatusError):
             authed_client.users.change_password(
                 current_password="wrongpassword",
@@ -277,6 +275,7 @@ class TestTokenRevocation:
         # Old token should be rejected
         authed_client.token = old_token
         import httpx
+
         with pytest.raises(httpx.HTTPStatusError):
             authed_client.users.get_me()
 
@@ -294,7 +293,9 @@ class TestTreeTransfer:
         api_client.auth.login(username="owner", password="password123")
         tree = api_client.trees.create(name="Shared Tree")
 
-        member = make_user(email="member@example.com", username="member", password="password123")
+        member = make_user(
+            email="member@example.com", username="member", password="password123"
+        )
         api_client.trees.add_member(tree.id, username="member", role="editor")
 
         transferred = api_client.trees.transfer(tree.id, str(member.id))
@@ -307,43 +308,56 @@ class TestTreeTransfer:
         api_client.auth.login(username="owner2", password="password123")
         tree = api_client.trees.create(name="My Tree")
 
-        editor = make_user(email="editor2@example.com", username="editor2", password="password123")
+        editor = make_user(
+            email="editor2@example.com", username="editor2", password="password123"
+        )
         api_client.trees.add_member(tree.id, username="editor2", role="admin")
 
         api_client.auth.login(username="editor2", password="password123")
 
         import httpx
+
         with pytest.raises(httpx.HTTPStatusError):
             api_client.trees.transfer(tree.id, str(editor.id))
 
 
 class TestAccountDeletion:
-    def test_delete_account_no_trees(self, api_client):
-        api_client.auth.register(
+    def test_delete_account_no_trees(self, api_client, make_user):
+        make_user(
             email="delete@example.com", username="deleteuser", password="password123"
         )
         api_client.auth.login(username="deleteuser", password="password123")
         api_client.users.delete_account(password="password123")
 
         import httpx
+
         with pytest.raises(httpx.HTTPStatusError):
             api_client.auth.login(username="deleteuser", password="password123")
+
+    def test_delete_blocked_for_last_superadmin(self, authed_client):
+        import httpx
+
+        with pytest.raises(httpx.HTTPStatusError, match="400"):
+            authed_client.users.delete_account(password="sdkpassword123")
 
     def test_delete_blocked_if_owns_trees(self, authed_client):
         authed_client.trees.create(name="My Tree")
 
         import httpx
+
         with pytest.raises(httpx.HTTPStatusError):
             authed_client.users.delete_account(password="sdkpassword123")
 
     def test_delete_after_transfer(self, api_client, make_user):
-        api_client.auth.register(
+        make_user(
             email="leaving@example.com", username="leaving", password="password123"
         )
         api_client.auth.login(username="leaving", password="password123")
         tree = api_client.trees.create(name="Family Tree")
 
-        staying = make_user(email="staying@example.com", username="staying", password="password123")
+        staying = make_user(
+            email="staying@example.com", username="staying", password="password123"
+        )
         api_client.trees.add_member(tree.id, username="staying", role="editor")
 
         api_client.trees.transfer(tree.id, str(staying.id))
@@ -371,3 +385,10 @@ class TestTags:
         authed_client.tags.delete(tree.id, tag.id)
         tags = authed_client.tags.list(tree.id)
         assert len(tags) == 0
+
+
+def test_import_gedcom(authed_client, tmp_path):
+    path = tmp_path / "t.ged"
+    path.write_text("0 HEAD\n1 CHAR UTF-8\n0 @I1@ INDI\n1 NAME A /B/\n0 TRLR\n")
+    tree = authed_client.trees.create(name="T")
+    assert authed_client.imports.gedcom(tree.id, path).persons_created == 1

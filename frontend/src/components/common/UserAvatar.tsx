@@ -1,5 +1,5 @@
-import { useEffect, useState } from "react";
 import { fetchAvatarBlob } from "@/api/auth";
+import { useBlobUrl } from "@/hooks/useBlobUrl";
 
 interface Props {
   userId: string;
@@ -15,23 +15,15 @@ export function UserAvatar({
   userId, hasAvatar, initials,
   size = 32, className = "", cacheBust,
 }: Props) {
-  const [src, setSrc] = useState<string | null>(null);
-  const [failed, setFailed] = useState(false);
-
-  useEffect(() => {
-    if (!hasAvatar) { setSrc(null); setFailed(false); return; }
-    let url: string | null = null;
-    setFailed(false);
-    fetchAvatarBlob(userId)
-      .then(u => { url = u; setSrc(u); })
-      .catch(() => { setSrc(null); setFailed(true); });
-    return () => { if (url) URL.revokeObjectURL(url); };
-  }, [userId, hasAvatar, cacheBust]);
+  const src = useBlobUrl(
+    hasAvatar ? `${userId}:${cacheBust ?? 0}` : null,
+    () => fetchAvatarBlob(userId),
+  );
 
   const dimensions = { width: size, height: size };
   const fontSize = Math.max(10, Math.round(size * 0.4));
 
-  if (hasAvatar && src && !failed) {
+  if (src) {
     return (
       <img
         src={src}
@@ -50,12 +42,4 @@ export function UserAvatar({
       {initials}
     </div>
   );
-}
-
-export function userInitials(fullName?: string | null, username?: string | null): string {
-  return (
-    fullName?.split(" ").map(w => w[0]).join("").slice(0, 2) ||
-    username?.slice(0, 2) ||
-    "?"
-  ).toUpperCase();
 }

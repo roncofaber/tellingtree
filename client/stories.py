@@ -3,13 +3,12 @@ from __future__ import annotations
 import uuid
 from datetime import date
 
-from client._base import BaseClient
 from app.schemas.common import PaginatedResponse
 from app.schemas.story import StoryResponse
+from client._base import BaseClient
 
 
 class StoriesClient(BaseClient):
-
     def list(
         self,
         tree_id: uuid.UUID | str,
@@ -55,12 +54,8 @@ class StoriesClient(BaseClient):
         resp = self._post(f"/trees/{self._sid(tree_id)}/stories", json=data)
         return StoryResponse.model_validate(resp.json())
 
-    def get(
-        self, tree_id: uuid.UUID | str, story_id: uuid.UUID | str
-    ) -> StoryResponse:
-        resp = self._get(
-            f"/trees/{self._sid(tree_id)}/stories/{self._sid(story_id)}"
-        )
+    def get(self, tree_id: uuid.UUID | str, story_id: uuid.UUID | str) -> StoryResponse:
+        resp = self._get(f"/trees/{self._sid(tree_id)}/stories/{self._sid(story_id)}")
         return StoryResponse.model_validate(resp.json())
 
     def update(
@@ -89,12 +84,8 @@ class StoriesClient(BaseClient):
         )
         return StoryResponse.model_validate(resp.json())
 
-    def delete(
-        self, tree_id: uuid.UUID | str, story_id: uuid.UUID | str
-    ) -> None:
-        self._delete(
-            f"/trees/{self._sid(tree_id)}/stories/{self._sid(story_id)}"
-        )
+    def delete(self, tree_id: uuid.UUID | str, story_id: uuid.UUID | str) -> None:
+        self._delete(f"/trees/{self._sid(tree_id)}/stories/{self._sid(story_id)}")
 
     # --- Person linking ---
 

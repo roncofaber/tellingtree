@@ -7,6 +7,7 @@ Open-source genealogy app focused on storytelling and memories.
 ### Backend
 - **Install dependencies**: `uv sync`
 - **Run tests**: `uv run pytest tests/ -v`
+- **Lint and format**: `uv run ruff check --fix . && uv run ruff format .`
 - **Start dev server**: `uv run uvicorn app.main:app --reload`
 - **Create migration**: `uv run alembic revision --autogenerate -m "description"`
 - **Apply migrations**: `uv run alembic upgrade head`
@@ -16,15 +17,18 @@ Open-source genealogy app focused on storytelling and memories.
 - **Install dependencies**: `cd frontend && npm install`
 - **Start dev server**: `cd frontend && npm run dev` (runs on port 5173)
 - **Type check**: `cd frontend && npm run build` (tsc + vite build)
+- **Lint**: `cd frontend && npm run lint`
+- **Regenerate API types**: `cd frontend && npm run generate:api` (after any change to an endpoint or schema)
+- **Browser tests**: `cd frontend && npm run test:e2e` (needs a `tellingtree_e2e` PostgreSQL database, wiped on every run; set `E2E_DATABASE_URL` to use another one)
 
 ## Project Layout
 
 - `app/` — FastAPI backend (models, schemas, API routes, services)
 - `client/` — Python SDK for programmatic API access (reuses `app/schemas/`)
-- `tests/` — pytest suite (80 tests, backend + client)
+- `tests/` — pytest suite (backend + client)
 - `dev/` — Design documentation (architecture, data model, API spec, decisions log)
 - `storage/media/` — Local file uploads (git-ignored)
-- `frontend/` — React 18 + TypeScript SPA (Vite, Shadcn/ui, TanStack Query)
+- `frontend/` — React 19 + TypeScript SPA (Vite, Shadcn/ui, TanStack Query)
 
 ## Conventions
 
@@ -39,12 +43,12 @@ Open-source genealogy app focused on storytelling and memories.
 - **Permissions**: viewer (read) < editor (modify) < admin (manage members) — owner can do everything
 - **Rate limiting**: Auth endpoints are rate-limited (10 req/min/IP) — reset in tests via `auth_rate_limiter._requests.clear()`
 - **CORS**: Configured via `CORS_ORIGINS` env var (list of allowed origins)
-- **Token lifetime**: Access=30min (in-memory), refresh=7 days (HttpOnly cookie, path=/api/v1/auth/refresh)
+- **Token lifetime**: Access=30min (in-memory), refresh=7 days (HttpOnly cookie, path=/api/v1/auth)
 - **Auth on startup**: AuthContext attempts a silent `POST /auth/refresh` on mount. Cookie is sent automatically; if valid, access token is restored without re-login. `isLoading=true` until this resolves — ProtectedRoute shows a spinner instead of redirecting prematurely.
 - **Session isolation**: `queryClient.clear()` on login/logout to prevent cross-account data leaks.
 - **Production safety**: App refuses to start if `ENVIRONMENT=production` with default JWT secret
 - **Token revocation**: `token_version` on User model — incremented on password change, embedded in JWTs, checked on every auth
-- **Account deletion**: Requires password + no owned trees. Users must transfer tree ownership first via `PUT /trees/{id}/transfer`
+- **Account deletion**: Requires password + no owned trees. Users must transfer tree ownership first via `PUT /trees/{id}/transfer`. The last superadmin cannot delete their account
 - **Soft-delete**: Persons and stories use `deleted_at` instead of hard delete. Soft-deleted records excluded from all queries. Restorable via Trash in tree settings. Relationships/story-links to soft-deleted persons are filtered out in the frontend.
 - **Hooks rule**: All React hooks MUST be called before any conditional `return` statements. This is the #1 source of bugs in this codebase — always verify hook order when adding state to page components.
 
@@ -61,12 +65,16 @@ Open-source genealogy app focused on storytelling and memories.
 - **Select handlers**: Always null-guard `onValueChange`: `(v) => { if (v !== null) setState(v); }`
 - **Tokens**: Access token in React state (memory only, cleared on F5 but silently restored via cookie). Refresh token in HttpOnly Secure SameSite=Lax cookie — never readable by JS.
 - **Media display**: Use `AuthImage` component or `fetchMediaBlob()` for authenticated media. Never use raw `<img src="/api/...">` — the access token is in memory, not cookies.
+- **API types**: Never write request or response types by hand: alias them from `Schemas` in `types/api.ts`, which is generated from the backend. Response schemas in the backend extend `ResponseModel`.
+- **Blob images**: Use the `useBlobUrl` hook for files that need the access token
 - **API imports**: Use `@/api/...` aliases — path defined in `tsconfig.app.json`
 - **No baseUrl**: TypeScript paths use `@/*` alias only; do not add `baseUrl` (deprecated in TS 5.8+)
 - **Query keys**: All TanStack Query keys live in `frontend/src/lib/queryKeys.ts`
 - **No deprecation suppression**: Always fix the root cause; never use `ignoreDeprecations`
-- **Utility functions**: `lib/person.ts` exports `getFullName()`, `getInitials()`, `genderColor()`. `lib/graphSettings.ts` exports `buildCardHtml()`, `genderIcon()`. Use these instead of inlining.
+- **Utility functions**: `lib/person.ts` exports `getFullName()`, `getInitials()`, `genderColor()`, `userInitials()`. `lib/dates.ts` exports `formatRelativeTime()`. `lib/graphSettings.ts` exports `buildCardHtml()`, `genderIcon()`. Use these instead of inlining.
 - **Delete confirmations**: All destructive actions must use `ConfirmDialog` component. All delete buttons must have `disabled={mut.isPending}`.
+- **Permissions in the UI**: `useTreeRole()` gives `canEdit` and `canManage`; hide controls the user's role does not allow.
+- **Unsaved changes**: Render `UnsavedChangesGuard` in edit forms.
 - **Error boundary**: `ErrorBoundary` component wraps the app root in `App.tsx`.
 
 ### Routes (slug-based, nested paths)
@@ -117,7 +125,7 @@ Open-source genealogy app focused on storytelling and memories.
 - Story locations resolved via `searchPlaces()` against the geocoding cache
 
 ### Date display
-- Use `formatFlexDate(date, qualifier, date2, original)` from `@/lib/dates` everywhere
+- Use `formatFlexDate(date, qualifier, date2, original, precision, precision2)` from `@/lib/dates` everywhere, and `FlexDateInput` to enter dates that may lack a day or month
 - Dates parsed with `new Date(year, month-1, day)` to avoid timezone offset bugs — never `new Date("YYYY-MM-DD")`
 
 ### Geocoding
@@ -132,10 +140,10 @@ Open-source genealogy app focused on storytelling and memories.
 ## Tech Stack
 
 - Python 3.14, FastAPI, SQLAlchemy 2.0, Alembic, PostgreSQL 16
-- Auth: JWT via python-jose, bcrypt for passwords
+- Auth: JWT via PyJWT, bcrypt for passwords
 - Package manager: uv
 - Client SDK: httpx (synchronous)
-- Frontend: React 18 + TypeScript, Vite, Shadcn/ui v4, TanStack Query v5, React Router v6
+- Frontend: React 19 + TypeScript, Vite, Shadcn/ui v4, TanStack Query v5, React Router v7
 - Graph: `family-chart` (D3-based family tree visualization with built-in layout, zoom/pan, and card rendering)
 - Story editor: Lexical (Meta's rich text editor) with custom MentionNode, ImageNode, and plugins
 - GEDCOM: `ged4py` for parsing GEDCOM 5.5.1 files, with duplicate detection, streaming import

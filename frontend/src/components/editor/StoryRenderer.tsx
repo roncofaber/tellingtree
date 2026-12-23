@@ -6,7 +6,8 @@ import { RichTextPlugin } from "@lexical/react/LexicalRichTextPlugin";
 import { ContentEditable } from "@lexical/react/LexicalContentEditable";
 import { LexicalErrorBoundary } from "@lexical/react/LexicalErrorBoundary";
 import { MapPin, Calendar, User } from "lucide-react";
-import { isLexicalJson, EDITOR_THEME, EDITOR_NODES } from "./StoryEditor";
+import { EDITOR_NODES, EDITOR_THEME } from "./config";
+import { isLexicalJson } from "./storyContent";
 import { formatFlexDate } from "@/lib/dates";
 import { getFullName, getInitials, genderColor } from "@/lib/person";
 import type { Person } from "@/types/person";
@@ -29,8 +30,8 @@ function PersonHoverCard({
 }: HoverInfo & { treeSlug: string; places?: Place[]; onEnter: () => void; onLeave: () => void }) {
   const name = getFullName(person);
   const initials = getInitials(person);
-  const birthFmt = formatFlexDate(person.birth_date, person.birth_date_qualifier, person.birth_date_2, person.birth_date_original);
-  const deathFmt = formatFlexDate(person.death_date, person.death_date_qualifier, person.death_date_2, person.death_date_original);
+  const birthFmt = formatFlexDate(person.birth_date, person.birth_date_qualifier, person.birth_date_2, person.birth_date_original, person.birth_date_precision, person.birth_date_2_precision);
+  const deathFmt = formatFlexDate(person.death_date, person.death_date_qualifier, person.death_date_2, person.death_date_original, person.death_date_precision, person.death_date_2_precision);
   const dates = birthFmt && deathFmt
     ? `${birthFmt} – ${deathFmt}`
     : birthFmt

@@ -1,30 +1,11 @@
-export interface UserPreferences {
-  pinned_trees?: string[];
-  tree_order?: string[];
-  theme?: "light" | "dark" | "system";
-  sidebar_collapsed?: boolean;
-  dashboard_view?: "grid" | "list";
-}
+import type { components } from "@/api/schema";
 
-export interface User {
-  id: string;
-  email: string;
-  username: string;
-  full_name: string | null;
-  is_active: boolean;
-  is_approved: boolean;
-  is_superadmin: boolean;
-  created_at: string;
-  has_avatar: boolean;
-  preferences: UserPreferences | null;
-  last_active_at: string | null;
-}
+/** Request and response bodies, generated from the API by `npm run generate:api`. */
+export type Schemas = components["schemas"];
 
-export interface Token {
-  access_token: string;
-  refresh_token: string;
-  token_type: string;
-}
+export type User = Schemas["UserResponse"];
+export type UserPreferences = Schemas["UserPreferences"];
+export type Token = Schemas["Token"];
 
 export interface PaginatedResponse<T> {
   items: T[];
@@ -34,5 +15,5 @@ export interface PaginatedResponse<T> {
 }
 
 export interface ApiError {
-  detail: string | { code?: string; message?: string };
+  detail: string | { code?: string; message?: string } | { msg: string }[];
 }

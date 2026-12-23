@@ -18,7 +18,9 @@ def resolve_tree_id(db: Session, tree_id_or_slug: str) -> uuid.UUID:
         return tree.id
 
 
-def make_unique_slug(db: Session, name: str, exclude_id: uuid.UUID | None = None) -> str:
+def make_unique_slug(
+    db: Session, name: str, exclude_id: uuid.UUID | None = None
+) -> str:
     base = slugify(name)
     candidate = base
     suffix = 2
@@ -37,6 +39,23 @@ def get_tree_or_404(db: Session, tree_id: uuid.UUID) -> Tree:
     if tree is None:
         raise NotFoundError("Tree not found")
     return tree
+
+
+def get_tree_roles(
+    db: Session, user_id: uuid.UUID, trees: list[Tree]
+) -> dict[uuid.UUID, str]:
+    """Role of the user in each tree. Public trees they are not a member of give "viewer"."""
+    member_roles = dict(
+        db.query(TreeMember.tree_id, TreeMember.role)
+        .filter(
+            TreeMember.user_id == user_id, TreeMember.tree_id.in_([t.id for t in trees])
+        )
+        .all()
+    )
+    return {
+        t.id: "owner" if t.owner_id == user_id else member_roles.get(t.id, "viewer")
+        for t in trees
+    }
 
 
 def check_tree_access(

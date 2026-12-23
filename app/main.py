@@ -1,5 +1,4 @@
 import logging
-import sys
 from logging.handlers import RotatingFileHandler
 from pathlib import Path
 
@@ -7,12 +6,30 @@ from fastapi import FastAPI, Request
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import JSONResponse
 
-from app.api.v1 import admin, audit, auth, health, imports, invites, media, notifications, persons, places, relationships, stories, tags, trash, trees, users
+from app.api.v1 import (
+    admin,
+    audit,
+    auth,
+    health,
+    imports,
+    invites,
+    media,
+    notifications,
+    persons,
+    places,
+    relationships,
+    stories,
+    tags,
+    trash,
+    trees,
+    users,
+)
 from app.config import settings
 
 _is_prod = settings.environment == "production"
 
 # ── Logging setup ─────────────────────────────────────────────────────────────
+
 
 def _configure_logging() -> None:
     log_dir = Path("logs")
@@ -41,6 +58,7 @@ def _configure_logging() -> None:
         logging.INFO if not _is_prod else logging.WARNING
     )
 
+
 _configure_logging()
 logger = logging.getLogger("tellingtree")
 
@@ -63,9 +81,12 @@ app.add_middleware(
 
 
 @app.exception_handler(Exception)
-async def _unhandled_exception_handler(request: Request, exc: Exception) -> JSONResponse:
+async def _unhandled_exception_handler(
+    request: Request, exc: Exception
+) -> JSONResponse:
     logger.exception("Unhandled exception on %s %s", request.method, request.url.path)
     return JSONResponse(status_code=500, content={"detail": "Internal server error"})
+
 
 app.include_router(health.router, prefix="/api/v1")
 app.include_router(auth.router, prefix="/api/v1")

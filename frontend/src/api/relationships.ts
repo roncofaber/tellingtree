@@ -1,5 +1,5 @@
 import { apiClient } from "./client";
-import type { PaginatedResponse } from "@/types/api";
+import type { Schemas, PaginatedResponse } from "@/types/api";
 import type { Relationship } from "@/types/relationship";
 
 export function listRelationships(treeId: string, skip = 0, limit = 20) {
@@ -11,14 +11,7 @@ export function listRelationships(treeId: string, skip = 0, limit = 20) {
 
 export function createRelationship(
   treeId: string,
-  data: {
-    person_a_id: string;
-    person_b_id: string;
-    relationship_type: string;
-    start_date?: string;
-    end_date?: string;
-    notes?: string;
-  }
+  data: Schemas["RelationshipCreate"]
 ) {
   return apiClient.post<Relationship>(`/trees/${treeId}/relationships`, data);
 }
@@ -32,12 +25,7 @@ export function getRelationship(treeId: string, relId: string) {
 export function updateRelationship(
   treeId: string,
   relId: string,
-  data: {
-    relationship_type?: string;
-    start_date?: string;
-    end_date?: string;
-    notes?: string;
-  }
+  data: Schemas["RelationshipUpdate"]
 ) {
   return apiClient.put<Relationship>(
     `/trees/${treeId}/relationships/${relId}`,

@@ -1,35 +1,15 @@
 import {
-  createContext,
   useCallback,
   useEffect,
   useState,
   type ReactNode,
 } from "react";
 import { useQueryClient } from "@tanstack/react-query";
-import { API_PREFIX } from "@/lib/constants";
-import { setTokens, clearTokens, setOnAuthFailure } from "@/api/client";
+import { setTokens, clearTokens, setOnAuthFailure, refreshAccessToken } from "@/api/client";
 import * as authApi from "@/api/auth";
 import { setTheme } from "@/lib/theme";
 import type { User, UserPreferences } from "@/types/api";
-
-interface AuthState {
-  user: User | null;
-  isAuthenticated: boolean;
-  isLoading: boolean;
-  login: (username: string, password: string) => Promise<void>;
-  register: (
-    email: string,
-    username: string,
-    password: string,
-    fullName?: string,
-    inviteToken?: string,
-  ) => Promise<void>;
-  logout: () => Promise<void>;
-  refreshUser: () => Promise<void>;
-  updatePreferences: (data: Partial<UserPreferences>) => Promise<void>;
-}
-
-export const AuthContext = createContext<AuthState | null>(null);
+import { AuthContext } from "./auth-context";
 
 function applyPreferences(prefs: UserPreferences | null | undefined) {
   if (prefs?.theme) setTheme(prefs.theme);
@@ -48,21 +28,15 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   }, [queryClient]);
 
   useEffect(() => {
-    setOnAuthFailure(() => { clearTokens(); setUser(null); });
-  }, [logout]);
+    setOnAuthFailure(() => { clearTokens(); setUser(null); queryClient.clear(); });
+  }, [queryClient]);
 
   // On mount: attempt silent refresh using the HttpOnly cookie.
   // If successful the user stays logged in across F5 / tab reopen.
   useEffect(() => {
     const tryRestore = async () => {
       try {
-        const resp = await fetch(`${API_PREFIX}/auth/refresh`, {
-          method: "POST",
-          credentials: "include",
-        });
-        if (resp.ok) {
-          const data = await resp.json();
-          setTokens(data.access_token);
+        if (await refreshAccessToken() === "ok") {
           const me = await authApi.getMe();
           applyPreferences(me.preferences);
           setUser(me);
@@ -74,7 +48,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       }
     };
     tryRestore();
-  }, []); // eslint-disable-line react-hooks/exhaustive-deps
+  }, []);
 
   const login = async (username: string, password: string) => {
     queryClient.clear();

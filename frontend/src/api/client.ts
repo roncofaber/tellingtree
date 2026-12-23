@@ -34,20 +34,60 @@ export class ApiRequestError extends Error {
   }
 }
 
-async function refreshAccessToken(): Promise<boolean> {
+type RefreshResult = "ok" | "expired" | "unavailable";
+
+async function doRefresh(): Promise<RefreshResult> {
   try {
     // No body needed — the HttpOnly cookie is sent automatically by the browser
     const resp = await fetch(`${API_PREFIX}/auth/refresh`, {
       method: "POST",
       credentials: "include",
     });
-    if (!resp.ok) return false;
-    const data = await resp.json();
-    accessToken = data.access_token;
-    return true;
+    if (resp.ok) {
+      accessToken = (await resp.json()).access_token;
+      return "ok";
+    }
+    return resp.status === 401 || resp.status === 403 ? "expired" : "unavailable";
   } catch {
-    return false;
+    return "unavailable";
   }
+}
+
+let pendingRefresh: Promise<RefreshResult> | null = null;
+
+/** Refresh tokens are single-use, so concurrent callers (and other tabs) must not refresh in parallel. */
+export function refreshAccessToken(): Promise<RefreshResult> {
+  pendingRefresh ??= (
+    navigator.locks
+      ? navigator.locks.request("tellingtree:refresh", doRefresh)
+      : doRefresh()
+  ).finally(() => { pendingRefresh = null; });
+  return pendingRefresh;
+}
+
+/** fetch() against the API with the access token, refreshing it once if it has expired. */
+export async function authFetch(path: string, options: RequestInit = {}): Promise<Response> {
+  const send = (token: string | null) => fetch(`${API_PREFIX}${path}`, {
+    ...options,
+    headers: {
+      ...(options.headers as Record<string, string>),
+      ...(token ? { Authorization: `Bearer ${token}` } : {}),
+    },
+    credentials: "include",
+  });
+
+  const usedToken = accessToken;
+  const resp = await send(usedToken);
+  if (resp.status !== 401 || !usedToken) return resp;
+
+  // Another request may have refreshed the token while this one was in flight
+  if (accessToken && accessToken !== usedToken) return send(accessToken);
+
+  const result = await refreshAccessToken();
+  if (result === "ok") return send(accessToken);
+  if (result === "unavailable") throw new ApiRequestError(503, "Server unavailable, please try again");
+  onAuthFailure?.();
+  throw new ApiRequestError(401, "Session expired");
 }
 
 async function request<T>(
@@ -58,10 +98,6 @@ async function request<T>(
     ...(options.headers as Record<string, string>),
   };
 
-  if (accessToken) {
-    headers["Authorization"] = `Bearer ${accessToken}`;
-  }
-
   if (
     !(options.body instanceof FormData) &&
     !headers["Content-Type"]
@@ -69,22 +105,7 @@ async function request<T>(
     headers["Content-Type"] = "application/json";
   }
 
-  let resp = await fetch(`${API_PREFIX}${path}`, {
-    ...options,
-    headers,
-    credentials: "include", // always include cookies (needed for refresh cookie)
-  });
-
-  if (resp.status === 401 && accessToken) {
-    const refreshed = await refreshAccessToken();
-    if (refreshed) {
-      headers["Authorization"] = `Bearer ${accessToken}`;
-      resp = await fetch(`${API_PREFIX}${path}`, { ...options, headers, credentials: "include" });
-    } else {
-      onAuthFailure?.();
-      throw new ApiRequestError(401, "Session expired");
-    }
-  }
+  const resp = await authFetch(path, { ...options, headers });
 
   if (resp.status === 204) {
     return undefined as T;
@@ -99,6 +120,8 @@ async function request<T>(
       // FastAPI's detail can be a string or a structured dict (we use {code, message} for some errors)
       if (typeof err.detail === "string") {
         detail = err.detail;
+      } else if (Array.isArray(err.detail)) {
+        detail = err.detail.map((e) => e.msg.replace(/^Value error, /, "")).join("; ") || detail;
       } else if (err.detail && typeof err.detail === "object" && "message" in err.detail) {
         detail = String((err.detail as { message: unknown }).message);
       }

@@ -1,4 +1,4 @@
-import { apiClient } from "./client";
+import { apiClient, authFetch } from "./client";
 import { API_PREFIX } from "@/lib/constants";
 import type { Media } from "@/types/media";
 
@@ -37,12 +37,7 @@ export function getMediaDownloadUrl(treeId: string, mediaId: string) {
 }
 
 export async function fetchMediaBlob(treeId: string, mediaId: string): Promise<string> {
-  const { getAccessToken } = await import("./client");
-  const token = getAccessToken();
-  const resp = await fetch(`${API_PREFIX}/trees/${treeId}/media/${mediaId}/download`, {
-    headers: token ? { Authorization: `Bearer ${token}` } : {},
-    credentials: "include",
-  });
+  const resp = await authFetch(`/trees/${treeId}/media/${mediaId}/download`);
   if (!resp.ok) throw new Error("Failed to fetch media");
   const blob = await resp.blob();
   return URL.createObjectURL(blob);

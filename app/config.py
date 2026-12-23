@@ -1,7 +1,7 @@
 from pydantic import model_validator
 from pydantic_settings import BaseSettings
 
-_INSECURE_SECRETS = {"dev-secret-key-change-in-prod", "change-me-in-production"}
+_MIN_SECRET_LENGTH = 32
 
 
 class Settings(BaseSettings):
@@ -15,8 +15,8 @@ class Settings(BaseSettings):
 
     cors_origins: list[str] = ["http://localhost:3000", "http://localhost:5173"]
 
-    max_upload_size_bytes: int = 100 * 1024 * 1024       # 100 MB general limit
-    max_gedcom_size_bytes: int = 50 * 1024 * 1024        # 50 MB for GEDCOM files
+    max_upload_size_bytes: int = 100 * 1024 * 1024  # 100 MB general limit
+    max_gedcom_size_bytes: int = 50 * 1024 * 1024  # 50 MB for GEDCOM files
     max_zip_backup_size_bytes: int = 2 * 1024 * 1024 * 1024  # 2 GB for ZIP backups
     storage_path: str = "storage/media"
 
@@ -29,14 +29,19 @@ class Settings(BaseSettings):
     smtp_from_email: str = ""
     app_url: str = "http://localhost"  # Base URL for reset links
 
+    # Only enable behind a proxy that overwrites X-Forwarded-For with the real client IP
+    trust_proxy_headers: bool = False
+
     model_config = {"env_file": ".env", "extra": "ignore"}
 
     @model_validator(mode="after")
     def _check_production_secret(self):
-        if self.environment == "production" and self.jwt_secret_key in _INSECURE_SECRETS:
+        if self.environment == "production" and (
+            len(self.jwt_secret_key) < _MIN_SECRET_LENGTH
+        ):
             raise ValueError(
-                "JWT_SECRET_KEY must be changed from the default value in production. "
-                "Generate one with: python -c \"import secrets; print(secrets.token_urlsafe(64))\""
+                f"JWT_SECRET_KEY must be a random value of at least {_MIN_SECRET_LENGTH} characters in production. "
+                'Generate one with: python -c "import secrets; print(secrets.token_urlsafe(64))"'
             )
         return self
 

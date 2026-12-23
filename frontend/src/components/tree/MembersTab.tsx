@@ -1,10 +1,11 @@
-import { useState, useEffect, useRef } from "react";
+import { useState } from "react";
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
 import { toast } from "sonner";
 import { listMembers, addMember, updateMember, removeMember } from "@/api/trees";
-import { createInvite } from "@/api/invites";
+import { createInvite, listInvites, revokeInvite } from "@/api/invites";
 import { lookupUser } from "@/api/users";
-import type { UserLookup } from "@/api/users";
+import { useDebouncedValue } from "@/hooks/useDebouncedValue";
+import type { MemberRole } from "@/types/tree";
 import { queryKeys } from "@/lib/queryKeys";
 import { ROLE_LABELS } from "@/lib/constants";
 import { Button } from "@/components/ui/button";
@@ -22,55 +23,35 @@ import {
 import { Badge } from "@/components/ui/badge";
 import { LoadingSpinner } from "@/components/common/LoadingSpinner";
 import { ConfirmDialog } from "@/components/common/ConfirmDialog";
-import { UserAvatar, userInitials } from "@/components/common/UserAvatar";
+import { UserAvatar } from "@/components/common/UserAvatar";
+import { userInitials } from "@/lib/person";
+
+const inviteUrl = (token: string) => `${window.location.origin}/invite/${token}`;
 
 interface Props {
   treeId: string;
+  canManage: boolean;
 }
 
-export function MembersTab({ treeId }: Props) {
+export function MembersTab({ treeId, canManage }: Props) {
   const queryClient = useQueryClient();
   const [dialogOpen, setDialogOpen] = useState(false);
   const [username, setUsername] = useState("");
-  const [role, setRole] = useState("viewer");
+  const [role, setRole] = useState<MemberRole>("viewer");
   const [inviteLink, setInviteLink] = useState<string | null>(null);
-  const [inviteRole, setInviteRole] = useState("viewer");
+  const [inviteRole, setInviteRole] = useState<MemberRole>("viewer");
   const [removeTarget, setRemoveTarget] = useState<{ userId: string; username: string } | null>(null);
 
-  // Debounced username lookup
-  const [lookupResult, setLookupResult] = useState<UserLookup | null>(null);
-  const [lookupError, setLookupError] = useState(false);
-  const [lookupLoading, setLookupLoading] = useState(false);
-  const debounceRef = useRef<ReturnType<typeof setTimeout> | null>(null);
-
-  useEffect(() => {
-    if (debounceRef.current) clearTimeout(debounceRef.current);
-    const q = username.trim();
-    if (q.length < 2) {
-      setLookupResult(null);
-      setLookupError(false);
-      setLookupLoading(false);
-      return;
-    }
-    setLookupLoading(true);
-    setLookupResult(null);
-    setLookupError(false);
-    let cancelled = false;
-    debounceRef.current = setTimeout(async () => {
-      try {
-        const result = await lookupUser(q);
-        if (!cancelled) { setLookupResult(result); setLookupError(false); }
-      } catch {
-        if (!cancelled) { setLookupResult(null); setLookupError(true); }
-      } finally {
-        if (!cancelled) setLookupLoading(false);
-      }
-    }, 350);
-    return () => {
-      cancelled = true;
-      if (debounceRef.current) clearTimeout(debounceRef.current);
-    };
-  }, [username]);
+  const lookupName = username.trim();
+  const debouncedName = useDebouncedValue(lookupName, 350);
+  const lookup = useQuery({
+    queryKey: queryKeys.users.lookup(debouncedName),
+    queryFn: () => lookupUser(debouncedName),
+    enabled: debouncedName.length >= 2,
+    retry: false,
+  });
+  const lookupLoading = lookupName.length >= 2 && (lookupName !== debouncedName || lookup.isFetching);
+  const lookupResult = lookupName.length >= 2 ? lookup.data : undefined;
 
   const { data: members, isLoading } = useQuery({
     queryKey: queryKeys.trees.members(treeId),
@@ -80,9 +61,6 @@ export function MembersTab({ treeId }: Props) {
   function resetDialog() {
     setUsername("");
     setRole("viewer");
-    setLookupResult(null);
-    setLookupError(false);
-    setLookupLoading(false);
   }
 
   const addMut = useMutation({
@@ -99,7 +77,7 @@ export function MembersTab({ treeId }: Props) {
   });
 
   const updateMut = useMutation({
-    mutationFn: ({ userId, newRole }: { userId: string; newRole: string }) =>
+    mutationFn: ({ userId, newRole }: { userId: string; newRole: MemberRole }) =>
       updateMember(treeId, userId, newRole),
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: queryKeys.trees.members(treeId) });
@@ -121,6 +99,25 @@ export function MembersTab({ treeId }: Props) {
     },
   });
 
+  const { data: invites } = useQuery({
+    queryKey: queryKeys.trees.invites(treeId),
+    queryFn: () => listInvites(treeId),
+    enabled: canManage,
+  });
+  const [revokeId, setRevokeId] = useState<string | null>(null);
+
+  const revokeMut = useMutation({
+    mutationFn: (inviteId: string) => revokeInvite(treeId, inviteId),
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: queryKeys.trees.invites(treeId) });
+      setInviteLink(null);
+      toast.success("Invite revoked");
+    },
+    onError: (e) => {
+      toast.error(e instanceof Error ? e.message : "Failed to revoke invite");
+    },
+  });
+
   if (isLoading) return <LoadingSpinner />;
 
   return (
@@ -129,7 +126,7 @@ export function MembersTab({ treeId }: Props) {
         <p className="text-sm text-muted-foreground">
           {members?.length ?? 0} member(s)
         </p>
-        <Dialog open={dialogOpen} onOpenChange={(open) => { setDialogOpen(open); if (!open) resetDialog(); }}>
+        {canManage && <Dialog open={dialogOpen} onOpenChange={(open) => { setDialogOpen(open); if (!open) resetDialog(); }}>
           <DialogTrigger className="inline-flex items-center justify-center rounded-md bg-primary px-3 py-1.5 text-sm font-medium text-primary-foreground hover:bg-primary/90">
             Invite Member
           </DialogTrigger>
@@ -173,7 +170,7 @@ export function MembersTab({ treeId }: Props) {
                     <span>✓</span>
                   </div>
                 )}
-                {lookupError && !lookupLoading && username.trim().length >= 2 && (
+                {lookup.isError && !lookupLoading && lookupName.length >= 2 && (
                   <p className="text-xs text-destructive">User not found</p>
                 )}
               </div>
@@ -198,7 +195,7 @@ export function MembersTab({ treeId }: Props) {
               </Button>
             </form>
           </DialogContent>
-        </Dialog>
+        </Dialog>}
       </div>
 
       <div className="border rounded-lg">
@@ -228,7 +225,7 @@ export function MembersTab({ treeId }: Props) {
                   <Badge variant={member.role === "owner" ? "default" : "secondary"}>{member.role === "owner" ? "Owner" : member.role}</Badge>
                 </TableCell>
                 <TableCell>
-                  {member.role === "owner" ? (
+                  {member.role === "owner" || !canManage ? (
                     <span className="text-xs text-muted-foreground">—</span>
                   ) : (
                     <div className="flex items-center gap-2">
@@ -275,7 +272,7 @@ export function MembersTab({ treeId }: Props) {
       </div>
 
       {/* Invite link generator */}
-      <div className="border-t pt-4 space-y-2">
+      {canManage && <div className="border-t pt-4 space-y-2">
         <p className="text-xs font-semibold uppercase tracking-wide text-muted-foreground">Invite via link</p>
         <div className="flex flex-wrap items-center gap-2">
           <Select value={inviteRole} onValueChange={(v) => { if (v !== null) setInviteRole(v); }}>
@@ -289,7 +286,8 @@ export function MembersTab({ treeId }: Props) {
           <Button size="sm" variant="outline" onClick={async () => {
             try {
               const invite = await createInvite(treeId, { role: inviteRole });
-              const link = `${window.location.origin}/invite/${invite.token}`;
+              queryClient.invalidateQueries({ queryKey: queryKeys.trees.invites(treeId) });
+              const link = inviteUrl(invite.token);
               setInviteLink(link);
               await navigator.clipboard.writeText(link);
               toast.success("Invite link copied to clipboard");
@@ -304,8 +302,31 @@ export function MembersTab({ treeId }: Props) {
             <Button size="sm" variant="ghost" onClick={() => { navigator.clipboard.writeText(inviteLink); toast.success("Copied"); }}>Copy</Button>
           </div>
         )}
-      </div>
+        {(invites ?? []).length > 0 && (
+          <ul className="space-y-1.5 pt-1">
+            {invites?.map(invite => (
+              <li key={invite.id} className="flex items-center gap-2 text-sm">
+                <Badge variant="secondary" className="capitalize">{invite.role}</Badge>
+                <span className="text-xs text-muted-foreground flex-1">
+                  Unused, expires {new Date(invite.expires_at).toLocaleDateString()}
+                </span>
+                <Button size="sm" variant="ghost" onClick={() => setInviteLink(inviteUrl(invite.token))}>Show link</Button>
+                <Button size="sm" variant="ghost" className="text-destructive hover:text-destructive" disabled={revokeMut.isPending} onClick={() => setRevokeId(invite.id)}>Revoke</Button>
+              </li>
+            ))}
+          </ul>
+        )}
+      </div>}
 
+      <ConfirmDialog
+        open={!!revokeId}
+        onClose={() => setRevokeId(null)}
+        onConfirm={() => { if (revokeId) revokeMut.mutate(revokeId); }}
+        title="Revoke invite?"
+        message="The link will stop working."
+        confirmLabel="Revoke"
+        isPending={revokeMut.isPending}
+      />
       <ConfirmDialog
         open={!!removeTarget}
         onClose={() => setRemoveTarget(null)}

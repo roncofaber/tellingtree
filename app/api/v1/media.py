@@ -10,10 +10,17 @@ from app.core.auth import get_current_user
 from app.core.errors import BadRequestError, NotFoundError
 from app.db.session import get_db
 from app.models.media import Media
+from app.models.person import Person
+from app.models.story import Story
 from app.models.user import User
 from app.schemas.media import MediaResponse
 from app.services.permission import check_tree_access
-from app.services.storage import get_media_type, is_allowed_mime_type, resolve_path, save_file
+from app.services.storage import (
+    get_media_type,
+    is_allowed_mime_type,
+    resolve_path,
+    save_file,
+)
 
 router = APIRouter(prefix="/trees/{tree_id}/media", tags=["media"])
 
@@ -25,7 +32,12 @@ def list_media(
     db: Session = Depends(get_db),
 ):
     check_tree_access(db, tree_id, current_user.id, "viewer")
-    items = db.query(Media).filter(Media.tree_id == tree_id).order_by(Media.created_at.desc()).all()
+    items = (
+        db.query(Media)
+        .filter(Media.tree_id == tree_id)
+        .order_by(Media.created_at.desc())
+        .all()
+    )
     return items
 
 
@@ -44,10 +56,31 @@ async def upload_media(
     if not file.content_type or not is_allowed_mime_type(file.content_type):
         raise BadRequestError(f"File type '{file.content_type}' is not allowed")
 
-    content = await file.read()
+    if (
+        story_id
+        and not db.query(Story.id)
+        .filter(
+            Story.id == story_id, Story.tree_id == tree_id, Story.deleted_at.is_(None)
+        )
+        .first()
+    ):
+        raise BadRequestError("Story not found in this tree")
+    if (
+        person_id
+        and not db.query(Person.id)
+        .filter(
+            Person.id == person_id,
+            Person.tree_id == tree_id,
+            Person.deleted_at.is_(None),
+        )
+        .first()
+    ):
+        raise BadRequestError("Person not found in this tree")
+
+    content = await file.read(settings.max_upload_size_bytes + 1)
     if len(content) > settings.max_upload_size_bytes:
         raise BadRequestError(
-            f"File too large. Max size is {settings.max_upload_size_bytes // (1024*1024)} MB"
+            f"File too large. Max size is {settings.max_upload_size_bytes // (1024 * 1024)} MB"
         )
 
     media_id = uuid.uuid4()
@@ -82,9 +115,9 @@ def get_media(
     db: Session = Depends(get_db),
 ):
     check_tree_access(db, tree_id, current_user.id, "viewer")
-    media = db.query(Media).filter(
-        Media.id == media_id, Media.tree_id == tree_id
-    ).first()
+    media = (
+        db.query(Media).filter(Media.id == media_id, Media.tree_id == tree_id).first()
+    )
     if media is None:
         raise NotFoundError("Media not found")
     return media
@@ -98,9 +131,9 @@ def download_media(
     db: Session = Depends(get_db),
 ):
     check_tree_access(db, tree_id, current_user.id, "viewer")
-    media = db.query(Media).filter(
-        Media.id == media_id, Media.tree_id == tree_id
-    ).first()
+    media = (
+        db.query(Media).filter(Media.id == media_id, Media.tree_id == tree_id).first()
+    )
     if media is None:
         raise NotFoundError("Media not found")
 
@@ -123,9 +156,9 @@ def delete_media(
     db: Session = Depends(get_db),
 ):
     check_tree_access(db, tree_id, current_user.id, "editor")
-    media = db.query(Media).filter(
-        Media.id == media_id, Media.tree_id == tree_id
-    ).first()
+    media = (
+        db.query(Media).filter(Media.id == media_id, Media.tree_id == tree_id).first()
+    )
     if media is None:
         raise NotFoundError("Media not found")
     db.delete(media)

@@ -1,5 +1,6 @@
 import { useState, type FormEvent } from "react";
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
+import { formatRelativeTime } from "@/lib/dates";
 import { toast } from "sonner";
 import { Link, Navigate } from "react-router-dom";
 import { useAuth } from "@/hooks/useAuth";
@@ -20,7 +21,8 @@ import { Dialog, DialogContent, DialogHeader, DialogTitle } from "@/components/u
 import { LoadingSpinner } from "@/components/common/LoadingSpinner";
 import { TableRowsSkeleton } from "@/components/common/Skeleton";
 import { ConfirmDialog } from "@/components/common/ConfirmDialog";
-import { UserAvatar, userInitials } from "@/components/common/UserAvatar";
+import { UserAvatar } from "@/components/common/UserAvatar";
+import { userInitials } from "@/lib/person";
 import {
   DropdownMenu, DropdownMenuContent, DropdownMenuItem,
   DropdownMenuSeparator, DropdownMenuTrigger,
@@ -37,21 +39,6 @@ const adminKeys = {
   trees:   ["admin", "trees"]   as const,
   stats:   ["admin", "stats"]   as const,
 };
-
-// ── helpers ───────────────────────────────────────────────────────────────────
-
-function relativeTime(iso: string | null): string {
-  if (!iso) return "Never";
-  const diff = Date.now() - new Date(iso).getTime();
-  const mins = Math.floor(diff / 60000);
-  if (mins < 2)  return "Just now";
-  if (mins < 60) return `${mins}m ago`;
-  const hrs = Math.floor(mins / 60);
-  if (hrs < 24)  return `${hrs}h ago`;
-  const days = Math.floor(hrs / 24);
-  if (days < 30) return `${days}d ago`;
-  return new Date(iso).toLocaleDateString();
-}
 
 // ── Overview tab ──────────────────────────────────────────────────────────────
 
@@ -214,7 +201,7 @@ function UsersTab() {
                         : <Badge variant="outline" className="text-amber-600 border-amber-300 bg-amber-50 dark:bg-amber-950/30">Pending</Badge>}
                     </TableCell>
                     <TableCell className="hidden sm:table-cell text-sm tabular-nums text-center">{u.tree_count}</TableCell>
-                    <TableCell className="hidden lg:table-cell text-xs text-muted-foreground">{relativeTime(u.last_active_at)}</TableCell>
+                    <TableCell className="hidden lg:table-cell text-xs text-muted-foreground">{u.last_active_at ? formatRelativeTime(u.last_active_at) : "Never"}</TableCell>
                     <TableCell className="hidden md:table-cell text-xs text-muted-foreground">{new Date(u.created_at).toLocaleDateString()}</TableCell>
                     <TableCell>
                       <div className="flex items-center gap-1">

@@ -3,7 +3,8 @@ from collections import defaultdict
 
 from fastapi import Request
 
-from app.core.errors import BadRequestError
+from app.config import settings
+from app.core.errors import BadRequestError, TooManyRequestsError
 
 _CLEANUP_INTERVAL = 300  # prune stale keys every 5 minutes
 
@@ -17,9 +18,10 @@ class RateLimiter:
 
     @staticmethod
     def request_ip(request: Request) -> str:
-        forwarded = request.headers.get("x-forwarded-for")
-        if forwarded:
-            return forwarded.split(",")[0].strip()
+        if settings.trust_proxy_headers:
+            forwarded = request.headers.get("x-forwarded-for")
+            if forwarded:
+                return forwarded.split(",")[0].strip()
         return request.client.host if request.client else "unknown"
 
     def _cleanup(self, now: float) -> None:
@@ -40,7 +42,7 @@ class RateLimiter:
         self._requests[key] = [t for t in timestamps if t > cutoff]
 
         if len(self._requests[key]) >= self._max_requests:
-            raise BadRequestError("Too many requests. Please try again later.")
+            raise TooManyRequestsError()
 
         self._requests[key].append(now)
 
@@ -73,7 +75,8 @@ class AccountLockout:
                 remaining_min = max(1, int((until - now) / 60))
                 raise BadRequestError(
                     f"Too many failed attempts. Try again in {remaining_min} minute"
-                    + ("s" if remaining_min != 1 else "") + "."
+                    + ("s" if remaining_min != 1 else "")
+                    + "."
                 )
             # Lockout has elapsed — clear it so the user can try again.
             del self._locked_until[key]
@@ -105,5 +108,7 @@ avatar_rate_limiter = RateLimiter(max_requests=120, window_seconds=60)
 # for 15 minutes. Defends against credential-stuffing across multiple IPs that
 # bypasses the IP-based rate limit.
 account_lockout = AccountLockout(
-    max_failures=8, window_seconds=15 * 60, lockout_seconds=15 * 60,
+    max_failures=8,
+    window_seconds=15 * 60,
+    lockout_seconds=15 * 60,
 )

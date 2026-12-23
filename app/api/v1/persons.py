@@ -1,27 +1,48 @@
 import uuid
-from datetime import datetime, timezone
+from datetime import UTC, datetime
 
 from fastapi import APIRouter, Depends
+from pydantic import BaseModel
+from sqlalchemy import or_
 from sqlalchemy.orm import Session
 
-from pydantic import BaseModel
+from app.api.v1.deps import pagination_params
 from app.core.auth import get_current_user
+from app.core.date_precision import reset_changed_dates
 from app.core.errors import BadRequestError, NotFoundError
 from app.db.session import get_db
-from sqlalchemy import or_
+from app.models.media import Media
 from app.models.person import Person
+from app.models.place import Place
 from app.models.relationship import Relationship
 from app.models.story import StoryPerson
-from app.models.media import Media
 from app.models.user import User
 from app.schemas.common import PaginatedResponse
-from app.schemas.person import PersonCreate, PersonResponse, PersonUpdate
+from app.schemas.person import (
+    PersonCreate,
+    PersonResponse,
+    PersonUpdate,
+    check_life_dates,
+)
 from app.services.audit import log_action
 from app.services.notifications import notify_tree_members
 from app.services.permission import check_tree_access
-from app.api.v1.deps import pagination_params
 
 router = APIRouter(prefix="/trees/{tree_id}/persons", tags=["persons"])
+
+
+def _validate_references(db: Session, tree_id: uuid.UUID, data: dict) -> None:
+    picture_id = data.get("profile_picture_id")
+    if (
+        picture_id
+        and not db.query(Media.id)
+        .filter(Media.id == picture_id, Media.tree_id == tree_id)
+        .first()
+    ):
+        raise BadRequestError("Profile picture not found in this tree")
+    for field in ("birth_place_id", "death_place_id"):
+        if data.get(field) and db.get(Place, data[field]) is None:
+            raise BadRequestError("Place not found")
 
 
 @router.get("", response_model=PaginatedResponse[PersonResponse])
@@ -32,9 +53,16 @@ def list_persons(
     db: Session = Depends(get_db),
 ):
     check_tree_access(db, tree_id, current_user.id, "viewer")
-    query = db.query(Person).filter(Person.tree_id == tree_id, Person.deleted_at.is_(None))
+    query = db.query(Person).filter(
+        Person.tree_id == tree_id, Person.deleted_at.is_(None)
+    )
     total = query.count()
-    items = query.offset(pagination["skip"]).limit(pagination["limit"]).all()
+    items = (
+        query.order_by(Person.created_at, Person.id)
+        .offset(pagination["skip"])
+        .limit(pagination["limit"])
+        .all()
+    )
     return PaginatedResponse(
         items=items, total=total, skip=pagination["skip"], limit=pagination["limit"]
     )
@@ -48,13 +76,31 @@ def create_person(
     db: Session = Depends(get_db),
 ):
     check_tree_access(db, tree_id, current_user.id, "editor")
+    _validate_references(db, tree_id, data.model_dump())
     person = Person(tree_id=tree_id, **data.model_dump())
     db.add(person)
     db.flush()
-    person_name = f"{data.given_name or ''} {data.family_name or ''}".strip() or "Unnamed"
-    log_action(db, tree_id, current_user.id, "create", "person", person.id, {"name": person_name})
-    notify_tree_members(db, tree_id, current_user.id, "person_created", "person", person.id,
-                        f"{current_user.username} added {person_name}")
+    person_name = (
+        f"{data.given_name or ''} {data.family_name or ''}".strip() or "Unnamed"
+    )
+    log_action(
+        db,
+        tree_id,
+        current_user.id,
+        "create",
+        "person",
+        person.id,
+        {"name": person_name},
+    )
+    notify_tree_members(
+        db,
+        tree_id,
+        current_user.id,
+        "person_created",
+        "person",
+        person.id,
+        f"{current_user.username} added {person_name}",
+    )
     db.commit()
     db.refresh(person)
     return person
@@ -68,9 +114,15 @@ def get_person(
     db: Session = Depends(get_db),
 ):
     check_tree_access(db, tree_id, current_user.id, "viewer")
-    person = db.query(Person).filter(
-        Person.id == person_id, Person.tree_id == tree_id, Person.deleted_at.is_(None)
-    ).first()
+    person = (
+        db.query(Person)
+        .filter(
+            Person.id == person_id,
+            Person.tree_id == tree_id,
+            Person.deleted_at.is_(None),
+        )
+        .first()
+    )
     if person is None:
         raise NotFoundError("Person not found")
     return person
@@ -85,17 +137,41 @@ def update_person(
     db: Session = Depends(get_db),
 ):
     check_tree_access(db, tree_id, current_user.id, "editor")
-    person = db.query(Person).filter(
-        Person.id == person_id, Person.tree_id == tree_id, Person.deleted_at.is_(None)
-    ).first()
+    person = (
+        db.query(Person)
+        .filter(
+            Person.id == person_id,
+            Person.tree_id == tree_id,
+            Person.deleted_at.is_(None),
+        )
+        .first()
+    )
     if person is None:
         raise NotFoundError("Person not found")
 
     update_data = data.model_dump(exclude_unset=True)
+    _validate_references(db, tree_id, update_data)
+    reset_changed_dates(
+        person,
+        update_data,
+        ("birth_date", "birth_date_2", "death_date", "death_date_2"),
+    )
     for key, value in update_data.items():
         setattr(person, key, value)
-    log_action(db, tree_id, current_user.id, "update", "person", person_id,
-               {"fields": list(update_data.keys())})
+    if any(key.startswith(("birth_date", "death_date")) for key in update_data):
+        try:
+            check_life_dates(person)
+        except ValueError as e:
+            raise BadRequestError(str(e))
+    log_action(
+        db,
+        tree_id,
+        current_user.id,
+        "update",
+        "person",
+        person_id,
+        {"fields": list(update_data.keys())},
+    )
     db.commit()
     db.refresh(person)
     return person
@@ -109,14 +185,27 @@ def delete_person(
     db: Session = Depends(get_db),
 ):
     check_tree_access(db, tree_id, current_user.id, "editor")
-    person = db.query(Person).filter(
-        Person.id == person_id, Person.tree_id == tree_id, Person.deleted_at.is_(None)
-    ).first()
+    person = (
+        db.query(Person)
+        .filter(
+            Person.id == person_id,
+            Person.tree_id == tree_id,
+            Person.deleted_at.is_(None),
+        )
+        .first()
+    )
     if person is None:
         raise NotFoundError("Person not found")
-    person.deleted_at = datetime.now(timezone.utc)
-    log_action(db, tree_id, current_user.id, "delete", "person", person_id,
-               {"name": f"{person.given_name or ''} {person.family_name or ''}".strip()})
+    person.deleted_at = datetime.now(UTC)
+    log_action(
+        db,
+        tree_id,
+        current_user.id,
+        "delete",
+        "person",
+        person_id,
+        {"name": f"{person.given_name or ''} {person.family_name or ''}".strip()},
+    )
     db.commit()
 
 
@@ -134,13 +223,17 @@ def get_person_network(
     frontier: list[uuid.UUID] = [person_id]
 
     while frontier:
-        rels = db.query(Relationship).filter(
-            Relationship.tree_id == tree_id,
-            or_(
-                Relationship.person_a_id.in_(frontier),
-                Relationship.person_b_id.in_(frontier),
-            ),
-        ).all()
+        rels = (
+            db.query(Relationship)
+            .filter(
+                Relationship.tree_id == tree_id,
+                or_(
+                    Relationship.person_a_id.in_(frontier),
+                    Relationship.person_b_id.in_(frontier),
+                ),
+            )
+            .all()
+        )
 
         next_frontier: list[uuid.UUID] = []
         for rel in rels:
@@ -151,11 +244,15 @@ def get_person_network(
 
         frontier = next_frontier
 
-    persons = db.query(Person).filter(
-        Person.tree_id == tree_id,
-        Person.id.in_(visited),
-        Person.deleted_at.is_(None),
-    ).all()
+    persons = (
+        db.query(Person)
+        .filter(
+            Person.tree_id == tree_id,
+            Person.id.in_(visited),
+            Person.deleted_at.is_(None),
+        )
+        .all()
+    )
     return persons
 
 
@@ -174,15 +271,27 @@ def merge_persons(
     """Merge person B into person A. A keeps combined data, B is soft-deleted."""
     check_tree_access(db, tree_id, current_user.id, "editor")
 
-    keeper = db.query(Person).filter(
-        Person.id == person_id, Person.tree_id == tree_id, Person.deleted_at.is_(None)
-    ).first()
+    keeper = (
+        db.query(Person)
+        .filter(
+            Person.id == person_id,
+            Person.tree_id == tree_id,
+            Person.deleted_at.is_(None),
+        )
+        .first()
+    )
     if keeper is None:
         raise NotFoundError("Person not found")
 
-    duplicate = db.query(Person).filter(
-        Person.id == data.merge_person_id, Person.tree_id == tree_id, Person.deleted_at.is_(None)
-    ).first()
+    duplicate = (
+        db.query(Person)
+        .filter(
+            Person.id == data.merge_person_id,
+            Person.tree_id == tree_id,
+            Person.deleted_at.is_(None),
+        )
+        .first()
+    )
     if duplicate is None:
         raise NotFoundError("Person to merge not found")
 
@@ -191,16 +300,35 @@ def merge_persons(
 
     # 1. Merge fields — fill gaps in keeper from duplicate
     text_fields = [
-        "given_name", "family_name", "maiden_name", "nickname",
-        "birth_date", "birth_date_qualifier", "birth_date_2", "birth_date_original",
-        "birth_location", "birth_place_id",
-        "death_date", "death_date_qualifier", "death_date_2", "death_date_original",
-        "death_location", "death_place_id",
-        "gender", "occupation", "education", "profile_picture_id",
+        "given_name",
+        "family_name",
+        "maiden_name",
+        "nickname",
+        "birth_location",
+        "birth_place_id",
+        "death_location",
+        "death_place_id",
+        "gender",
+        "occupation",
+        "education",
+        "profile_picture_id",
     ]
     for field in text_fields:
         if getattr(keeper, field) is None and getattr(duplicate, field) is not None:
             setattr(keeper, field, getattr(duplicate, field))
+
+    # A date and its qualifier, precision and range only make sense together
+    for event in ("birth_date", "death_date"):
+        if getattr(keeper, event) is None and getattr(duplicate, event) is not None:
+            for suffix in (
+                "",
+                "_qualifier",
+                "_precision",
+                "_2",
+                "_2_precision",
+                "_original",
+            ):
+                setattr(keeper, event + suffix, getattr(duplicate, event + suffix))
 
     # is_living: if either is deceased, mark deceased
     if duplicate.is_living is False:
@@ -223,24 +351,32 @@ def merge_persons(
             keeper.bio = duplicate.bio
 
     # 2. Transfer relationships
-    rels = db.query(Relationship).filter(
-        Relationship.tree_id == tree_id,
-        or_(
-            Relationship.person_a_id == duplicate.id,
-            Relationship.person_b_id == duplicate.id,
-        ),
-    ).all()
+    rels = (
+        db.query(Relationship)
+        .filter(
+            Relationship.tree_id == tree_id,
+            or_(
+                Relationship.person_a_id == duplicate.id,
+                Relationship.person_b_id == duplicate.id,
+            ),
+        )
+        .all()
+    )
 
     existing_rel_keys = set()
-    keeper_rels = db.query(Relationship).filter(
-        Relationship.tree_id == tree_id,
-        or_(
-            Relationship.person_a_id == keeper.id,
-            Relationship.person_b_id == keeper.id,
-        ),
-    ).all()
+    keeper_rels = (
+        db.query(Relationship)
+        .filter(
+            Relationship.tree_id == tree_id,
+            or_(
+                Relationship.person_a_id == keeper.id,
+                Relationship.person_b_id == keeper.id,
+            ),
+        )
+        .all()
+    )
     for r in keeper_rels:
-        key = (frozenset([r.person_a_id, r.person_b_id]), r.relationship_type)
+        key = (r.person_a_id, r.person_b_id, r.relationship_type)
         existing_rel_keys.add(key)
 
     for rel in rels:
@@ -249,7 +385,7 @@ def merge_persons(
         if new_a == new_b:
             db.delete(rel)
             continue
-        key = (frozenset([new_a, new_b]), rel.relationship_type)
+        key = (new_a, new_b, rel.relationship_type)
         if key in existing_rel_keys:
             db.delete(rel)
             continue
@@ -258,9 +394,12 @@ def merge_persons(
         existing_rel_keys.add(key)
 
     # 3. Transfer story links
-    story_links = db.query(StoryPerson).filter(StoryPerson.person_id == duplicate.id).all()
+    story_links = (
+        db.query(StoryPerson).filter(StoryPerson.person_id == duplicate.id).all()
+    )
     existing_story_ids = {
-        sp.story_id for sp in db.query(StoryPerson).filter(StoryPerson.person_id == keeper.id).all()
+        sp.story_id
+        for sp in db.query(StoryPerson).filter(StoryPerson.person_id == keeper.id).all()
     }
     for sp in story_links:
         if sp.story_id in existing_story_ids:
@@ -270,16 +409,24 @@ def merge_persons(
             existing_story_ids.add(sp.story_id)
 
     # 4. Transfer media
-    db.query(Media).filter(Media.person_id == duplicate.id).update({Media.person_id: keeper.id})
+    db.query(Media).filter(Media.person_id == duplicate.id).update(
+        {Media.person_id: keeper.id}
+    )
 
     # 5. Soft-delete duplicate
-    duplicate.deleted_at = datetime.now(timezone.utc)
+    duplicate.deleted_at = datetime.now(UTC)
 
     # 6. Audit
-    keeper_name = f"{keeper.given_name or ''} {keeper.family_name or ''}".strip()
     dup_name = f"{duplicate.given_name or ''} {duplicate.family_name or ''}".strip()
-    log_action(db, tree_id, current_user.id, "update", "person", keeper.id,
-               {"action": "merge", "merged_from": str(duplicate.id), "merged_name": dup_name})
+    log_action(
+        db,
+        tree_id,
+        current_user.id,
+        "update",
+        "person",
+        keeper.id,
+        {"action": "merge", "merged_from": str(duplicate.id), "merged_name": dup_name},
+    )
 
     db.commit()
     db.refresh(keeper)

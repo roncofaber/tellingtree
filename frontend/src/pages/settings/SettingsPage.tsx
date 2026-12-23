@@ -11,8 +11,10 @@ import { Label } from "@/components/ui/label";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Separator } from "@/components/ui/separator";
 import { ConfirmDialog } from "@/components/common/ConfirmDialog";
-import { UserAvatar, userInitials } from "@/components/common/UserAvatar";
-import { PasswordFields, passwordStrength, MIN_PASSWORD_SCORE } from "@/components/common/PasswordFields";
+import { UserAvatar } from "@/components/common/UserAvatar";
+import { userInitials } from "@/lib/person";
+import { PasswordFields } from "@/components/common/PasswordFields";
+import { passwordStrength, MIN_PASSWORD_SCORE } from "@/lib/password";
 import { AvatarCropDialog } from "@/components/common/AvatarCropDialog";
 
 export function SettingsPage() {

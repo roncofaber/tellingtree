@@ -14,11 +14,13 @@ def log_action(
     entity_id: uuid.UUID | None = None,
     details: dict | None = None,
 ) -> None:
-    db.add(AuditLog(
-        tree_id=tree_id,
-        user_id=user_id,
-        action=action,
-        entity_type=entity_type,
-        entity_id=entity_id,
-        details=details,
-    ))
+    db.add(
+        AuditLog(
+            tree_id=tree_id,
+            user_id=user_id,
+            action=action,
+            entity_type=entity_type,
+            entity_id=entity_id,
+            details=details,
+        )
+    )
