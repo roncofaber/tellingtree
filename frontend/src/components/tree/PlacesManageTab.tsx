@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useRef, useState, useCallback } from "react";
+import { useMemo, useState, useCallback } from "react";
 import { Link, useParams } from "react-router-dom";
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
 import { toast } from "sonner";
@@ -34,21 +34,6 @@ function EditPlaceDialog({ place, treeId, onClose }: { place: Place | null; tree
   const [reResults,   setReResults]   = useState<Place[]>([]);
   const [reLoading,   setReLoading]   = useState(false);
   const [showRemap,   setShowRemap]   = useState(false);
-
-  useEffect(() => {
-    if (place) {
-      setDisplayName(place.display_name ?? "");
-      setCity(place.city ?? "");
-      setRegion(place.region ?? "");
-      setCountry(place.country ?? "");
-      setLat(String(place.lat ?? ""));
-      setLon(String(place.lon ?? ""));
-      setShowPicker(false);
-      setShowRemap(false);
-      setReSearch("");
-      setReResults([]);
-    }
-  }, [place]);
 
   const doReSearch = async () => {
     if (reSearch.trim().length < 2) return;
@@ -260,39 +245,33 @@ function GeocodeDialog({
   raw, treeId, onClose,
 }: { raw: RawLocation | null; treeId: string; onClose: () => void }) {
   const queryClient = useQueryClient();
-  const [query, setQuery]     = useState(raw?.location ?? "");
-  const [results, setResults] = useState<Place[]>([]);
-  const [searching, setSearching] = useState(false);
+  const [query, setQuery]         = useState(() => preprocessLocationQuery(raw?.location ?? ""));
+  const [submitted, setSubmitted] = useState(query);
   const [applying, setApplying]   = useState(false);
-  const [error, setError]     = useState("");
-  const didAutoSearch = useRef(false);
+  const [linkError, setLinkError] = useState("");
 
-  useEffect(() => {
-    if (raw && !didAutoSearch.current) {
-      didAutoSearch.current = true;
-      const q = preprocessLocationQuery(raw.location);
-      setQuery(q);
-      doSearchWith(q);
-    }
-    if (!raw) didAutoSearch.current = false;
-  }, [raw]); // eslint-disable-line
+  const search = useQuery({
+    queryKey: queryKeys.places.search(submitted),
+    queryFn:  () => searchPlaces(submitted),
+    enabled:  submitted.length >= 2,
+  });
+  const results = search.data ?? [];
+  const searching = search.isFetching;
+  const error = linkError
+    || (search.isError ? "Search failed." : "")
+    || (search.data?.length === 0 ? "No results found. Try a different query." : "");
 
-  const doSearchWith = async (q: string) => {
-    if (q.trim().length < 2) return;
-    setSearching(true); setError(""); setResults([]);
-    try {
-      const res = await searchPlaces(q.trim());
-      setResults(res);
-      if (res.length === 0) setError("No results found. Try a different query.");
-    } catch { setError("Search failed."); }
-    finally { setSearching(false); }
+  const doSearch = () => {
+    const q = query.trim();
+    if (q.length < 2) return;
+    setLinkError("");
+    if (q === submitted) search.refetch();
+    else setSubmitted(q);
   };
-
-  const doSearch = () => doSearchWith(query);
 
   const applyResult = async (place: Place) => {
     if (!raw) return;
-    setApplying(true); setError("");
+    setApplying(true); setLinkError("");
     try {
       await Promise.all((raw.links ?? raw.personIds.map(id => ({ personId: id, field: raw.field }))).map(link =>
         updatePerson(treeId, link.personId, link.field === "birth" ? { birth_place_id: place.id } : { death_place_id: place.id })
@@ -301,7 +280,7 @@ function GeocodeDialog({
       queryClient.invalidateQueries({ queryKey: queryKeys.places.forTree(treeId) });
       queryClient.invalidateQueries({ queryKey: queryKeys.places.forTreeDetails(treeId) });
       onClose();
-    } catch { setError("Failed to link place."); }
+    } catch { setLinkError("Failed to link place."); }
     finally { setApplying(false); }
   };
 
@@ -573,7 +552,7 @@ function RawLocationsTab({ treeId }: { treeId: string }) {
         </TableBody>
       </Table>
       </div>
-      <GeocodeDialog raw={geocoding} treeId={treeId} onClose={() => setGeocoding(null)} />
+      <GeocodeDialog key={geocoding?.location} raw={geocoding} treeId={treeId} onClose={() => setGeocoding(null)} />
     </div>
   );
 }
@@ -844,7 +823,7 @@ export function PlacesManageTab({ treeId }: { treeId: string }) {
         message="People linked to this place keep the written location, but lose the map position."
         isPending={deleteMut.isPending}
       />
-      <EditPlaceDialog place={editing} treeId={treeId} onClose={() => setEditing(null)} />
+      <EditPlaceDialog key={editing?.id} place={editing} treeId={treeId} onClose={() => setEditing(null)} />
     </div>
   );
 }

@@ -1,10 +1,11 @@
-import { useState, useEffect, useRef } from "react";
+import { useState } from "react";
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
 import { toast } from "sonner";
 import { listMembers, addMember, updateMember, removeMember } from "@/api/trees";
 import { createInvite, listInvites, revokeInvite } from "@/api/invites";
 import { lookupUser } from "@/api/users";
-import type { UserLookup } from "@/api/users";
+import { useDebouncedValue } from "@/hooks/useDebouncedValue";
+import type { MemberRole } from "@/types/tree";
 import { queryKeys } from "@/lib/queryKeys";
 import { ROLE_LABELS } from "@/lib/constants";
 import { Button } from "@/components/ui/button";
@@ -22,7 +23,8 @@ import {
 import { Badge } from "@/components/ui/badge";
 import { LoadingSpinner } from "@/components/common/LoadingSpinner";
 import { ConfirmDialog } from "@/components/common/ConfirmDialog";
-import { UserAvatar, userInitials } from "@/components/common/UserAvatar";
+import { UserAvatar } from "@/components/common/UserAvatar";
+import { userInitials } from "@/lib/person";
 
 const inviteUrl = (token: string) => `${window.location.origin}/invite/${token}`;
 
@@ -35,45 +37,21 @@ export function MembersTab({ treeId, canManage }: Props) {
   const queryClient = useQueryClient();
   const [dialogOpen, setDialogOpen] = useState(false);
   const [username, setUsername] = useState("");
-  const [role, setRole] = useState("viewer");
+  const [role, setRole] = useState<MemberRole>("viewer");
   const [inviteLink, setInviteLink] = useState<string | null>(null);
-  const [inviteRole, setInviteRole] = useState("viewer");
+  const [inviteRole, setInviteRole] = useState<MemberRole>("viewer");
   const [removeTarget, setRemoveTarget] = useState<{ userId: string; username: string } | null>(null);
 
-  // Debounced username lookup
-  const [lookupResult, setLookupResult] = useState<UserLookup | null>(null);
-  const [lookupError, setLookupError] = useState(false);
-  const [lookupLoading, setLookupLoading] = useState(false);
-  const debounceRef = useRef<ReturnType<typeof setTimeout> | null>(null);
-
-  useEffect(() => {
-    if (debounceRef.current) clearTimeout(debounceRef.current);
-    const q = username.trim();
-    if (q.length < 2) {
-      setLookupResult(null);
-      setLookupError(false);
-      setLookupLoading(false);
-      return;
-    }
-    setLookupLoading(true);
-    setLookupResult(null);
-    setLookupError(false);
-    let cancelled = false;
-    debounceRef.current = setTimeout(async () => {
-      try {
-        const result = await lookupUser(q);
-        if (!cancelled) { setLookupResult(result); setLookupError(false); }
-      } catch {
-        if (!cancelled) { setLookupResult(null); setLookupError(true); }
-      } finally {
-        if (!cancelled) setLookupLoading(false);
-      }
-    }, 350);
-    return () => {
-      cancelled = true;
-      if (debounceRef.current) clearTimeout(debounceRef.current);
-    };
-  }, [username]);
+  const lookupName = username.trim();
+  const debouncedName = useDebouncedValue(lookupName, 350);
+  const lookup = useQuery({
+    queryKey: queryKeys.users.lookup(debouncedName),
+    queryFn: () => lookupUser(debouncedName),
+    enabled: debouncedName.length >= 2,
+    retry: false,
+  });
+  const lookupLoading = lookupName.length >= 2 && (lookupName !== debouncedName || lookup.isFetching);
+  const lookupResult = lookupName.length >= 2 ? lookup.data : undefined;
 
   const { data: members, isLoading } = useQuery({
     queryKey: queryKeys.trees.members(treeId),
@@ -83,9 +61,6 @@ export function MembersTab({ treeId, canManage }: Props) {
   function resetDialog() {
     setUsername("");
     setRole("viewer");
-    setLookupResult(null);
-    setLookupError(false);
-    setLookupLoading(false);
   }
 
   const addMut = useMutation({
@@ -102,7 +77,7 @@ export function MembersTab({ treeId, canManage }: Props) {
   });
 
   const updateMut = useMutation({
-    mutationFn: ({ userId, newRole }: { userId: string; newRole: string }) =>
+    mutationFn: ({ userId, newRole }: { userId: string; newRole: MemberRole }) =>
       updateMember(treeId, userId, newRole),
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: queryKeys.trees.members(treeId) });
@@ -195,7 +170,7 @@ export function MembersTab({ treeId, canManage }: Props) {
                     <span>✓</span>
                   </div>
                 )}
-                {lookupError && !lookupLoading && username.trim().length >= 2 && (
+                {lookup.isError && !lookupLoading && lookupName.length >= 2 && (
                   <p className="text-xs text-destructive">User not found</p>
                 )}
               </div>

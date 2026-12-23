@@ -1,24 +1,4 @@
-import {
-  TreePine, Leaf, Flower2, Trees, Heart, HeartHandshake,
-  Users, Baby, Home, Castle, Landmark, Globe,
-  BookOpen, ScrollText, Camera, Music, Star, Crown,
-  Sparkles, Flame, Clock, Calendar, Telescope, Compass,
-  type LucideIcon,
-} from "lucide-react";
-
-export const TREE_ICONS: Record<string, LucideIcon> = {
-  TreePine, Leaf, Flower2, Trees,
-  Heart, HeartHandshake, Users, Baby,
-  Home, Castle, Landmark, Globe,
-  BookOpen, ScrollText, Camera, Music,
-  Star, Crown, Sparkles, Flame,
-  Clock, Calendar, Telescope, Compass,
-};
-
-export function resolveTreeIcon(name: string | null | undefined): LucideIcon {
-  if (name && name in TREE_ICONS) return TREE_ICONS[name];
-  return TreePine;
-}
+import { TREE_ICONS } from "@/lib/treeIcons";
 
 interface Props {
   value: string | null;

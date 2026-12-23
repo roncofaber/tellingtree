@@ -6,6 +6,8 @@
 }
 
 :80 {
+    encode
+
     # API — proxy to the backend container
     handle /api/* {
         reverse_proxy app:8000 {

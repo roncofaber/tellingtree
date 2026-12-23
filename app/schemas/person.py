@@ -9,6 +9,7 @@ from app.core.date_precision import (
     last_day,
     normalize_year_only,
 )
+from app.schemas.common import ResponseModel
 
 
 def _normalize(values: dict) -> dict:
@@ -126,7 +127,7 @@ class PersonUpdate(BaseModel):
         return self
 
 
-class PersonResponse(BaseModel):
+class PersonResponse(ResponseModel):
     id: uuid.UUID
     tree_id: uuid.UUID
     given_name: str | None
@@ -136,14 +137,14 @@ class PersonResponse(BaseModel):
     birth_date: date | None
     birth_date_qualifier: str | None
     birth_date_2: date | None
-    birth_date_precision: str | None
-    birth_date_2_precision: str | None
+    birth_date_precision: DatePrecision | None
+    birth_date_2_precision: DatePrecision | None
     birth_date_original: str | None
     death_date: date | None
     death_date_qualifier: str | None
     death_date_2: date | None
-    death_date_precision: str | None
-    death_date_2_precision: str | None
+    death_date_precision: DatePrecision | None
+    death_date_2_precision: DatePrecision | None
     death_date_original: str | None
     birth_location: str | None
     birth_place_id: uuid.UUID | None
@@ -159,5 +160,3 @@ class PersonResponse(BaseModel):
     deleted_at: datetime | None
     created_at: datetime
     updated_at: datetime
-
-    model_config = {"from_attributes": True}

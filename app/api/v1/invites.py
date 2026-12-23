@@ -12,32 +12,32 @@ from app.db.session import get_db
 from app.models.invite import TreeInvite
 from app.models.tree import TreeMember
 from app.models.user import User
+from app.schemas.common import ResponseModel
+from app.schemas.tree import MemberRole
 from app.services.permission import check_tree_access
 
 router = APIRouter(tags=["invites"])
 
 
 class InviteCreate(BaseModel):
-    role: str = Field("viewer", pattern=r"^(viewer|editor|admin)$")
+    role: MemberRole = "viewer"
     expires_in_days: int = Field(7, ge=1, le=30)
 
 
-class InviteResponse(BaseModel):
+class InviteResponse(ResponseModel):
     id: uuid.UUID
     tree_id: uuid.UUID
-    role: str
+    role: MemberRole
     token: str
     expires_at: datetime
     used_by: uuid.UUID | None = None
     used_at: datetime | None = None
     created_at: datetime
 
-    model_config = {"from_attributes": True}
 
-
-class InviteInfo(BaseModel):
+class InviteInfo(ResponseModel):
     tree_name: str
-    role: str
+    role: MemberRole
     expires_at: datetime
     already_member: bool = False
 

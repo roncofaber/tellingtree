@@ -1,24 +1,11 @@
 import { apiClient } from "./client";
+import type { Schemas } from "@/types/api";
 
-export interface Invite {
-  id: string;
-  tree_id: string;
-  role: string;
-  token: string;
-  expires_at: string;
-  used_by: string | null;
-  used_at: string | null;
-  created_at: string;
-}
+export type Invite = Schemas["InviteResponse"];
 
-export interface InviteInfo {
-  tree_name: string;
-  role: string;
-  expires_at: string;
-  already_member: boolean;
-}
+export type InviteInfo = Schemas["InviteInfo"];
 
-export function createInvite(treeId: string, data: { role?: string; expires_in_days?: number } = {}): Promise<Invite> {
+export function createInvite(treeId: string, data: Schemas["InviteCreate"] = {}): Promise<Invite> {
   return apiClient.post<Invite>(`/trees/${treeId}/invites`, data);
 }
 

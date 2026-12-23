@@ -5,21 +5,17 @@ import type { Place } from "@/types/place";
 
 interface Props {
   value: string;
-  placeId?: string | null;
   onChange: (value: string, placeId: string | null) => void;
   placeholder?: string;
   className?: string;
 }
 
-export function LocationInput({ value, placeId: _placeId, onChange, placeholder = "City, region, country…", className }: Props) {
-  const [query,   setQuery]   = useState(value);
+export function LocationInput({ value, onChange, placeholder = "City, region, country…", className }: Props) {
   const [results, setResults] = useState<Place[]>([]);
   const [open,    setOpen]    = useState(false);
   const [loading, setLoading] = useState(false);
   const debounceRef           = useRef<ReturnType<typeof setTimeout> | null>(null);
   const containerRef          = useRef<HTMLDivElement>(null);
-
-  useEffect(() => { setQuery(value); }, [value]);
 
   useEffect(() => {
     function handleClick(e: MouseEvent) {
@@ -46,14 +42,12 @@ export function LocationInput({ value, placeId: _placeId, onChange, placeholder 
 
   const handleChange = (e: React.ChangeEvent<HTMLInputElement>) => {
     const val = e.target.value;
-    setQuery(val);
     onChange(val, null); // clear place_id when typing manually
     if (debounceRef.current) clearTimeout(debounceRef.current);
     debounceRef.current = setTimeout(() => search(val), 400);
   };
 
   const handleSelect = (place: Place) => {
-    setQuery(place.display_name);
     onChange(place.display_name, place.id);
     setOpen(false);
     setResults([]);
@@ -62,7 +56,7 @@ export function LocationInput({ value, placeId: _placeId, onChange, placeholder 
   return (
     <div ref={containerRef} className="relative">
       <Input
-        value={query}
+        value={value}
         onChange={handleChange}
         onFocus={() => results.length > 0 && setOpen(true)}
         placeholder={placeholder}

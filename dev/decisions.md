@@ -258,7 +258,30 @@ This document tracks key design decisions and user suggestions for the project.
 **Decision**: `X-Forwarded-For` is used only with `TRUST_PROXY_HEADERS=true`, set in `docker-compose.prod.yml`. Caddy overwrites the header with the address reported by Cloudflare.
 **Rationale**: Clients could bypass the login limit by sending the header themselves.
 
+## Foundations (2026-12-23)
+
+### Order of the refactor
+**Decision**: Four steps, each on its own branch: safety net, shared building blocks, performance, visual consistency.
+**Rationale**: The later steps rewrite most screens, so automated checks come first.
+
+### Frontend types are generated from the API
+**Decision**: `openapi-typescript` generates `frontend/src/api/schema.d.ts` from the FastAPI schema, and CI fails when it is out of date. Response models extend `ResponseModel`, which marks fields with a default as always present.
+**Rationale**: The types were copied by hand and could drift from the backend unnoticed.
+
+### Ruff for the backend
+**Decision**: Ruff lints and formats all Python code with its default rules. FastAPI's `Depends`, `Query`, `File` and `Form` are declared as allowed in argument defaults.
+
+### Browser tests with Playwright
+**Decision**: A few tests cover the main journeys against the real API and PostgreSQL. The database is wiped on every run, and its name must contain `e2e`.
+**Rationale**: The backend tests use SQLite and cannot detect a broken screen.
+
+### Compression in Caddy
+**Decision**: Caddy compresses all responses with `encode`.
+**Rationale**: Every production response passes through it, so the API needs no middleware of its own.
+
 ## User Suggestions
+
+- (2026-12-23) Tackle performance, shared UI, consistency and industry standards together. Breaking changes are fine at this stage.
 
 - (2026-12-23) Keep the precision of dates and never overwrite it silently. Implemented as `_precision` columns.
 - (2026-12-23) Search covers people first: searching the text of stories is postponed.

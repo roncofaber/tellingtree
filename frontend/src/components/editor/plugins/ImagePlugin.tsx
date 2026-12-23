@@ -3,22 +3,11 @@ import { useLexicalComposerContext } from "@lexical/react/LexicalComposerContext
 import {
   $insertNodes,
   COMMAND_PRIORITY_EDITOR,
-  createCommand,
-  type LexicalCommand,
 } from "lexical";
 import { uploadMedia } from "@/api/media";
+import { INSERT_IMAGE_COMMAND, type InsertImagePayload } from "../commands";
 import { $createImageNode } from "../nodes/ImageNode";
 import { toast } from "sonner";
-
-export interface InsertImagePayload {
-  mediaId: string;
-  treeId: string;
-  altText?: string;
-  caption?: string;
-}
-
-export const INSERT_IMAGE_COMMAND: LexicalCommand<InsertImagePayload> =
-  createCommand("INSERT_IMAGE_COMMAND");
 
 export function ImagePlugin({ treeId }: { treeId: string }) {
   const [editor] = useLexicalComposerContext();

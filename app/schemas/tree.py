@@ -1,9 +1,13 @@
 import uuid
 from datetime import datetime
+from typing import Literal
 
 from pydantic import BaseModel, Field, field_validator
 
-from app.schemas.common import reject_null
+from app.schemas.common import ResponseModel, reject_null
+
+MemberRole = Literal["viewer", "editor", "admin"]
+TreeRole = Literal["owner"] | MemberRole
 
 
 class TreeCreate(BaseModel):
@@ -28,7 +32,7 @@ class TreeUpdate(BaseModel):
         return reject_null(v)
 
 
-class TreeResponse(BaseModel):
+class TreeResponse(ResponseModel):
     id: uuid.UUID
     owner_id: uuid.UUID
     name: str
@@ -36,11 +40,9 @@ class TreeResponse(BaseModel):
     description: str | None
     icon: str | None
     is_public: bool
-    role: str
+    role: TreeRole
     created_at: datetime
     updated_at: datetime
-
-    model_config = {"from_attributes": True}
 
 
 class TreeTransfer(BaseModel):
@@ -49,20 +51,18 @@ class TreeTransfer(BaseModel):
 
 class TreeMemberCreate(BaseModel):
     username: str
-    role: str = Field("viewer", pattern=r"^(viewer|editor|admin)$")
+    role: MemberRole = "viewer"
 
 
 class TreeMemberUpdate(BaseModel):
-    role: str = Field(..., pattern=r"^(viewer|editor|admin)$")
+    role: MemberRole
 
 
-class TreeMemberResponse(BaseModel):
+class TreeMemberResponse(ResponseModel):
     id: uuid.UUID
     tree_id: uuid.UUID
     user_id: uuid.UUID
-    role: str
+    role: TreeRole
     created_at: datetime
     username: str | None = None
     has_avatar: bool = False
-
-    model_config = {"from_attributes": True}

@@ -7,6 +7,7 @@ Open-source genealogy app focused on storytelling and memories.
 ### Backend
 - **Install dependencies**: `uv sync`
 - **Run tests**: `uv run pytest tests/ -v`
+- **Lint and format**: `uv run ruff check --fix . && uv run ruff format .`
 - **Start dev server**: `uv run uvicorn app.main:app --reload`
 - **Create migration**: `uv run alembic revision --autogenerate -m "description"`
 - **Apply migrations**: `uv run alembic upgrade head`
@@ -16,6 +17,9 @@ Open-source genealogy app focused on storytelling and memories.
 - **Install dependencies**: `cd frontend && npm install`
 - **Start dev server**: `cd frontend && npm run dev` (runs on port 5173)
 - **Type check**: `cd frontend && npm run build` (tsc + vite build)
+- **Lint**: `cd frontend && npm run lint`
+- **Regenerate API types**: `cd frontend && npm run generate:api` (after any change to an endpoint or schema)
+- **Browser tests**: `cd frontend && npm run test:e2e` (needs a `tellingtree_e2e` PostgreSQL database, wiped on every run; set `E2E_DATABASE_URL` to use another one)
 
 ## Project Layout
 
@@ -61,11 +65,13 @@ Open-source genealogy app focused on storytelling and memories.
 - **Select handlers**: Always null-guard `onValueChange`: `(v) => { if (v !== null) setState(v); }`
 - **Tokens**: Access token in React state (memory only, cleared on F5 but silently restored via cookie). Refresh token in HttpOnly Secure SameSite=Lax cookie — never readable by JS.
 - **Media display**: Use `AuthImage` component or `fetchMediaBlob()` for authenticated media. Never use raw `<img src="/api/...">` — the access token is in memory, not cookies.
+- **API types**: Never write request or response types by hand: alias them from `Schemas` in `types/api.ts`, which is generated from the backend. Response schemas in the backend extend `ResponseModel`.
+- **Blob images**: Use the `useBlobUrl` hook for files that need the access token
 - **API imports**: Use `@/api/...` aliases — path defined in `tsconfig.app.json`
 - **No baseUrl**: TypeScript paths use `@/*` alias only; do not add `baseUrl` (deprecated in TS 5.8+)
 - **Query keys**: All TanStack Query keys live in `frontend/src/lib/queryKeys.ts`
 - **No deprecation suppression**: Always fix the root cause; never use `ignoreDeprecations`
-- **Utility functions**: `lib/person.ts` exports `getFullName()`, `getInitials()`, `genderColor()`. `lib/graphSettings.ts` exports `buildCardHtml()`, `genderIcon()`. Use these instead of inlining.
+- **Utility functions**: `lib/person.ts` exports `getFullName()`, `getInitials()`, `genderColor()`, `userInitials()`. `lib/dates.ts` exports `formatRelativeTime()`. `lib/graphSettings.ts` exports `buildCardHtml()`, `genderIcon()`. Use these instead of inlining.
 - **Delete confirmations**: All destructive actions must use `ConfirmDialog` component. All delete buttons must have `disabled={mut.isPending}`.
 - **Permissions in the UI**: `useTreeRole()` gives `canEdit` and `canManage`; hide controls the user's role does not allow.
 - **Unsaved changes**: Render `UnsavedChangesGuard` in edit forms.

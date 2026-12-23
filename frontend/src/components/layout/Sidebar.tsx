@@ -1,8 +1,8 @@
-import { useState, useEffect } from "react";
+import { useState } from "react";
 import { NavLink, Link, useLocation, useNavigate } from "react-router-dom";
 import { useQuery } from "@tanstack/react-query";
 import { LayoutDashboard, Settings, TreePine, Plus, LogOut, Search, Sun, Moon, PanelLeftClose, PanelLeftOpen, ChevronsUpDown, Shield, Bell } from "lucide-react";
-import { resolveTreeIcon } from "@/components/tree/TreeIconPicker";
+import { TreeIcon } from "@/components/tree/TreeIcon";
 import { useAuth } from "@/hooks/useAuth";
 import { listTrees } from "@/api/trees";
 import { getUnreadCount } from "@/api/notifications";
@@ -15,7 +15,8 @@ import {
   DropdownMenuItem, DropdownMenuSeparator, DropdownMenuLabel,
   DropdownMenuGroup,
 } from "@/components/ui/dropdown-menu";
-import { UserAvatar, userInitials } from "@/components/common/UserAvatar";
+import { UserAvatar } from "@/components/common/UserAvatar";
+import { userInitials } from "@/lib/person";
 
 interface Props {
   collapsed: boolean;
@@ -30,11 +31,6 @@ export function Sidebar({ collapsed, onToggle }: Props) {
   const [themeState, setThemeState] = useState<"dark" | "light">(() =>
     document.documentElement.classList.contains("dark") ? "dark" : "light"
   );
-
-  useEffect(() => {
-    const pref = user?.preferences?.theme;
-    if (pref === "dark" || pref === "light") setThemeState(pref);
-  }, [user?.preferences?.theme]);
 
   const { data: trees } = useQuery({
     queryKey: queryKeys.trees.all(),
@@ -111,14 +107,13 @@ export function Sidebar({ collapsed, onToggle }: Props) {
             .filter(t => !treeSearch || t.name.toLowerCase().includes(treeSearch.toLowerCase()))
             .map((tree) => {
               const active = location.pathname.startsWith(`/trees/${tree.slug}`);
-              const TreeIcon = resolveTreeIcon(tree.icon);
               return (
                 <Link key={tree.id} to={`/trees/${tree.slug}`} title={c ? tree.name : undefined}
                   className={`flex items-center ${c ? "justify-center h-8 w-8" : "gap-2.5 px-3 py-1.5"} rounded-md text-sm transition-colors ${
                     active ? "bg-accent text-accent-foreground font-medium" : "text-muted-foreground hover:bg-accent hover:text-accent-foreground"
                   }`}
                 >
-                  <TreeIcon className={`h-3.5 w-3.5 shrink-0 ${c ? "" : "opacity-60"}`} />
+                  <TreeIcon name={tree.icon} className={`h-3.5 w-3.5 shrink-0 ${c ? "" : "opacity-60"}`} />
                   {!c && <span className="truncate">{tree.name}</span>}
                 </Link>
               );

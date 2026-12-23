@@ -1,10 +1,12 @@
 import re
 import uuid
 from datetime import datetime
+from typing import Literal
 
 from pydantic import BaseModel, EmailStr, Field, field_validator
 
 from app.core.security import BCRYPT_MAX_BYTES
+from app.schemas.common import ResponseModel
 
 _PASSWORD_RE = re.compile(r"^(?=.*[A-Z]|.*[0-9]|.*[^A-Za-z0-9]).{8,}$")
 
@@ -40,7 +42,15 @@ class UserUpdate(BaseModel):
     email: EmailStr | None = None
 
 
-class UserResponse(BaseModel):
+class UserPreferences(BaseModel):
+    pinned_trees: list[str] | None = None
+    tree_order: list[str] | None = None
+    theme: Literal["light", "dark", "system"] | None = None
+    sidebar_collapsed: bool | None = None
+    dashboard_view: Literal["grid", "list"] | None = None
+
+
+class UserResponse(ResponseModel):
     id: uuid.UUID
     email: str
     username: str
@@ -50,13 +60,11 @@ class UserResponse(BaseModel):
     is_superadmin: bool = False
     created_at: datetime
     has_avatar: bool = False
-    preferences: dict | None = None
+    preferences: UserPreferences | None = None
     last_active_at: datetime | None = None
 
-    model_config = {"from_attributes": True}
 
-
-class Token(BaseModel):
+class Token(ResponseModel):
     access_token: str
     refresh_token: str
     token_type: str = "bearer"

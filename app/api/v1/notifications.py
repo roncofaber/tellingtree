@@ -2,18 +2,22 @@ import uuid
 from datetime import UTC, datetime
 
 from fastapi import APIRouter, Depends, Query
-from pydantic import BaseModel
 from sqlalchemy.orm import Session
 
 from app.core.auth import get_current_user
 from app.db.session import get_db
 from app.models.notification import Notification
 from app.models.user import User
+from app.schemas.common import ResponseModel
 
 router = APIRouter(prefix="/notifications", tags=["notifications"])
 
 
-class NotificationResponse(BaseModel):
+class UnreadCount(ResponseModel):
+    count: int
+
+
+class NotificationResponse(ResponseModel):
     id: uuid.UUID
     tree_id: uuid.UUID | None
     type: str
@@ -23,8 +27,6 @@ class NotificationResponse(BaseModel):
     message: str
     read_at: datetime | None
     created_at: datetime
-
-    model_config = {"from_attributes": True}
 
 
 @router.get("", response_model=list[NotificationResponse])
@@ -40,7 +42,7 @@ def list_notifications(
     return query.order_by(Notification.created_at.desc()).limit(limit).all()
 
 
-@router.get("/count")
+@router.get("/count", response_model=UnreadCount)
 def unread_count(
     current_user: User = Depends(get_current_user),
     db: Session = Depends(get_db),

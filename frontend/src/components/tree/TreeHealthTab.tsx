@@ -1,6 +1,7 @@
 import { useMemo, useState } from "react";
 import { Link, useParams } from "react-router-dom";
 import { useQuery } from "@tanstack/react-query";
+import { EMPTY_LIST } from "@/lib/constants";
 import { listPersons } from "@/api/persons";
 import { listRelationships } from "@/api/relationships";
 import { queryKeys } from "@/lib/queryKeys";
@@ -67,7 +68,7 @@ export function TreeHealthTab({ treeId }: { treeId: string }) {
     queryFn: () => listRelationships(treeId, 0, 50000),
   });
 
-  const persons = personsData?.items ?? [];
+  const persons = personsData?.items ?? EMPTY_LIST;
 
   const allIssues = useMemo((): Issue[] => {
     const result: Issue[] = [];

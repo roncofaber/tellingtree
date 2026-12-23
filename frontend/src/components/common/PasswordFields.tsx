@@ -1,25 +1,7 @@
+import { useId } from "react";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
-
-export interface PasswordStrength {
-  score: 0 | 1 | 2 | 3;    // 0=too short, 1=weak, 2=fair, 3=strong
-  label: string;
-  color: string;
-  width: string;
-}
-
-/** Minimum score required to submit a password form. */
-export const MIN_PASSWORD_SCORE = 2; // Fair
-
-export function passwordStrength(pw: string): PasswordStrength {
-  if (pw.length < 8) return { score: 0, label: "Too short",  color: "bg-red-400",    width: "w-1/4" };
-  const has = (re: RegExp) => re.test(pw);
-  const variety = [/[A-Z]/, /[0-9]/, /[^A-Za-z0-9]/].filter(has).length;
-  if (variety === 0) return { score: 1, label: "Weak",       color: "bg-orange-400", width: "w-1/4" };
-  if (variety === 1) return { score: 2, label: "Fair",       color: "bg-yellow-400", width: "w-2/4" };
-  if (variety === 2) return { score: 3, label: "Good",       color: "bg-lime-500",   width: "w-3/4" };
-                     return { score: 3, label: "Strong",     color: "bg-green-500",  width: "w-full" };
-}
+import { MIN_PASSWORD_SCORE, passwordStrength } from "@/lib/password";
 
 function hint(pw: string): string | null {
   if (pw.length < 8) return "Use at least 8 characters";
@@ -47,14 +29,16 @@ export function PasswordFields({
   onPasswordChange, onConfirmChange,
   disabled, passwordLabel = "Password",
 }: Props) {
+  const id = useId();
   const strength = passwordStrength(password);
   const mismatch = confirm.length > 0 && confirm !== password;
 
   return (
     <>
       <div className="space-y-1.5">
-        <Label>{passwordLabel}</Label>
+        <Label htmlFor={`${id}-password`}>{passwordLabel}</Label>
         <Input
+          id={`${id}-password`}
           type="password"
           value={password}
           onChange={(e) => onPasswordChange(e.target.value)}
@@ -78,8 +62,9 @@ export function PasswordFields({
       </div>
 
       <div className="space-y-1.5">
-        <Label>Confirm password</Label>
+        <Label htmlFor={`${id}-confirm`}>Confirm password</Label>
         <Input
+          id={`${id}-confirm`}
           type="password"
           value={confirm}
           onChange={(e) => onConfirmChange(e.target.value)}

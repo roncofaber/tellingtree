@@ -30,7 +30,8 @@ import { TrashTab } from "@/components/tree/TrashTab";
 import { PlacesManageTab } from "@/components/tree/PlacesManageTab";
 
 import { TreeHealthTab } from "@/components/tree/TreeHealthTab";
-import { TreeIconPicker, resolveTreeIcon } from "@/components/tree/TreeIconPicker";
+import { TreeIcon } from "@/components/tree/TreeIcon";
+import { TreeIconPicker } from "@/components/tree/TreeIconPicker";
 
 const PREVIEW_DATA: f3.Data = [
   { id: "gf", data: { gender: "M", _gender: "male", "first name": "James", "last name": "Smith", nickname: "", birthday: "1935–2010" }, rels: { spouses: ["gm"], children: ["dad", "aunt"], parents: [] } },
@@ -167,9 +168,11 @@ export function TreeManagePage() {
   const [graphSettings, setGraphSettings] = useState(() => loadGraphSettings(treeId ?? ""));
   const [rootSearch, setRootSearch] = useState("");
 
-  useEffect(() => {
-    if (treeId) setGraphSettings(loadGraphSettings(treeId));
-  }, [treeId]);
+  const [settingsTreeId, setSettingsTreeId] = useState(treeId);
+  if (treeId && treeId !== settingsTreeId) {
+    setSettingsTreeId(treeId);
+    setGraphSettings(loadGraphSettings(treeId));
+  }
 
   const { data: personsData } = useQuery({
     queryKey: queryKeys.persons.full(treeId!),
@@ -358,7 +361,7 @@ export function TreeManagePage() {
 
                   <dt className="text-muted-foreground">Icon</dt>
                   <dd className="flex items-center gap-2">
-                    {(() => { const I = resolveTreeIcon(tree?.icon ?? null); return <I className="h-4 w-4 text-muted-foreground" />; })()}
+                    <TreeIcon name={tree?.icon} className="h-4 w-4 text-muted-foreground" />
                     <span className="text-muted-foreground text-xs">{tree?.icon ?? "TreePine"}</span>
                   </dd>
                 </dl>

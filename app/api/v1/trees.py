@@ -1,7 +1,7 @@
 import uuid
+from typing import Literal
 
 from fastapi import APIRouter, Depends, Query
-from pydantic import BaseModel
 from sqlalchemy import func, or_
 from sqlalchemy.orm import Session
 
@@ -13,7 +13,7 @@ from app.models.person import Person
 from app.models.story import Story
 from app.models.tree import Tree, TreeMember
 from app.models.user import User
-from app.schemas.common import PaginatedResponse
+from app.schemas.common import PaginatedResponse, ResponseModel
 from app.schemas.tree import (
     TreeCreate,
     TreeMemberCreate,
@@ -286,8 +286,8 @@ def remove_member(
 # --- Search ---
 
 
-class SearchResult(BaseModel):
-    type: str
+class SearchResult(ResponseModel):
+    type: Literal["person", "story"]
     id: uuid.UUID
     label: str
     detail: str | None = None

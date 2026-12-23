@@ -2,19 +2,19 @@ import uuid
 from datetime import datetime
 
 from fastapi import APIRouter, Depends, Query
-from pydantic import BaseModel
 from sqlalchemy.orm import Session
 
 from app.core.auth import get_current_user
 from app.db.session import get_db
 from app.models.audit import AuditLog
 from app.models.user import User
+from app.schemas.common import ResponseModel
 from app.services.permission import check_tree_access
 
 router = APIRouter(prefix="/trees/{tree_id}/audit", tags=["audit"])
 
 
-class AuditLogResponse(BaseModel):
+class AuditLogResponse(ResponseModel):
     id: uuid.UUID
     tree_id: uuid.UUID
     user_id: uuid.UUID | None
@@ -23,8 +23,6 @@ class AuditLogResponse(BaseModel):
     entity_id: uuid.UUID | None
     details: dict | None
     created_at: datetime
-
-    model_config = {"from_attributes": True}
 
 
 @router.get("", response_model=list[AuditLogResponse])

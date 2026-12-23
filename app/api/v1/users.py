@@ -2,7 +2,6 @@ import uuid
 
 from fastapi import APIRouter, Depends, File, UploadFile
 from fastapi.responses import FileResponse
-from pydantic import BaseModel
 from sqlalchemy.orm import Session
 
 from app.core.auth import get_current_user
@@ -13,7 +12,14 @@ from app.db.session import get_db
 from app.models.refresh_session import RefreshSession
 from app.models.tree import Tree, TreeMember
 from app.models.user import User
-from app.schemas.user import AccountDelete, PasswordChange, UserResponse, UserUpdate
+from app.schemas.common import ResponseModel
+from app.schemas.user import (
+    AccountDelete,
+    PasswordChange,
+    UserPreferences,
+    UserResponse,
+    UserUpdate,
+)
 from app.services.storage import (
     MAX_AVATAR_SIZE_BYTES,
     avatar_extension_for,
@@ -26,21 +32,11 @@ from app.services.storage import (
 router = APIRouter(prefix="/users", tags=["users"])
 
 
-class PreferencesUpdate(BaseModel):
-    pinned_trees: list[str] | None = None
-    tree_order: list[str] | None = None
-    theme: str | None = None
-    sidebar_collapsed: bool | None = None
-    dashboard_view: str | None = None
-
-
-class UserLookupResponse(BaseModel):
+class UserLookupResponse(ResponseModel):
     id: uuid.UUID
     username: str
     full_name: str | None
     has_avatar: bool
-
-    model_config = {"from_attributes": True}
 
 
 @router.get("/lookup", response_model=UserLookupResponse)
@@ -72,7 +68,7 @@ def get_me(current_user: User = Depends(get_current_user)):
 
 @router.patch("/me/preferences", response_model=UserResponse)
 def update_preferences(
-    data: PreferencesUpdate,
+    data: UserPreferences,
     current_user: User = Depends(get_current_user),
     db: Session = Depends(get_db),
 ):

@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from "react";
+import { useRef, useState } from "react";
 import { ConfirmDialog } from "@/components/common/ConfirmDialog";
 import { EditIcon, DeleteIcon } from "@/components/common/ActionIcons";
 import { toast } from "sonner";
@@ -6,6 +6,7 @@ import { useParams, Link, useNavigate } from "react-router-dom";
 import { Network, Merge, Printer, Star, UserPlus } from "lucide-react";
 import { loadGraphSettings, saveGraphSettings } from "@/lib/graphSettings";
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
+import { useBlobUrl } from "@/hooks/useBlobUrl";
 import { getPerson, updatePerson, deletePerson, listPersons, mergePersons } from "@/api/persons";
 import { getTree } from "@/api/trees";
 import { getPlace } from "@/api/places";
@@ -151,7 +152,7 @@ export function PersonDetailPage() {
   const [editing, setEditing] = useState(false);
   const [deleteRelId, setDeleteRelId] = useState<string | null>(null);
   const [confirmDelete, setConfirmDelete] = useState(false);
-  const [isMe, setIsMe] = useState(false);
+  const [isMeOverride, setIsMe] = useState<boolean | null>(null);
   const [mergeOpen, setMergeOpen] = useState(false);
   const [mergeSearch, setMergeSearch] = useState("");
   const [mergeTargetId, setMergeTargetId] = useState<string | null>(null);
@@ -171,10 +172,7 @@ export function PersonDetailPage() {
   const treeId = tree?.id;
   const base = `/trees/${treeSlug}`;
 
-  useEffect(() => {
-    if (!treeId || !personId) return;
-    setIsMe(loadGraphSettings(treeId).myPersonId === personId);
-  }, [treeId, personId]);
+  const isMe = isMeOverride ?? (!!treeId && loadGraphSettings(treeId).myPersonId === personId);
 
   const { data: person, isLoading, error } = useQuery({
     queryKey: queryKeys.persons.detail(treeId!, personId!),
@@ -339,18 +337,11 @@ export function PersonDetailPage() {
   });
 
   const [cropFile, setCropFile] = useState<File | null>(null);
-  const [profilePicUrl, setProfilePicUrl] = useState<string | null>(null);
-  useEffect(() => {
-    if (!person?.profile_picture_id || !treeId) { setProfilePicUrl(null); return; }
-    let cancelled = false;
-    let revoke: string | null = null;
-    fetchMediaBlob(treeId, person.profile_picture_id).then(url => {
-      if (cancelled) { URL.revokeObjectURL(url); return; }
-      revoke = url;
-      setProfilePicUrl(url);
-    }).catch(() => { if (!cancelled) setProfilePicUrl(null); });
-    return () => { cancelled = true; if (revoke) URL.revokeObjectURL(revoke); };
-  }, [person?.profile_picture_id, treeId]);
+  const pictureId = person?.profile_picture_id;
+  const profilePicUrl = useBlobUrl(
+    treeId && pictureId ? `${treeId}:${pictureId}` : null,
+    () => fetchMediaBlob(treeId!, pictureId!),
+  );
 
   if (isLoading) return <LoadingSpinner />;
   if (error) return <ErrorMessage message="Person not found" />;

@@ -4,7 +4,7 @@ from datetime import date, datetime
 from pydantic import BaseModel, Field, field_validator, model_validator
 
 from app.core.date_precision import DatePrecision, last_day
-from app.schemas.common import reject_null
+from app.schemas.common import ResponseModel, reject_null
 
 
 def ends_before_start(rel) -> bool:
@@ -52,18 +52,16 @@ class RelationshipUpdate(BaseModel):
         return _check_rel_dates(self)
 
 
-class RelationshipResponse(BaseModel):
+class RelationshipResponse(ResponseModel):
     id: uuid.UUID
     tree_id: uuid.UUID
     person_a_id: uuid.UUID
     person_b_id: uuid.UUID
     relationship_type: str
     start_date: date | None
-    start_date_precision: str | None
+    start_date_precision: DatePrecision | None
     end_date: date | None
-    end_date_precision: str | None
+    end_date_precision: DatePrecision | None
     notes: str | None
     created_at: datetime
     updated_at: datetime
-
-    model_config = {"from_attributes": True}

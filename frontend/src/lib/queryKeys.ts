@@ -2,6 +2,9 @@ export const queryKeys = {
   auth: {
     me: () => ["auth", "me"] as const,
   },
+  users: {
+    lookup: (username: string) => ["users", "lookup", username] as const,
+  },
   trees: {
     all: () => ["trees"] as const,
     detail: (id: string) => ["trees", id] as const,

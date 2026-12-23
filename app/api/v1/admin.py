@@ -3,7 +3,6 @@ import uuid
 from datetime import UTC, datetime, timedelta
 
 from fastapi import APIRouter, Depends
-from pydantic import BaseModel
 from sqlalchemy import func
 from sqlalchemy.orm import Session
 
@@ -17,6 +16,7 @@ from app.models.registration_invite import RegistrationInvite
 from app.models.story import Story
 from app.models.tree import Tree, TreeMember
 from app.models.user import User
+from app.schemas.common import ResponseModel
 from app.schemas.registration_invite import (
     PasswordResetUrlResponse,
     RegistrationInviteCreate,
@@ -27,7 +27,7 @@ from app.services.notifications import notify_user
 from app.services.storage import delete_file
 
 
-class AdminStats(BaseModel):
+class AdminStats(ResponseModel):
     users_total: int
     users_pending: int
     users_active: int
@@ -48,7 +48,7 @@ class AdminInviteResponse(RegistrationInviteResponse):
     used_by_username: str | None = None
 
 
-class AdminTreeResponse(BaseModel):
+class AdminTreeResponse(ResponseModel):
     id: uuid.UUID
     name: str
     slug: str
@@ -60,8 +60,6 @@ class AdminTreeResponse(BaseModel):
     story_count: int = 0
     created_at: datetime
     updated_at: datetime
-
-    model_config = {"from_attributes": True}
 
 
 router = APIRouter(

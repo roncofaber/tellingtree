@@ -3,6 +3,8 @@ from datetime import datetime
 
 from pydantic import BaseModel, Field
 
+from app.schemas.common import ResponseModel
+
 
 class PlaceCreate(BaseModel):
     display_name: str = Field(..., max_length=500)
@@ -24,7 +26,7 @@ class PlaceUpdate(BaseModel):
     lon: float | None = None
 
 
-class PlaceResponse(BaseModel):
+class PlaceResponse(ResponseModel):
     id: uuid.UUID
     display_name: str
     city: str | None
@@ -40,14 +42,16 @@ class PlaceResponse(BaseModel):
     place_type: str | None
     created_at: datetime
 
-    model_config = {"from_attributes": True}
 
-
-class PlacePersonRef(BaseModel):
+class PlacePersonRef(ResponseModel):
     id: uuid.UUID
     name: str
     field: str
 
 
+class GeocodingResetResponse(ResponseModel):
+    cleared: int
+
+
 class PlaceDetailResponse(PlaceResponse):
-    persons: list[PlacePersonRef] = []
+    persons: list[PlacePersonRef] = Field(default_factory=list)

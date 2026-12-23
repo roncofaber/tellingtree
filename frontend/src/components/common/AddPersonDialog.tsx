@@ -1,5 +1,6 @@
 import { useMemo, useState } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
+import { EMPTY_LIST } from "@/lib/constants";
 import { toast } from "sonner";
 import { createPerson, listPersons, deletePerson } from "@/api/persons";
 import { createRelationship, listPersonRelationships } from "@/api/relationships";
@@ -119,7 +120,7 @@ export function AddPersonDialog({ open, onClose, treeId, relationship }: Props) 
     setParentsInitialized(true);
   }
 
-  const persons = personsData?.items ?? [];
+  const persons = personsData?.items ?? EMPTY_LIST;
 
   const duplicateWarning = useMemo(() => {
     if (mode !== "create") return null;

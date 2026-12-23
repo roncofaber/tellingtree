@@ -16,6 +16,18 @@ export function toFlexDate(date: string | null, precision: DatePrecision | null)
   return date ? { date, precision: precision ?? "day" } : NO_DATE;
 }
 
+const RELATIVE_UNITS: [Intl.RelativeTimeFormatUnit, number][] = [
+  ["day", 86_400], ["hour", 3_600], ["minute", 60],
+];
+
+/** "5 minutes ago", "yesterday"; a plain date once it is more than 30 days ago. */
+export function formatRelativeTime(iso: string): string {
+  const seconds = Math.max(0, (Date.now() - new Date(iso).getTime()) / 1000);
+  if (seconds > 30 * 86_400) return new Date(iso).toLocaleDateString();
+  const [unit, size] = RELATIVE_UNITS.find(([, s]) => seconds >= s) ?? ["second", Infinity];
+  return new Intl.RelativeTimeFormat("en", { numeric: "auto" }).format(-Math.floor(seconds / size), unit);
+}
+
 const PREFIXES: Record<string, string> = {
   about: "circa ", before: "before ", after: "after ", estimated: "est. ", calculated: "calc. ",
 };

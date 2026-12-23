@@ -1,5 +1,4 @@
 import {
-  createContext,
   useCallback,
   useEffect,
   useState,
@@ -10,25 +9,7 @@ import { setTokens, clearTokens, setOnAuthFailure, refreshAccessToken } from "@/
 import * as authApi from "@/api/auth";
 import { setTheme } from "@/lib/theme";
 import type { User, UserPreferences } from "@/types/api";
-
-interface AuthState {
-  user: User | null;
-  isAuthenticated: boolean;
-  isLoading: boolean;
-  login: (username: string, password: string) => Promise<void>;
-  register: (
-    email: string,
-    username: string,
-    password: string,
-    fullName?: string,
-    inviteToken?: string,
-  ) => Promise<void>;
-  logout: () => Promise<void>;
-  refreshUser: () => Promise<void>;
-  updatePreferences: (data: Partial<UserPreferences>) => Promise<void>;
-}
-
-export const AuthContext = createContext<AuthState | null>(null);
+import { AuthContext } from "./auth-context";
 
 function applyPreferences(prefs: UserPreferences | null | undefined) {
   if (prefs?.theme) setTheme(prefs.theme);
@@ -67,7 +48,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       }
     };
     tryRestore();
-  }, []); // eslint-disable-line react-hooks/exhaustive-deps
+  }, []);
 
   const login = async (username: string, password: string) => {
     queryClient.clear();

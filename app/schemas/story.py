@@ -3,7 +3,7 @@ from datetime import date, datetime
 
 from pydantic import BaseModel, Field, field_validator
 
-from app.schemas.common import reject_null
+from app.schemas.common import ResponseModel, reject_null
 
 
 class StoryCreate(BaseModel):
@@ -30,7 +30,7 @@ class StoryUpdate(BaseModel):
         return reject_null(v)
 
 
-class StoryResponse(BaseModel):
+class StoryResponse(ResponseModel):
     id: uuid.UUID
     tree_id: uuid.UUID
     title: str
@@ -44,5 +44,3 @@ class StoryResponse(BaseModel):
     updated_at: datetime
     person_ids: list[uuid.UUID] = Field(default_factory=list)
     tag_ids: list[uuid.UUID] = Field(default_factory=list)
-
-    model_config = {"from_attributes": True}

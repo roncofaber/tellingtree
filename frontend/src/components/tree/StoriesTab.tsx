@@ -3,6 +3,7 @@ import { useEffect, useMemo, useRef, useState } from "react";
 const normalize = (s: string) => s.normalize("NFD").replace(/[̀-ͯ]/g, "").toLowerCase();
 import { Link, useParams } from "react-router-dom";
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
+import { EMPTY_LIST } from "@/lib/constants";
 import { toast } from "sonner";
 import { listStories, createStory, deleteStory } from "@/api/stories";
 import { listPersons } from "@/api/persons";
@@ -18,7 +19,8 @@ import { Badge } from "@/components/ui/badge";
 import { StoryListSkeleton } from "@/components/common/Skeleton";
 import { DeleteIcon } from "@/components/common/ActionIcons";
 import { ConfirmDialog } from "@/components/common/ConfirmDialog";
-import { StoryEditor, extractMentionPersonIds } from "@/components/editor/StoryEditor";
+import { StoryEditor } from "@/components/editor/StoryEditor";
+import { extractMentionPersonIds } from "@/components/editor/storyContent";
 import { LocationInput } from "@/components/common/LocationInput";
 import { loadGraphSettings } from "@/lib/graphSettings";
 import { useTreeRole } from "@/hooks/useTreeRole";
@@ -87,8 +89,8 @@ export function StoriesTab({ treeId }: { treeId: string }) {
     queryFn: () => listRelationships(treeId, 0, 50000),
   });
 
-  const persons = personsData?.items ?? [];
-  const relationships = relsData?.items ?? [];
+  const persons = personsData?.items ?? EMPTY_LIST;
+  const relationships = relsData?.items ?? EMPTY_LIST;
   const myPersonId = loadGraphSettings(treeId).myPersonId;
 
   const personMap = useMemo(() => {

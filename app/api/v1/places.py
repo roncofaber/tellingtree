@@ -15,6 +15,7 @@ from app.models.person import Person
 from app.models.place import Place
 from app.models.user import User
 from app.schemas.place import (
+    GeocodingResetResponse,
     PlaceCreate,
     PlaceDetailResponse,
     PlacePersonRef,
@@ -294,7 +295,7 @@ def list_tree_places_details(
     ]
 
 
-@tree_router.post("/reset-geocoding")
+@tree_router.post("/reset-geocoding", response_model=GeocodingResetResponse)
 def reset_tree_geocoding(
     tree_id: uuid.UUID,
     db: Session = Depends(get_db),

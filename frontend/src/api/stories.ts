@@ -1,5 +1,5 @@
 import { apiClient } from "./client";
-import type { PaginatedResponse } from "@/types/api";
+import type { Schemas, PaginatedResponse } from "@/types/api";
 import type { Story } from "@/types/story";
 
 export function listStories(
@@ -25,15 +25,7 @@ export function listStories(
 
 export function createStory(
   treeId: string,
-  data: {
-    title: string;
-    content?: string;
-    event_date?: string;
-    event_end_date?: string;
-    event_location?: string;
-    person_ids?: string[];
-    tag_ids?: string[];
-  }
+  data: Schemas["StoryCreate"]
 ) {
   return apiClient.post<Story>(`/trees/${treeId}/stories`, data);
 }
@@ -45,14 +37,7 @@ export function getStory(treeId: string, storyId: string) {
 export function updateStory(
   treeId: string,
   storyId: string,
-  data: {
-    title?: string;
-    content?: string | null;
-    event_date?: string | null;
-    event_end_date?: string | null;
-    event_location?: string | null;
-    person_ids?: string[];
-  }
+  data: Schemas["StoryUpdate"]
 ) {
   return apiClient.put<Story>(`/trees/${treeId}/stories/${storyId}`, data);
 }

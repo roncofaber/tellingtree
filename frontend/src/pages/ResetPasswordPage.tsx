@@ -5,7 +5,8 @@ import { toast } from "sonner";
 import { apiClient } from "@/api/client";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
-import { PasswordFields, passwordStrength, MIN_PASSWORD_SCORE } from "@/components/common/PasswordFields";
+import { PasswordFields } from "@/components/common/PasswordFields";
+import { passwordStrength, MIN_PASSWORD_SCORE } from "@/lib/password";
 
 export function ResetPasswordPage() {
   const { token } = useParams<{ token: string }>();

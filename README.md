@@ -110,6 +110,14 @@ Copy `.env.example` to `.env` and adjust:
 uv run pytest tests/ -v
 ```
 
+The browser tests need a PostgreSQL database named `tellingtree_e2e`, which they wipe on every run:
+
+```bash
+cd frontend
+npx playwright install --only-shell chromium
+npm run test:e2e
+```
+
 Tests use in-memory SQLite — no PostgreSQL needed. Tests cover persons, relationships, places, GEDCOM import, and more.
 
 ---
@@ -147,7 +155,9 @@ with TellingTreeClient("http://localhost:8000") as c:
 
     # Import from GEDCOM
     result: ImportResult = c.imports.gedcom(tree.id, Path("family.ged"))
-    print(f"Imported {result.persons_created} people, {result.relationships_created} relationships")
+    print(
+        f"Imported {result.persons_created} people, {result.relationships_created} relationships"
+    )
 
     # Create a person with full fields
     person = c.persons.create(

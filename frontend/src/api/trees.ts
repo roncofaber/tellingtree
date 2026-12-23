@@ -1,6 +1,6 @@
 import { apiClient } from "./client";
-import type { PaginatedResponse } from "@/types/api";
-import type { Tree, TreeMember } from "@/types/tree";
+import type { Schemas, PaginatedResponse } from "@/types/api";
+import type { MemberRole, Tree, TreeMember } from "@/types/tree";
 
 export function listTrees(skip = 0, limit = 1000) {
   return apiClient.get<PaginatedResponse<Tree>>("/trees", {
@@ -9,12 +9,7 @@ export function listTrees(skip = 0, limit = 1000) {
   });
 }
 
-export function createTree(data: {
-  name: string;
-  description?: string;
-  icon?: string;
-  is_public?: boolean;
-}) {
+export function createTree(data: Schemas["TreeCreate"]) {
   return apiClient.post<Tree>("/trees", data);
 }
 
@@ -24,7 +19,7 @@ export function getTree(treeId: string) {
 
 export function updateTree(
   treeId: string,
-  data: { name?: string; description?: string | null; icon?: string | null; is_public?: boolean; slug?: string }
+  data: Schemas["TreeUpdate"]
 ) {
   return apiClient.put<Tree>(`/trees/${treeId}`, data);
 }
@@ -45,12 +40,12 @@ export function listMembers(treeId: string) {
 
 export function addMember(
   treeId: string,
-  data: { username: string; role?: string }
+  data: Schemas["TreeMemberCreate"]
 ) {
   return apiClient.post<TreeMember>(`/trees/${treeId}/members`, data);
 }
 
-export function updateMember(treeId: string, userId: string, role: string) {
+export function updateMember(treeId: string, userId: string, role: MemberRole) {
   return apiClient.put<TreeMember>(`/trees/${treeId}/members/${userId}`, {
     role,
   });
@@ -60,12 +55,7 @@ export function removeMember(treeId: string, userId: string) {
   return apiClient.delete<void>(`/trees/${treeId}/members/${userId}`);
 }
 
-export interface SearchResult {
-  type: "person" | "story";
-  id: string;
-  label: string;
-  detail: string | null;
-}
+export type SearchResult = Schemas["SearchResult"];
 
 export function searchTree(treeSlug: string, q: string) {
   return apiClient.get<SearchResult[]>(`/trees/${treeSlug}/search`, { q });

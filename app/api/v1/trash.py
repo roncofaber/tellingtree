@@ -1,7 +1,6 @@
 import uuid
 
 from fastapi import APIRouter, Depends
-from pydantic import BaseModel
 from sqlalchemy.orm import Session
 
 from app.core.auth import get_current_user
@@ -10,6 +9,7 @@ from app.db.session import get_db
 from app.models.person import Person
 from app.models.story import Story
 from app.models.user import User
+from app.schemas.common import ResponseModel
 from app.schemas.person import PersonResponse
 from app.schemas.story import StoryResponse
 from app.services.permission import check_tree_access
@@ -17,7 +17,7 @@ from app.services.permission import check_tree_access
 router = APIRouter(prefix="/trees/{tree_id}/trash", tags=["trash"])
 
 
-class TrashResponse(BaseModel):
+class TrashResponse(ResponseModel):
     persons: list[PersonResponse]
     stories: list[StoryResponse]
 

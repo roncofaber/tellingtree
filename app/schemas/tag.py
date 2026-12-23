@@ -3,7 +3,7 @@ from datetime import datetime
 
 from pydantic import BaseModel, Field, field_validator
 
-from app.schemas.common import reject_null
+from app.schemas.common import ResponseModel, reject_null
 
 
 class TagCreate(BaseModel):
@@ -21,11 +21,9 @@ class TagUpdate(BaseModel):
         return reject_null(v)
 
 
-class TagResponse(BaseModel):
+class TagResponse(ResponseModel):
     id: uuid.UUID
     tree_id: uuid.UUID
     name: str
     color: str | None
     created_at: datetime
-
-    model_config = {"from_attributes": True}

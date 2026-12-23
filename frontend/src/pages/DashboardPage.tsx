@@ -15,7 +15,9 @@ import { listTrees, createTree, deleteTree } from "@/api/trees";
 import { importGedcomStreaming, importZipStreaming, type ImportProgress } from "@/api/imports";
 import { queryKeys } from "@/lib/queryKeys";
 import { TreePine, Globe, Lock, Pin, LayoutGrid, LayoutList, GripVertical } from "lucide-react";
-import { TreeIconPicker, resolveTreeIcon } from "@/components/tree/TreeIconPicker";
+import { TreeIcon } from "@/components/tree/TreeIcon";
+import { TreeIconPicker } from "@/components/tree/TreeIconPicker";
+import { formatRelativeTime } from "@/lib/dates";
 import { useAuth } from "@/hooks/useAuth";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -30,10 +32,6 @@ import type { Tree } from "@/types/tree";
 
 function SortableCard({ tree, isPinned, onPin }: { tree: Tree; isPinned: boolean; onPin: () => void }) {
   const { attributes, listeners, setNodeRef, transform, transition, isDragging } = useSortable({ id: tree.id });
-  const TreeIcon = resolveTreeIcon(tree.icon);
-  const updated = new Date(tree.updated_at);
-  const days = Math.floor((Date.now() - updated.getTime()) / 86400000);
-  const updatedLabel = days === 0 ? "Updated today" : days === 1 ? "Updated yesterday" : days < 30 ? `Updated ${days} days ago` : `Updated ${updated.toLocaleDateString()}`;
 
   return (
     <div
@@ -46,7 +44,7 @@ function SortableCard({ tree, isPinned, onPin }: { tree: Tree; isPinned: boolean
           <CardContent className="p-5 space-y-3">
             <div className="flex items-start gap-3">
               <div className="h-10 w-10 rounded-lg bg-primary/10 flex items-center justify-center shrink-0 group-hover:bg-primary/20 transition-colors">
-                <TreeIcon className="h-5 w-5 text-primary" />
+                <TreeIcon name={tree.icon} className="h-5 w-5 text-primary" />
               </div>
               <div className="min-w-0 flex-1 pr-12">
                 <h3 className="text-base font-semibold leading-tight group-hover:text-primary transition-colors">{tree.name}</h3>
@@ -57,7 +55,7 @@ function SortableCard({ tree, isPinned, onPin }: { tree: Tree; isPinned: boolean
               <div className="flex items-center gap-1.5 text-xs text-muted-foreground">
                 {tree.is_public ? <><Globe className="h-3 w-3" /> Public</> : <><Lock className="h-3 w-3" /> Private</>}
               </div>
-              <span className="text-xs text-muted-foreground">{updatedLabel}</span>
+              <span className="text-xs text-muted-foreground">Updated {formatRelativeTime(tree.updated_at)}</span>
             </div>
           </CardContent>
         </Card>
@@ -91,10 +89,6 @@ function SortableCard({ tree, isPinned, onPin }: { tree: Tree; isPinned: boolean
 
 function SortableRow({ tree, isPinned, onPin }: { tree: Tree; isPinned: boolean; onPin: () => void }) {
   const { attributes, listeners, setNodeRef, transform, transition, isDragging } = useSortable({ id: tree.id });
-  const TreeIcon = resolveTreeIcon(tree.icon);
-  const updated = new Date(tree.updated_at);
-  const days = Math.floor((Date.now() - updated.getTime()) / 86400000);
-  const updatedLabel = days === 0 ? "Today" : days === 1 ? "Yesterday" : days < 30 ? `${days}d ago` : updated.toLocaleDateString();
 
   return (
     <div
@@ -112,7 +106,7 @@ function SortableRow({ tree, isPinned, onPin }: { tree: Tree; isPinned: boolean;
       </button>
 
       <div className="h-8 w-8 rounded-md bg-primary/10 flex items-center justify-center shrink-0">
-        <TreeIcon className="h-4 w-4 text-primary" />
+        <TreeIcon name={tree.icon} className="h-4 w-4 text-primary" />
       </div>
 
       <Link to={`/trees/${tree.slug}`} className="flex-1 min-w-0">
@@ -122,7 +116,7 @@ function SortableRow({ tree, isPinned, onPin }: { tree: Tree; isPinned: boolean;
 
       <div className="flex items-center gap-3 shrink-0 text-xs text-muted-foreground">
         {tree.is_public ? <Globe className="h-3 w-3" /> : <Lock className="h-3 w-3" />}
-        <span className="hidden sm:block">{updatedLabel}</span>
+        <span className="hidden sm:block">{formatRelativeTime(tree.updated_at)}</span>
         <button
           onClick={onPin}
           title={isPinned ? "Unpin" : "Pin to top"}

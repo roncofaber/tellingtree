@@ -5,6 +5,7 @@ import { useNavigate, Link } from "react-router-dom";
 import { Bell, Check } from "lucide-react";
 import { listNotifications, getUnreadCount, markRead, markAllRead, type Notification } from "@/api/notifications";
 import { listTrees } from "@/api/trees";
+import { formatRelativeTime } from "@/lib/dates";
 import { queryKeys } from "@/lib/queryKeys";
 
 interface Props {
@@ -63,16 +64,6 @@ export function NotificationBell({ variant = "default" }: Props) {
   });
 
   const unread = countData?.count ?? 0;
-
-  const timeAgo = (dateStr: string) => {
-    const diff = Date.now() - new Date(dateStr).getTime();
-    const mins = Math.floor(diff / 60000);
-    if (mins < 1) return "now";
-    if (mins < 60) return `${mins}m`;
-    const hrs = Math.floor(mins / 60);
-    if (hrs < 24) return `${hrs}h`;
-    return `${Math.floor(hrs / 24)}d`;
-  };
 
   const handleNotificationClick = (n: Notification) => {
     if (!n.read_at) markReadMut.mutate(n.id);
@@ -148,7 +139,7 @@ export function NotificationBell({ variant = "default" }: Props) {
               {!n.read_at && <span className="w-1.5 h-1.5 rounded-full bg-primary shrink-0 mt-1.5" />}
               <div className={`min-w-0 flex-1 ${n.read_at ? "pl-3.5" : ""}`}>
                 <p className={`leading-tight ${!n.read_at ? "font-medium" : "text-muted-foreground"}`}>{n.message}</p>
-                <p className="text-xs text-muted-foreground mt-0.5">{timeAgo(n.created_at)}</p>
+                <p className="text-xs text-muted-foreground mt-0.5">{formatRelativeTime(n.created_at)}</p>
               </div>
             </button>
           ))

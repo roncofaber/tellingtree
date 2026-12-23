@@ -1,6 +1,7 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 import { useParams } from "react-router-dom";
 import { useQuery } from "@tanstack/react-query";
+import { EMPTY_LIST } from "@/lib/constants";
 import { listTreePlaceDetails, listTreePlaces, searchPlaces } from "@/api/places";
 import { listPersons } from "@/api/persons";
 import { listStories } from "@/api/stories";
@@ -73,7 +74,7 @@ export function MapTab({ treeId }: { treeId: string }) {
     queryFn: () => listStories(treeId, { limit: 10000 }),
   });
 
-  const persons = personsData?.items ?? [];
+  const persons = personsData?.items ?? EMPTY_LIST;
   const geocoded = (placeDetails ?? []).filter(p => p.lat !== null && p.lon !== null);
 
   const filteredPersons = useMemo(() => {

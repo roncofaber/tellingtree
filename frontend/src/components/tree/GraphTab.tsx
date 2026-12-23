@@ -1,6 +1,7 @@
 import { useState, useCallback, useMemo, useEffect, useRef } from "react";
 import { Link, useNavigate, useSearchParams, useParams } from "react-router-dom";
 import { useQuery } from "@tanstack/react-query";
+import { EMPTY_LIST } from "@/lib/constants";
 import * as f3 from "family-chart";
 import "family-chart/styles/family-chart.css";
 import { listPersons } from "@/api/persons";
@@ -714,9 +715,11 @@ export function GraphTab({ treeId }: { treeId: string }) {
   const [cardStyle, setCardStyle] = useState<"card" | "bubble">(settings.cardStyle ?? "card");
   const chartRef = useRef<f3.Chart | null>(null);
 
-  useEffect(() => {
-    if (urlRoot && urlRoot !== rootPersonId) setRootPersonId(urlRoot);
-  }, [urlRoot]);
+  const [lastUrlRoot, setLastUrlRoot] = useState(urlRoot);
+  if (urlRoot !== lastUrlRoot) {
+    setLastUrlRoot(urlRoot);
+    if (urlRoot) setRootPersonId(urlRoot);
+  }
 
   const { data: personsData, isLoading: pLoad, isError: pErr } = useQuery({
     queryKey: queryKeys.persons.full(treeId),
@@ -731,8 +734,8 @@ export function GraphTab({ treeId }: { treeId: string }) {
     queryFn: () => listTreePlaces(treeId),
   });
 
-  const persons = personsData?.items ?? [];
-  const relationships = relsData?.items ?? [];
+  const persons = personsData?.items ?? EMPTY_LIST;
+  const relationships = relsData?.items ?? EMPTY_LIST;
   const placeById = useMemo(() => {
     const map = new Map<string, string>();
     for (const p of placesData ?? []) map.set(p.id, p.display_name);

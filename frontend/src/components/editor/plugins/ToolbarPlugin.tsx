@@ -1,4 +1,6 @@
 import { useCallback, useEffect, useRef, useState } from "react";
+import { uploadMedia } from "@/api/media";
+import { INSERT_IMAGE_COMMAND } from "../commands";
 import { toast } from "sonner";
 import { useLexicalComposerContext } from "@lexical/react/LexicalComposerContext";
 import {
@@ -368,8 +370,6 @@ export function ToolbarPlugin({ treeId }: { treeId?: string }) {
               const file = e.target.files?.[0];
               if (!file || !treeId) return;
               try {
-                const { uploadMedia } = await import("@/api/media");
-                const { INSERT_IMAGE_COMMAND } = await import("./ImagePlugin");
                 const media = await uploadMedia(treeId, file);
                 editor.dispatchCommand(INSERT_IMAGE_COMMAND, { mediaId: media.id, treeId, altText: file.name });
               } catch {

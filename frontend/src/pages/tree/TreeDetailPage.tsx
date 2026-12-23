@@ -5,6 +5,7 @@ import { AddPersonDialog } from "@/components/common/AddPersonDialog";
 import { PageHeader } from "@/components/common/PageHeader";
 import { genderColor, getFullName } from "@/lib/person";
 import { useQuery } from "@tanstack/react-query";
+import { EMPTY_LIST } from "@/lib/constants";
 import { getTree, searchTree, type SearchResult } from "@/api/trees";
 import { listPersons } from "@/api/persons";
 import { listRelationships } from "@/api/relationships";
@@ -56,7 +57,7 @@ function DashboardTab({ treeId, treeSlug }: { treeId: string; treeSlug: string }
   const { data: fullRelsData }    = useQuery({ queryKey: queryKeys.relationships.full(treeId),    queryFn: () => listRelationships(treeId, 0, 50000),enabled: !!treeId });
   const { data: placeDetails }    = useQuery({ queryKey: queryKeys.places.forTreeDetails(treeId), queryFn: () => listTreePlaceDetails(treeId),       enabled: !!treeId });
 
-  const persons = fullPersonsData?.items ?? [];
+  const persons = fullPersonsData?.items ?? EMPTY_LIST;
 
   const stats = useMemo(() => {
     const genders: Record<string, number> = {};
