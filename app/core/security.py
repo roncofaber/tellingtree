@@ -1,9 +1,11 @@
 from datetime import datetime, timedelta, timezone
 
 import bcrypt
-from jose import jwt, JWTError
+import jwt
 
 from app.config import settings
+
+BCRYPT_MAX_BYTES = 72
 
 
 def hash_password(password: str) -> str:
@@ -11,6 +13,8 @@ def hash_password(password: str) -> str:
 
 
 def verify_password(plain_password: str, hashed_password: str) -> bool:
+    if len(plain_password.encode()) > BCRYPT_MAX_BYTES:
+        return False
     return bcrypt.checkpw(plain_password.encode(), hashed_password.encode())
 
 
@@ -36,5 +40,5 @@ def decode_token(token: str) -> dict | None:
             token, settings.jwt_secret_key, algorithms=[settings.jwt_algorithm]
         )
         return payload
-    except JWTError:
+    except jwt.InvalidTokenError:
         return None

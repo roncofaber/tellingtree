@@ -43,7 +43,7 @@ def list_trees(
         )
     )
     total = query.count()
-    items = query.offset(pagination["skip"]).limit(pagination["limit"]).all()
+    items = query.order_by(Tree.created_at, Tree.id).offset(pagination["skip"]).limit(pagination["limit"]).all()
     return PaginatedResponse(
         items=items, total=total, skip=pagination["skip"], limit=pagination["limit"]
     )
@@ -88,6 +88,7 @@ def update_tree(
     update_data = data.model_dump(exclude_unset=True)
 
     explicit_slug = update_data.pop("slug", None)
+    renamed = "name" in update_data and update_data["name"] != tree.name
     for key, value in update_data.items():
         setattr(tree, key, value)
 
@@ -100,7 +101,7 @@ def update_tree(
         if existing is not None:
             raise BadRequestError("This URL slug is already taken by another tree")
         tree.slug = explicit_slug
-    elif "name" in update_data:
+    elif renamed:
         tree.slug = make_unique_slug(db, tree.name, exclude_id=tree.id)
 
     db.commit()
@@ -143,8 +144,17 @@ def transfer_tree(
     if member is None:
         raise BadRequestError("New owner must be a member of the tree")
 
+    previous = (
+        db.query(TreeMember)
+        .filter(TreeMember.tree_id == tree_id, TreeMember.user_id == current_user.id)
+        .first()
+    )
+    if previous is None:
+        db.add(TreeMember(tree_id=tree_id, user_id=current_user.id, role="admin"))
+    else:
+        previous.role = "admin"
+    member.role = "owner"
     tree.owner_id = data.new_owner_id
-    db.delete(member)
     db.commit()
     db.refresh(tree)
     return tree
@@ -209,7 +219,9 @@ def update_member(
     current_user: User = Depends(get_current_user),
     db: Session = Depends(get_db),
 ):
-    check_tree_access(db, tree_id, current_user.id, "admin")
+    tree = check_tree_access(db, tree_id, current_user.id, "admin")
+    if user_id == tree.owner_id:
+        raise ForbiddenError("Cannot change the role of the tree owner")
 
     member = (
         db.query(TreeMember)
@@ -298,7 +310,6 @@ def search_tree(
             Story.deleted_at.is_(None),
             or_(
                 Story.title.ilike(pattern),
-                Story.content.ilike(pattern),
                 Story.event_location.ilike(pattern),
             ),
         )

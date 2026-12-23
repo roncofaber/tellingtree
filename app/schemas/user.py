@@ -4,10 +4,14 @@ from datetime import datetime
 
 from pydantic import BaseModel, EmailStr, Field, field_validator
 
+from app.core.security import BCRYPT_MAX_BYTES
+
 _PASSWORD_RE = re.compile(r'^(?=.*[A-Z]|.*[0-9]|.*[^A-Za-z0-9]).{8,}$')
 
 
 def _validate_password(v: str) -> str:
+    if len(v.encode()) > BCRYPT_MAX_BYTES:
+        raise ValueError(f"Password must be at most {BCRYPT_MAX_BYTES} bytes long.")
     if not _PASSWORD_RE.match(v):
         raise ValueError(
             "Password must be at least 8 characters and contain at least one "

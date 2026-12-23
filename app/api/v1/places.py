@@ -8,7 +8,7 @@ from sqlalchemy import or_, func
 from sqlalchemy.orm import Session
 
 from app.core.auth import get_current_user
-from app.core.errors import BadRequestError, NotFoundError
+from app.core.errors import ForbiddenError, NotFoundError
 from app.db.session import get_db, get_session_factory
 from app.models.person import Person
 from app.models.place import Place
@@ -19,6 +19,20 @@ from app.services.permission import check_tree_access
 
 router = APIRouter(prefix="/places", tags=["places"])
 tree_router = APIRouter(prefix="/trees/{tree_id}/places", tags=["places"])
+
+
+def _check_place_editable(db: Session, place_id: uuid.UUID, user: User) -> None:
+    """Places are shared between trees: every tree using this one must be editable by the user."""
+    if user.is_superadmin:
+        return
+    tree_ids = db.query(Person.tree_id).filter(
+        or_(Person.birth_place_id == place_id, Person.death_place_id == place_id)
+    ).distinct()
+    for (tree_id,) in tree_ids:
+        try:
+            check_tree_access(db, tree_id, user.id, "editor")
+        except ForbiddenError:
+            raise ForbiddenError("This place is also used by a tree you cannot edit")
 
 
 # ─── Global place endpoints ───────────────────────────────────────────────────
@@ -134,11 +148,12 @@ def update_place(
     place_id: uuid.UUID,
     data: PlaceUpdate,
     db: Session = Depends(get_db),
-    _: User = Depends(get_current_user),
+    current_user: User = Depends(get_current_user),
 ):
     place = db.get(Place, place_id)
     if not place:
         raise NotFoundError("Place not found")
+    _check_place_editable(db, place_id, current_user)
     for k, v in data.model_dump(exclude_unset=True).items():
         setattr(place, k, v)
     place.geocoder = "manual"
@@ -151,11 +166,12 @@ def update_place(
 def delete_place(
     place_id: uuid.UUID,
     db: Session = Depends(get_db),
-    _: User = Depends(get_current_user),
+    current_user: User = Depends(get_current_user),
 ):
     place = db.get(Place, place_id)
     if not place:
         raise NotFoundError("Place not found")
+    _check_place_editable(db, place_id, current_user)
     # Unlink from all persons before deleting
     db.query(Person).filter(Person.birth_place_id == place_id).update(
         {"birth_place_id": None}
@@ -186,7 +202,7 @@ def list_tree_places(
                 Person.death_place_id == Place.id,
             ),
         )
-        .filter(Person.tree_id == tree_id)
+        .filter(Person.tree_id == tree_id, Person.deleted_at.is_(None))
         .distinct()
         .all()
     )
@@ -210,7 +226,7 @@ def list_tree_places_details(
                 Person.death_place_id == Place.id,
             ),
         )
-        .filter(Person.tree_id == tree_id)
+        .filter(Person.tree_id == tree_id, Person.deleted_at.is_(None))
         .distinct()
         .all()
     )
@@ -219,6 +235,7 @@ def list_tree_places_details(
         db.query(Person)
         .filter(
             Person.tree_id == tree_id,
+            Person.deleted_at.is_(None),
             or_(
                 Person.birth_place_id.in_(place_ids),
                 Person.death_place_id.in_(place_ids),
@@ -287,12 +304,12 @@ async def batch_geocode(
     """Geocode all raw locations in a tree. Streams NDJSON progress."""
     check_tree_access(db, tree_id, current_user.id, "editor")
 
-    db_factory = getattr(db, "_factory", None) or get_session_factory()
-
     def generate():
         own_db = get_session_factory()()
         try:
-            persons = own_db.query(Person).filter(Person.tree_id == tree_id).all()
+            persons = own_db.query(Person).filter(
+                Person.tree_id == tree_id, Person.deleted_at.is_(None)
+            ).all()
             raw_map: dict[str, dict] = {}
             for p in persons:
                 if p.birth_location and not p.birth_place_id:

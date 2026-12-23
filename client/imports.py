@@ -1,5 +1,6 @@
 from __future__ import annotations
 
+import json
 import uuid
 from dataclasses import dataclass
 from pathlib import Path
@@ -38,7 +39,8 @@ class ImportsClient(BaseClient):
                 f"/trees/{self._sid(tree_id)}/import/gedcom",
                 files={"file": (path.name, fh, "application/octet-stream")},
             )
-        data = resp.json()
+        # The endpoint streams NDJSON progress events; the last one holds the result
+        data = json.loads(resp.text.strip().splitlines()[-1])
         return ImportResult(
             persons_created=data["persons_created"],
             relationships_created=data["relationships_created"],

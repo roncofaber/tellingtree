@@ -216,6 +216,36 @@ This document tracks key design decisions and user suggestions for the project.
 **Decision**: Redesigned tree home tab with: clickable stat cards (navigate to corresponding tab on click), a map + insights grid, completeness progress bar, and recent people/stories panels.
 **Rationale**: The previous home was a plain list. The new design gives users an at-a-glance overview of their tree's breadth and data quality, and surfaces actionable entry points (click a stat to jump to that tab).
 
+## Correctness Audit (2026-12-23)
+
+### Accounts: content outlives its author
+**Decision**: `stories.author_id` and `media.uploaded_by_id` are nullable with `ON DELETE SET NULL`.
+**Rationale**: Deleting a user who had contributed to someone else's tree failed on the foreign key.
+
+### Tree transfer: the previous owner becomes an admin
+**Decision**: A transfer swaps roles: the new owner's member row becomes `owner`, the previous owner's becomes `admin`.
+**Rationale**: The previous owner kept an `owner` row that granted no access, and the new owner disappeared from the member list.
+
+### Places: shared, but protected
+**Decision**: A place can be edited or deleted only by users who can edit every tree using it (superadmins always can).
+**Rationale**: Places are global, so any account could change or unlink the places of other users' trees.
+
+### Relationships: no ancestor cycles
+**Decision**: Parent links that would make someone their own ancestor are rejected, and editing a relationship also updates its inverse row. The graph ignores cycles that already exist.
+**Rationale**: `family-chart` never terminates on a cycle.
+
+### GEDCOM import: duplicates only match people already in the tree
+**Decision**: Each existing person matches at most one record, matched records keep their family links, and namesakes within a file are all imported. Files are decoded from their declared encoding. People born over 110 years ago without a death record have an unknown living status.
+**Rationale**: Namesakes were dropped as duplicates, taking their family links with them.
+
+### JWT: PyJWT instead of python-jose
+**Decision**: Tokens are signed with PyJWT. In production `JWT_SECRET_KEY` must have at least 32 characters.
+**Rationale**: `python-jose` and its `ecdsa` dependency have known vulnerabilities without a fixed release.
+
+### Rate limiting: proxy headers are opt-in
+**Decision**: `X-Forwarded-For` is used only with `TRUST_PROXY_HEADERS=true`, set in `docker-compose.prod.yml`. Caddy overwrites the header with the address reported by Cloudflare.
+**Rationale**: Clients could bypass the login limit by sending the header themselves.
+
 ## User Suggestions
 
 ### Documentation in dev/ folder (2026-04-18)

@@ -18,8 +18,8 @@ class Story(Base):
     event_date: Mapped[date | None] = mapped_column(Date)
     event_end_date: Mapped[date | None] = mapped_column(Date)
     event_location: Mapped[str | None] = mapped_column(String(255))
-    author_id: Mapped[uuid.UUID] = mapped_column(
-        ForeignKey("users.id"), nullable=False, index=True
+    author_id: Mapped[uuid.UUID | None] = mapped_column(
+        ForeignKey("users.id", ondelete="SET NULL"), index=True
     )
     deleted_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
     created_at: Mapped[datetime] = mapped_column(
@@ -34,7 +34,7 @@ class Story(Base):
     tree = relationship("Tree", back_populates="stories")
     author = relationship("User")
     person_links = relationship("StoryPerson", back_populates="story", cascade="all, delete-orphan")
-    media_items = relationship("Media", back_populates="story", cascade="all, delete-orphan", passive_deletes=True)
+    media_items = relationship("Media", back_populates="story", cascade="all, delete-orphan")
     tag_links = relationship("StoryTag", back_populates="story", cascade="all, delete-orphan")
 
 

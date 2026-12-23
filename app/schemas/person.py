@@ -13,6 +13,24 @@ def _trim_names(values: dict) -> dict:
     return values
 
 
+def check_life_dates(p) -> None:
+    """Reject a death before birth, but only when the qualifiers make it certain."""
+    birth_qualifiers = (None, "", "exact", "year-only", "after", "between")
+    earliest_birth = p.birth_date if p.birth_date_qualifier in birth_qualifiers else None
+    if p.death_date is None:
+        latest_death = None
+    elif p.death_date_qualifier in (None, "", "exact", "before"):
+        latest_death = p.death_date
+    elif p.death_date_qualifier == "year-only":
+        latest_death = p.death_date.replace(month=12, day=31)
+    elif p.death_date_qualifier == "between":
+        latest_death = p.death_date_2
+    else:
+        latest_death = None
+    if earliest_birth and latest_death and latest_death < earliest_birth:
+        raise ValueError("Death date cannot be before birth date")
+
+
 class PersonCreate(BaseModel):
     given_name: str | None = Field(None, max_length=500)
     family_name: str | None = Field(None, max_length=500)
@@ -46,8 +64,7 @@ class PersonCreate(BaseModel):
 
     @model_validator(mode="after")
     def check_dates(self):
-        if self.birth_date and self.death_date and self.death_date < self.birth_date:
-            raise ValueError("Death date cannot be before birth date")
+        check_life_dates(self)
         return self
 
 
@@ -83,8 +100,7 @@ class PersonUpdate(BaseModel):
 
     @model_validator(mode="after")
     def check_dates(self):
-        if self.birth_date and self.death_date and self.death_date < self.birth_date:
-            raise ValueError("Death date cannot be before birth date")
+        check_life_dates(self)
         return self
 
 

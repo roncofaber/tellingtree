@@ -20,6 +20,7 @@ def api_client(client):
     from client.stories import StoriesClient
     from client.media import MediaClient
     from client.tags import TagsClient
+    from client.imports import ImportsClient
 
     tc.auth = AuthClient(tc)
     tc.users = UsersClient(tc)
@@ -29,6 +30,7 @@ def api_client(client):
     tc.stories = StoriesClient(tc)
     tc.media = MediaClient(tc)
     tc.tags = TagsClient(tc)
+    tc.imports = ImportsClient(tc)
     return tc
 
 
@@ -371,3 +373,10 @@ class TestTags:
         authed_client.tags.delete(tree.id, tag.id)
         tags = authed_client.tags.list(tree.id)
         assert len(tags) == 0
+
+
+def test_import_gedcom(authed_client, tmp_path):
+    path = tmp_path / "t.ged"
+    path.write_text("0 HEAD\n1 CHAR UTF-8\n0 @I1@ INDI\n1 NAME A /B/\n0 TRLR\n")
+    tree = authed_client.trees.create(name="T")
+    assert authed_client.imports.gedcom(tree.id, path).persons_created == 1

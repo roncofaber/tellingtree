@@ -1,7 +1,9 @@
 import uuid
 from datetime import date, datetime
 
-from pydantic import BaseModel, Field
+from pydantic import BaseModel, Field, field_validator
+
+from app.schemas.common import reject_null
 
 
 class StoryCreate(BaseModel):
@@ -22,6 +24,11 @@ class StoryUpdate(BaseModel):
     event_location: str | None = Field(None, max_length=255)
     person_ids: list[uuid.UUID] | None = None
 
+    @field_validator("title")
+    @classmethod
+    def _not_null(cls, v):
+        return reject_null(v)
+
 
 class StoryResponse(BaseModel):
     id: uuid.UUID
@@ -31,7 +38,7 @@ class StoryResponse(BaseModel):
     event_date: date | None
     event_end_date: date | None
     event_location: str | None
-    author_id: uuid.UUID
+    author_id: uuid.UUID | None
     deleted_at: datetime | None = None
     created_at: datetime
     updated_at: datetime

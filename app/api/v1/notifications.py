@@ -15,7 +15,7 @@ router = APIRouter(prefix="/notifications", tags=["notifications"])
 
 class NotificationResponse(BaseModel):
     id: uuid.UUID
-    tree_id: uuid.UUID
+    tree_id: uuid.UUID | None
     type: str
     actor_id: uuid.UUID | None
     entity_type: str

@@ -1,11 +1,11 @@
 """Full tree ZIP backup exporter."""
 
-import io
 import json
 import logging
 import uuid
 import zipfile
-from datetime import date, datetime
+from datetime import date, datetime, timezone
+from pathlib import PurePosixPath, PureWindowsPath
 
 from sqlalchemy.orm import Session
 
@@ -33,14 +33,17 @@ def _dumps(obj: object) -> str:
     return json.dumps(obj, default=_default, ensure_ascii=False, indent=2)
 
 
-def export_zip(db: Session, tree_id: uuid.UUID) -> bytes:
+def export_zip(db: Session, tree_id: uuid.UUID, dest_path: str) -> None:
+    """Write the backup of a tree to dest_path."""
     tree = db.query(Tree).filter(Tree.id == tree_id).first()
     persons = db.query(Person).filter(
         Person.tree_id == tree_id, Person.deleted_at.is_(None)
     ).all()
-    relationships = db.query(Relationship).filter(
-        Relationship.tree_id == tree_id
-    ).all()
+    person_ids = {p.id for p in persons}
+    relationships = [
+        r for r in db.query(Relationship).filter(Relationship.tree_id == tree_id)
+        if r.person_a_id in person_ids and r.person_b_id in person_ids
+    ]
     stories = db.query(Story).filter(
         Story.tree_id == tree_id, Story.deleted_at.is_(None)
     ).all()
@@ -60,21 +63,17 @@ def export_zip(db: Session, tree_id: uuid.UUID) -> bytes:
     for st in story_tag_rows:
         story_tag_ids.setdefault(st.story_id, []).append(str(st.tag_id))
 
-    # Deduplicate media filenames within the zip
-    seen_filenames: set[str] = set()
+    zip_names: dict[uuid.UUID, str] = {}
+    used_names: set[str] = set()
+    for m in media_items:
+        name = PurePosixPath(PureWindowsPath(m.original_filename).name).name.replace("..", ".") or str(m.id)
+        if name in used_names:
+            path = PurePosixPath(name)
+            name = f"{path.stem}_{m.id}{path.suffix}"
+        used_names.add(name)
+        zip_names[m.id] = name
 
-    def unique_filename(m: Media) -> str:
-        name = m.original_filename or f"{m.id}"
-        if name not in seen_filenames:
-            seen_filenames.add(name)
-            return name
-        base, _, ext = name.rpartition(".")
-        deduped = f"{base}_{str(m.id)[:8]}.{ext}" if ext else f"{name}_{str(m.id)[:8]}"
-        seen_filenames.add(deduped)
-        return deduped
-
-    buf = io.BytesIO()
-    with zipfile.ZipFile(buf, "w", compression=zipfile.ZIP_DEFLATED) as zf:
+    with zipfile.ZipFile(dest_path, "w", compression=zipfile.ZIP_DEFLATED) as zf:
 
         # tree.json
         zf.writestr("tree.json", _dumps({
@@ -82,10 +81,11 @@ def export_zip(db: Session, tree_id: uuid.UUID) -> bytes:
             "name": tree.name if tree else "",
             "slug": tree.slug if tree else "",
             "description": tree.description if tree else None,
+            "icon": tree.icon if tree else None,
             "is_public": tree.is_public if tree else False,
             "created_at": tree.created_at if tree else None,
             "updated_at": tree.updated_at if tree else None,
-            "exported_at": datetime.utcnow().isoformat() + "Z",
+            "exported_at": datetime.now(timezone.utc),
             "exporter": "TellingTree 0.1.0",
         }))
 
@@ -162,11 +162,10 @@ def export_zip(db: Session, tree_id: uuid.UUID) -> bytes:
         } for t in tags]))
 
         # media_index.json (metadata for all media)
-        media_filenames: dict[uuid.UUID, str] = {}
         zf.writestr("media_index.json", _dumps([{
             "id": str(m.id),
             "original_filename": m.original_filename,
-            "filename_in_zip": unique_filename(m),
+            "filename_in_zip": zip_names[m.id],
             "mime_type": m.mime_type,
             "media_type": m.media_type,
             "size_bytes": m.size_bytes,
@@ -176,27 +175,11 @@ def export_zip(db: Session, tree_id: uuid.UUID) -> bytes:
             "created_at": m.created_at,
         } for m in media_items]))
 
-        # Rebuild deduplicated filenames for writing actual files
-        # (unique_filename was already called above; re-read from the index we just built)
-        # Re-derive: parse the index we serialised
-        seen_filenames.clear()
-
-        def zip_filename(m: Media) -> str:
-            name = m.original_filename or f"{m.id}"
-            if name not in seen_filenames:
-                seen_filenames.add(name)
-                return f"media/{name}"
-            base, _, ext = name.rpartition(".")
-            deduped = f"{base}_{str(m.id)[:8]}.{ext}" if ext else f"{name}_{str(m.id)[:8]}"
-            seen_filenames.add(deduped)
-            return f"media/{deduped}"
-
         for m in media_items:
-            zname = zip_filename(m)
             try:
                 path = resolve_path(m.storage_path)
                 if path.exists():
-                    zf.write(str(path), zname)
+                    zf.write(str(path), f"media/{zip_names[m.id]}")
                 else:
                     logger.warning("Media file missing on disk: %s", m.storage_path)
             except Exception as exc:
@@ -208,5 +191,3 @@ def export_zip(db: Session, tree_id: uuid.UUID) -> bytes:
             zf.writestr("tree.ged", ged_content)
         except Exception as exc:
             logger.warning("GEDCOM generation failed, skipping: %s", exc)
-
-    return buf.getvalue()

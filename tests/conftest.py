@@ -1,11 +1,9 @@
-import shutil
-from pathlib import Path
-
 import pytest
 from fastapi.testclient import TestClient
 from sqlalchemy import create_engine, StaticPool
 from sqlalchemy.orm import sessionmaker
 
+from app.config import settings
 from app.core.rate_limit import account_lockout, auth_rate_limiter, avatar_rate_limiter
 from app.db.base import Base
 from app.db.session import get_db
@@ -20,7 +18,8 @@ TestingSessionLocal = sessionmaker(bind=engine, autoflush=False, expire_on_commi
 
 
 @pytest.fixture(autouse=True)
-def setup_db():
+def setup_db(tmp_path, monkeypatch):
+    monkeypatch.setattr(settings, "storage_path", str(tmp_path))
     Base.metadata.create_all(bind=engine)
     auth_rate_limiter._requests.clear()
     avatar_rate_limiter._requests.clear()
@@ -28,10 +27,6 @@ def setup_db():
     account_lockout._locked_until.clear()
     yield
     Base.metadata.drop_all(bind=engine)
-    # Remove story content files written to disk during the test
-    story_dir = Path("storage/media/stories")
-    if story_dir.exists():
-        shutil.rmtree(story_dir)
 
 
 @pytest.fixture

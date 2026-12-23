@@ -1,22 +1,29 @@
 import uuid
 from datetime import datetime
 
-from pydantic import BaseModel, Field
+from pydantic import BaseModel, Field, field_validator
+
+from app.schemas.common import reject_null
 
 
 class TreeCreate(BaseModel):
     name: str = Field(..., min_length=1, max_length=255)
     description: str | None = None
-    icon: str | None = None
+    icon: str | None = Field(None, max_length=100)
     is_public: bool = False
 
 
 class TreeUpdate(BaseModel):
     name: str | None = Field(None, min_length=1, max_length=255)
     description: str | None = None
-    icon: str | None = None
+    icon: str | None = Field(None, max_length=100)
     is_public: bool | None = None
     slug: str | None = Field(None, min_length=1, max_length=280, pattern=r"^[a-z0-9]+(?:-[a-z0-9]+)*$")
+
+    @field_validator("name", "is_public")
+    @classmethod
+    def _not_null(cls, v):
+        return reject_null(v)
 
 
 class TreeResponse(BaseModel):

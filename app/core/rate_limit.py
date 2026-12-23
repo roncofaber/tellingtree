@@ -3,6 +3,7 @@ from collections import defaultdict
 
 from fastapi import Request
 
+from app.config import settings
 from app.core.errors import BadRequestError
 
 _CLEANUP_INTERVAL = 300  # prune stale keys every 5 minutes
@@ -17,9 +18,10 @@ class RateLimiter:
 
     @staticmethod
     def request_ip(request: Request) -> str:
-        forwarded = request.headers.get("x-forwarded-for")
-        if forwarded:
-            return forwarded.split(",")[0].strip()
+        if settings.trust_proxy_headers:
+            forwarded = request.headers.get("x-forwarded-for")
+            if forwarded:
+                return forwarded.split(",")[0].strip()
         return request.client.host if request.client else "unknown"
 
     def _cleanup(self, now: float) -> None:

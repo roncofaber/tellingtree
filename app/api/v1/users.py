@@ -131,11 +131,12 @@ def delete_account(
             f"Transfer ownership of your trees before deleting your account: {', '.join(tree_names)}"
         )
 
+    avatar_path = current_user.avatar_path
     db.query(TreeMember).filter(TreeMember.user_id == current_user.id).delete()
-    if current_user.avatar_path:
-        delete_file(current_user.avatar_path)
     db.delete(current_user)
     db.commit()
+    if avatar_path:
+        delete_file(avatar_path)
 
 
 # ── Avatar ──────────────────────────────────────────────────────────────────────
@@ -150,7 +151,7 @@ async def upload_my_avatar(
     if not is_allowed_avatar_mime_type(file.content_type):
         raise BadRequestError("Avatar must be a JPEG, PNG, WebP, or GIF image")
 
-    content = await file.read()
+    content = await file.read(MAX_AVATAR_SIZE_BYTES + 1)
     if len(content) > MAX_AVATAR_SIZE_BYTES:
         raise BadRequestError(
             f"Avatar too large. Max size is {MAX_AVATAR_SIZE_BYTES // (1024*1024)} MB"

@@ -56,4 +56,4 @@ class Person(Base):
 
     tree = relationship("Tree", back_populates="persons")
     story_links = relationship("StoryPerson", back_populates="person", cascade="all, delete-orphan")
-    media_items = relationship("Media", back_populates="person", cascade="all, delete-orphan", passive_deletes=True, foreign_keys="[Media.person_id]")
+    media_items = relationship("Media", back_populates="person", cascade="all, delete-orphan", foreign_keys="[Media.person_id]")

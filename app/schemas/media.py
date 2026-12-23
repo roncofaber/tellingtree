@@ -9,7 +9,7 @@ class MediaResponse(BaseModel):
     tree_id: uuid.UUID
     story_id: uuid.UUID | None
     person_id: uuid.UUID | None
-    uploaded_by_id: uuid.UUID
+    uploaded_by_id: uuid.UUID | None
     filename: str
     original_filename: str
     mime_type: str

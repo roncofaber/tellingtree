@@ -233,3 +233,52 @@ def test_gedcom_import_invalid_file(client, auth_headers, tree_id):
     )
     # Should not crash — returns result (possibly with errors)
     assert r.status_code == 200
+
+
+def _import(client, headers, tree_id, body: str, encoding: str = "utf-8", char: str = "UTF-8") -> dict:
+    content = f"0 HEAD\n1 GEDC\n2 VERS 5.5.1\n1 CHAR {char}\n{body}0 TRLR\n".encode(encoding)
+    return parse_ndjson_result(client.post(
+        f"/api/v1/trees/{tree_id}/import/gedcom", headers=headers, files={"file": ("t.ged", content)},
+    ))
+
+
+def _names(client, headers, tree_id) -> set:
+    items = client.get(f"/api/v1/trees/{tree_id}/persons?limit=100", headers=headers).json()["items"]
+    return {(p["given_name"], p["family_name"]) for p in items}
+
+
+def test_gedcom_import_name_without_givn_and_surn(client, auth_headers, tree_id):
+    _import(client, auth_headers, tree_id, "0 @I1@ INDI\n1 NAME André /Müller/\n", "cp1252", "ANSI")
+    assert _names(client, auth_headers, tree_id) == {("André", "Müller")}
+
+
+def test_gedcom_import_keeps_namesakes_and_links_existing_people(client, auth_headers, tree_id):
+    body = (
+        "0 @I1@ INDI\n1 NAME Maria /Rossi/\n"
+        "0 @I2@ INDI\n1 NAME Maria /Rossi/\n"
+    )
+    assert _import(client, auth_headers, tree_id, body)["persons_created"] == 2
+
+    body += "0 @I3@ INDI\n1 NAME Luca /Verdi/\n0 @F1@ FAM\n1 WIFE @I2@\n1 CHIL @I3@\n"
+    result = _import(client, auth_headers, tree_id, body)
+    assert (result["persons_created"], result["duplicates_skipped"]) == (1, 2)
+    assert result["relationships_created"] == 1
+
+
+def test_gedcom_export_keeps_unmarried_parents_and_multiline_notes(client, auth_headers, tree_id):
+    base = f"/api/v1/trees/{tree_id}"
+    ids = [
+        client.post(f"{base}/persons", headers=auth_headers, json=data).json()["id"]
+        for data in (
+            {"given_name": "Dad", "gender": "male"},
+            {"given_name": "Mum", "gender": "female"},
+            {"given_name": "Kid", "bio": "one\ntwo"},
+        )
+    ]
+    for parent in ids[:2]:
+        client.post(f"{base}/relationships", headers=auth_headers, json={
+            "person_a_id": parent, "person_b_id": ids[2], "relationship_type": "parent",
+        })
+    lines = client.get(f"{base}/export/gedcom", headers=auth_headers).text.split("\n")
+    assert sum(line.startswith(("1 HUSB", "1 WIFE")) for line in lines) == 2
+    assert lines[lines.index("1 NOTE one") + 1] == "2 CONT two"

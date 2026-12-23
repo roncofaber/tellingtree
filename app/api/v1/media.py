@@ -10,6 +10,8 @@ from app.core.auth import get_current_user
 from app.core.errors import BadRequestError, NotFoundError
 from app.db.session import get_db
 from app.models.media import Media
+from app.models.person import Person
+from app.models.story import Story
 from app.models.user import User
 from app.schemas.media import MediaResponse
 from app.services.permission import check_tree_access
@@ -44,7 +46,16 @@ async def upload_media(
     if not file.content_type or not is_allowed_mime_type(file.content_type):
         raise BadRequestError(f"File type '{file.content_type}' is not allowed")
 
-    content = await file.read()
+    if story_id and not db.query(Story.id).filter(
+        Story.id == story_id, Story.tree_id == tree_id, Story.deleted_at.is_(None)
+    ).first():
+        raise BadRequestError("Story not found in this tree")
+    if person_id and not db.query(Person.id).filter(
+        Person.id == person_id, Person.tree_id == tree_id, Person.deleted_at.is_(None)
+    ).first():
+        raise BadRequestError("Person not found in this tree")
+
+    content = await file.read(settings.max_upload_size_bytes + 1)
     if len(content) > settings.max_upload_size_bytes:
         raise BadRequestError(
             f"File too large. Max size is {settings.max_upload_size_bytes // (1024*1024)} MB"

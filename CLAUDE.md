@@ -21,10 +21,10 @@ Open-source genealogy app focused on storytelling and memories.
 
 - `app/` — FastAPI backend (models, schemas, API routes, services)
 - `client/` — Python SDK for programmatic API access (reuses `app/schemas/`)
-- `tests/` — pytest suite (80 tests, backend + client)
+- `tests/` — pytest suite (backend + client)
 - `dev/` — Design documentation (architecture, data model, API spec, decisions log)
 - `storage/media/` — Local file uploads (git-ignored)
-- `frontend/` — React 18 + TypeScript SPA (Vite, Shadcn/ui, TanStack Query)
+- `frontend/` — React 19 + TypeScript SPA (Vite, Shadcn/ui, TanStack Query)
 
 ## Conventions
 
@@ -39,7 +39,7 @@ Open-source genealogy app focused on storytelling and memories.
 - **Permissions**: viewer (read) < editor (modify) < admin (manage members) — owner can do everything
 - **Rate limiting**: Auth endpoints are rate-limited (10 req/min/IP) — reset in tests via `auth_rate_limiter._requests.clear()`
 - **CORS**: Configured via `CORS_ORIGINS` env var (list of allowed origins)
-- **Token lifetime**: Access=30min (in-memory), refresh=7 days (HttpOnly cookie, path=/api/v1/auth/refresh)
+- **Token lifetime**: Access=30min (in-memory), refresh=7 days (HttpOnly cookie, path=/api/v1/auth)
 - **Auth on startup**: AuthContext attempts a silent `POST /auth/refresh` on mount. Cookie is sent automatically; if valid, access token is restored without re-login. `isLoading=true` until this resolves — ProtectedRoute shows a spinner instead of redirecting prematurely.
 - **Session isolation**: `queryClient.clear()` on login/logout to prevent cross-account data leaks.
 - **Production safety**: App refuses to start if `ENVIRONMENT=production` with default JWT secret
@@ -132,10 +132,10 @@ Open-source genealogy app focused on storytelling and memories.
 ## Tech Stack
 
 - Python 3.14, FastAPI, SQLAlchemy 2.0, Alembic, PostgreSQL 16
-- Auth: JWT via python-jose, bcrypt for passwords
+- Auth: JWT via PyJWT, bcrypt for passwords
 - Package manager: uv
 - Client SDK: httpx (synchronous)
-- Frontend: React 18 + TypeScript, Vite, Shadcn/ui v4, TanStack Query v5, React Router v6
+- Frontend: React 19 + TypeScript, Vite, Shadcn/ui v4, TanStack Query v5, React Router v7
 - Graph: `family-chart` (D3-based family tree visualization with built-in layout, zoom/pan, and card rendering)
 - Story editor: Lexical (Meta's rich text editor) with custom MentionNode, ImageNode, and plugins
 - GEDCOM: `ged4py` for parsing GEDCOM 5.5.1 files, with duplicate detection, streaming import

@@ -151,3 +151,26 @@ def test_partner_relationship_with_dates(client, auth_headers, tree_and_persons)
     assert r.status_code == 201
     assert r.json()["start_date"] == "2000-01-01"
     assert r.json()["end_date"] is None
+
+
+def test_update_keeps_inverse_in_sync_and_cycles_are_rejected(client, auth_headers):
+    tree_id = client.post("/api/v1/trees", headers=auth_headers, json={"name": "T"}).json()["id"]
+    base = f"/api/v1/trees/{tree_id}"
+    a, b, c = (
+        client.post(f"{base}/persons", headers=auth_headers, json={"given_name": n}).json()["id"] for n in "ABC"
+    )
+
+    def relate(x, y):
+        return client.post(f"{base}/relationships", headers=auth_headers, json={
+            "person_a_id": x, "person_b_id": y, "relationship_type": "parent",
+        })
+
+    rel_id = relate(a, b).json()["id"]
+    assert relate(b, c).status_code == 201
+    assert relate(c, a).status_code == 400
+
+    client.put(f"{base}/relationships/{rel_id}", headers=auth_headers, json={
+        "relationship_type": "spouse", "start_date": "1950-01-01",
+    })
+    rels = client.get(f"{base}/persons/{a}/relationships", headers=auth_headers).json()
+    assert [(r["relationship_type"], r["start_date"]) for r in rels] == [("spouse", "1950-01-01")] * 2

@@ -24,6 +24,7 @@ from app.schemas.registration_invite import (
 )
 from app.schemas.user import UserResponse
 from app.services.notifications import notify_user
+from app.services.storage import delete_file
 
 
 class AdminStats(BaseModel):
@@ -333,5 +334,8 @@ def delete_user(
         raise BadRequestError(
             f"User owns tree \"{owned.name}\". Transfer or delete it first."
         )
+    avatar_path = user.avatar_path
     db.delete(user)
     db.commit()
+    if avatar_path:
+        delete_file(avatar_path)

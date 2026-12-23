@@ -53,11 +53,63 @@ def _remap(table: dict[str, uuid.UUID], old_id: str | None) -> uuid.UUID | None:
     return table.get(old_id)
 
 
+def _remap_story_content(raw: str, ids: dict[str, dict[str, uuid.UUID]], tree_id: uuid.UUID) -> str:
+    """Point the mentions and images of a Lexical document at the restored records."""
+    try:
+        document = json.loads(raw)
+    except json.JSONDecodeError:
+        return raw  # plain-text story
+
+    def walk(node: object) -> None:
+        if isinstance(node, list):
+            for item in node:
+                walk(item)
+        elif isinstance(node, dict):
+            for key, table in ids.items():
+                if node.get(key) in table:
+                    node[key] = str(table[node[key]])
+            if "mediaId" in node and "treeId" in node:
+                node["treeId"] = str(tree_id)
+            for value in node.values():
+                if isinstance(value, (dict, list)):
+                    walk(value)
+
+    walk(document)
+    return json.dumps(document, ensure_ascii=False)
+
+
 def import_zip_streaming(
     db: Session,
     user_id: uuid.UUID,
     zip_path: str,
     tree_name: str | None = None,
+) -> Generator[dict, None, None]:
+    """Restore a backup into a new tree. A failed restore leaves no partial tree behind."""
+    new_tree_id = uuid.uuid4()
+    try:
+        yield from _restore(db, user_id, zip_path, tree_name, new_tree_id)
+    except Exception as exc:
+        db.rollback()
+        partial = db.get(Tree, new_tree_id)
+        if partial is not None:
+            db.delete(partial)
+            db.commit()
+        if isinstance(exc, BadRequestError):
+            detail = exc.detail
+        elif isinstance(exc, zipfile.BadZipFile):
+            detail = "The file is not a valid ZIP archive"
+        else:
+            logger.exception("ZIP restore failed")
+            detail = "Restore failed: the backup is damaged or incomplete"
+        yield {"phase": "error", "detail": detail}
+
+
+def _restore(
+    db: Session,
+    user_id: uuid.UUID,
+    zip_path: str,
+    tree_name: str | None,
+    new_tree_id: uuid.UUID,
 ) -> Generator[dict, None, None]:
 
     yield {"phase": "validating"}
@@ -76,7 +128,7 @@ def import_zip_streaming(
             )
 
         for zi in entries:
-            if ".." in zi.filename or zi.filename.startswith("/"):
+            if ".." in zi.filename.split("/") or zi.filename.startswith("/"):
                 raise BadRequestError(f"Invalid ZIP entry path: {zi.filename!r}")
 
         # ── Load JSON metadata ────────────────────────────────────────────
@@ -98,12 +150,12 @@ def import_zip_streaming(
         # ── Create tree ───────────────────────────────────────────────────
         name = (tree_name or "").strip() or tree_data.get("name", "Restored Tree")
         slug = make_unique_slug(db, name)
-        new_tree = Tree(owner_id=user_id, name=name, slug=slug,
+        new_tree = Tree(id=new_tree_id, owner_id=user_id, name=name, slug=slug,
                         description=tree_data.get("description"),
+                        icon=tree_data.get("icon"),
                         is_public=tree_data.get("is_public", False))
         db.add(new_tree)
         db.flush()
-        new_tree_id = new_tree.id
 
         # Add owner as tree member
         db.add(TreeMember(tree_id=new_tree_id, user_id=user_id, role="owner"))
@@ -199,7 +251,9 @@ def import_zip_streaming(
             if content_file and content_file in entry_names:
                 try:
                     raw = zf.read(content_file).decode("utf-8")
-                    json.loads(raw)  # validate it's JSON before saving
+                    raw = _remap_story_content(
+                        raw, {"personId": persons_remap, "mediaId": media_remap}, new_tree_id
+                    )
                     content_path = save_story_content(new_tree_id, new_story_id, raw)
                 except Exception as exc:
                     errors.append(f"Story content invalid for '{s.get('title', s['id'])}': {exc}")
@@ -306,5 +360,5 @@ def import_zip_streaming(
         "warnings": [
             "Geocoded place links were not restored. "
             "Re-geocode from Settings → Places to rebuild map data."
-        ] if any(p.get("birth_place_id") or p.get("death_place_id") for p in persons_data) else [],
+        ] if any(p.get("birth_location") or p.get("death_location") for p in persons_data) else [],
     }

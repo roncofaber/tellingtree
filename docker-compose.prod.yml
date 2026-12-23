@@ -28,6 +28,7 @@ services:
       "/app/.venv/bin/alembic upgrade head && exec /app/.venv/bin/uvicorn app.main:app --host 0.0.0.0 --port 8000 --workers 1"]
     environment:
       DATABASE_URL: postgresql+psycopg://${POSTGRES_USER}:${POSTGRES_PASSWORD}@db:5432/${POSTGRES_DB}
+      TRUST_PROXY_HEADERS: "true"
     volumes:
       - media:/app/storage/media
       - avatars:/app/storage/avatars

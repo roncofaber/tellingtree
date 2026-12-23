@@ -13,15 +13,25 @@ from app.models.person import Person
 from app.models.relationship import Relationship
 from app.models.story import StoryPerson
 from app.models.media import Media
+from app.models.place import Place
 from app.models.user import User
 from app.schemas.common import PaginatedResponse
-from app.schemas.person import PersonCreate, PersonResponse, PersonUpdate
+from app.schemas.person import PersonCreate, PersonResponse, PersonUpdate, check_life_dates
 from app.services.audit import log_action
 from app.services.notifications import notify_tree_members
 from app.services.permission import check_tree_access
 from app.api.v1.deps import pagination_params
 
 router = APIRouter(prefix="/trees/{tree_id}/persons", tags=["persons"])
+
+
+def _validate_references(db: Session, tree_id: uuid.UUID, data: dict) -> None:
+    picture_id = data.get("profile_picture_id")
+    if picture_id and not db.query(Media.id).filter(Media.id == picture_id, Media.tree_id == tree_id).first():
+        raise BadRequestError("Profile picture not found in this tree")
+    for field in ("birth_place_id", "death_place_id"):
+        if data.get(field) and db.get(Place, data[field]) is None:
+            raise BadRequestError("Place not found")
 
 
 @router.get("", response_model=PaginatedResponse[PersonResponse])
@@ -34,7 +44,7 @@ def list_persons(
     check_tree_access(db, tree_id, current_user.id, "viewer")
     query = db.query(Person).filter(Person.tree_id == tree_id, Person.deleted_at.is_(None))
     total = query.count()
-    items = query.offset(pagination["skip"]).limit(pagination["limit"]).all()
+    items = query.order_by(Person.created_at, Person.id).offset(pagination["skip"]).limit(pagination["limit"]).all()
     return PaginatedResponse(
         items=items, total=total, skip=pagination["skip"], limit=pagination["limit"]
     )
@@ -48,6 +58,7 @@ def create_person(
     db: Session = Depends(get_db),
 ):
     check_tree_access(db, tree_id, current_user.id, "editor")
+    _validate_references(db, tree_id, data.model_dump())
     person = Person(tree_id=tree_id, **data.model_dump())
     db.add(person)
     db.flush()
@@ -92,8 +103,14 @@ def update_person(
         raise NotFoundError("Person not found")
 
     update_data = data.model_dump(exclude_unset=True)
+    _validate_references(db, tree_id, update_data)
     for key, value in update_data.items():
         setattr(person, key, value)
+    if any(key.startswith(("birth_date", "death_date")) for key in update_data):
+        try:
+            check_life_dates(person)
+        except ValueError as e:
+            raise BadRequestError(str(e))
     log_action(db, tree_id, current_user.id, "update", "person", person_id,
                {"fields": list(update_data.keys())})
     db.commit()
@@ -240,7 +257,7 @@ def merge_persons(
         ),
     ).all()
     for r in keeper_rels:
-        key = (frozenset([r.person_a_id, r.person_b_id]), r.relationship_type)
+        key = (r.person_a_id, r.person_b_id, r.relationship_type)
         existing_rel_keys.add(key)
 
     for rel in rels:
@@ -249,7 +266,7 @@ def merge_persons(
         if new_a == new_b:
             db.delete(rel)
             continue
-        key = (frozenset([new_a, new_b]), rel.relationship_type)
+        key = (new_a, new_b, rel.relationship_type)
         if key in existing_rel_keys:
             db.delete(rel)
             continue

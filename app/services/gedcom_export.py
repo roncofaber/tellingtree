@@ -75,12 +75,15 @@ def _lexical_to_text(content_json: str | None) -> str:
     return "".join(parts).strip()
 
 
-def _emit_note_text(level: int, text: str, lines: list[str]) -> None:
-    """Emit NOTE + CONT lines for potentially multi-line text."""
-    text_lines = text.replace("\r\n", "\n").split("\n")
-    for i, line in enumerate(text_lines):
-        tag = "NOTE" if i == 0 else "CONT"
-        lines.append(f"{level} {tag} {line}")
+def _expand_multiline(line: str) -> list[str]:
+    """Split a line whose value has line breaks into the line plus CONT records."""
+    first, *rest = line.replace("\r\n", "\n").replace("\r", "\n").split("\n")
+    if not rest:
+        return [first]
+    level, tag = first.split(" ")[:2]
+    # CONT at the same level when the line is itself a CONT
+    cont_level = int(level) if tag == "CONT" else int(level) + 1
+    return [first] + [f"{cont_level} CONT {text}" for text in rest]
 
 
 def export_gedcom(db: Session, tree_id: uuid.UUID) -> str:
@@ -132,7 +135,50 @@ def export_gedcom(db: Session, tree_id: uuid.UUID) -> str:
     couple_seen: set[tuple] = set()
     person_fam_s: dict[uuid.UUID, list[str]] = {}
     person_fam_c: dict[uuid.UUID, list[str]] = {}
-    couple_notes: dict[str, str | None] = {}  # fam_xref → notes
+
+    person_by_id = {p.id: p for p in persons}
+    parents_of: dict[uuid.UUID, set[uuid.UUID]] = {}
+    children_of: dict[uuid.UUID, set[uuid.UUID]] = {}
+    for r in relationships:
+        if r.person_a_id not in person_ids or r.person_b_id not in person_ids:
+            continue
+        if r.relationship_type == "parent":
+            parent_id, child_id = r.person_a_id, r.person_b_id
+        elif r.relationship_type == "child":
+            parent_id, child_id = r.person_b_id, r.person_a_id
+        else:
+            continue
+        parents_of.setdefault(child_id, set()).add(parent_id)
+        children_of.setdefault(parent_id, set()).add(child_id)
+
+    def add_family(parents: tuple[uuid.UUID, ...], children: set[uuid.UUID], couple: Relationship | None = None) -> None:
+        nonlocal fam_idx
+        fam_xref = f"@F{fam_idx}@"
+        fam_idx += 1
+        # HUSB/WIFE are positional in GEDCOM 5.5.1; a parent of unknown or same gender takes the free slot
+        ordered = sorted(parents, key=lambda pid: {"male": 0, "female": 2}.get(person_by_id[pid].gender or "", 1))
+        if len(ordered) == 2:
+            husb_id, wife_id = ordered
+        elif person_by_id[ordered[0]].gender == "male":
+            husb_id, wife_id = ordered[0], None
+        else:
+            husb_id, wife_id = None, ordered[0]
+        families.append({
+            "xref": fam_xref,
+            "husb": husb_id,
+            "wife": wife_id,
+            "children": sorted(children, key=lambda c: person_by_id[c].birth_date or date.min),
+            "start_date": couple.start_date if couple else None,
+            "end_date": couple.end_date if couple else None,
+            "notes": couple.notes if couple else None,
+        })
+        for parent_id in parents:
+            person_fam_s.setdefault(parent_id, []).append(fam_xref)
+        for child_id in children:
+            person_fam_c.setdefault(child_id, []).append(fam_xref)
+
+    # Parents not yet covered by one of the child's families
+    uncovered = {child_id: set(parents) for child_id, parents in parents_of.items()}
 
     for r in relationships:
         if r.relationship_type not in ("spouse", "partner"):
@@ -143,61 +189,20 @@ def export_gedcom(db: Session, tree_id: uuid.UUID) -> str:
         if key in couple_seen:
             continue
         couple_seen.add(key)
+        shared = children_of.get(key[0], set()) & children_of.get(key[1], set())
+        add_family(key, shared, couple=r)
+        for child_id in shared:
+            uncovered[child_id] -= set(key)
 
-        children_a = {rel.person_b_id for rel in relationships
-                      if rel.relationship_type == "parent" and rel.person_a_id == r.person_a_id
-                      and rel.person_b_id in person_ids}
-        children_b = {rel.person_b_id for rel in relationships
-                      if rel.relationship_type == "parent" and rel.person_a_id == r.person_b_id
-                      and rel.person_b_id in person_ids}
-        shared_children = children_a & children_b
-
-        fam_xref = f"@F{fam_idx}@"
-        fam_idx += 1
-
-        pa = next((p for p in persons if p.id == r.person_a_id), None)
-        husb_id = r.person_a_id if (pa and pa.gender == "male") else r.person_b_id
-        wife_id = r.person_b_id if husb_id == r.person_a_id else r.person_a_id
-
-        families.append({
-            "xref": fam_xref,
-            "husb": husb_id,
-            "wife": wife_id,
-            "children": sorted(shared_children, key=lambda c: next(
-                (p.birth_date or date.min for p in persons if p.id == c), date.min
-            )),
-            "start_date": r.start_date,
-            "end_date": r.end_date,
-            "notes": r.notes,
-        })
-        person_fam_s.setdefault(husb_id, []).append(fam_xref)
-        person_fam_s.setdefault(wife_id, []).append(fam_xref)
-        for child_id in shared_children:
-            person_fam_c.setdefault(child_id, []).append(fam_xref)
-
-    for r in relationships:
-        if r.relationship_type != "parent":
-            continue
-        if r.person_a_id not in person_ids or r.person_b_id not in person_ids:
-            continue
-        child_id = r.person_b_id
-        parent_id = r.person_a_id
-        if child_id in person_fam_c:
-            continue
-        fam_xref = f"@F{fam_idx}@"
-        fam_idx += 1
-        parent = next((p for p in persons if p.id == parent_id), None)
-        families.append({
-            "xref": fam_xref,
-            "husb": parent_id if (parent and parent.gender == "male") else None,
-            "wife": parent_id if (parent and parent.gender != "male") else None,
-            "children": [child_id],
-            "start_date": None,
-            "end_date": None,
-            "notes": r.notes,
-        })
-        person_fam_s.setdefault(parent_id, []).append(fam_xref)
-        person_fam_c.setdefault(child_id, []).append(fam_xref)
+    # Remaining parents: an unmarried pair forms one family, anyone else a single-parent one
+    other_families: dict[tuple[uuid.UUID, ...], set[uuid.UUID]] = {}
+    for child_id, parents in uncovered.items():
+        groups = [tuple(sorted(parents))] if len(parents) == 2 else [(pid,) for pid in parents]
+        for group in groups:
+            if group:
+                other_families.setdefault(group, set()).add(child_id)
+    for group, children in other_families.items():
+        add_family(group, children)
 
     # ── Assemble GEDCOM ───────────────────────────────────────────────────────
 
@@ -228,13 +233,12 @@ def export_gedcom(db: Session, tree_id: uuid.UUID) -> str:
         lines.append(f"0 {xref} INDI")
 
         # NAME
-        surn = (p.family_name or "").upper() if p.family_name else ""
-        name_val = f"{p.given_name or ''} /{surn}/"
+        name_val = f"{p.given_name or ''} /{p.family_name or ''}/"
         lines.append(f"1 NAME {name_val.strip()}")
         if p.given_name:
             lines.append(f"2 GIVN {p.given_name}")
         if p.family_name:
-            lines.append(f"2 SURN {p.family_name.upper()}")
+            lines.append(f"2 SURN {p.family_name}")
         if p.nickname:
             lines.append(f"2 NICK {p.nickname}")
         if p.maiden_name:
@@ -281,7 +285,7 @@ def export_gedcom(db: Session, tree_id: uuid.UUID) -> str:
 
         # NOTE (bio)
         if p.bio:
-            _emit_note_text(1, p.bio, lines)
+            lines.append(f"1 NOTE {p.bio}")
 
         # Profile picture OBJE
         if p.profile_picture_id and p.profile_picture_id in media_by_id:
@@ -321,7 +325,7 @@ def export_gedcom(db: Session, tree_id: uuid.UUID) -> str:
             if dd:
                 lines.append(f"2 DATE {dd}")
         if fam.get("notes"):
-            _emit_note_text(1, fam["notes"], lines)
+            lines.append(f"1 NOTE {fam['notes']}")
         for child_id in fam["children"]:
             lines.append(f"1 CHIL {xref_map.get(child_id, '')}")
 
@@ -356,4 +360,4 @@ def export_gedcom(db: Session, tree_id: uuid.UUID) -> str:
     # Trailer
     lines.append("0 TRLR")
 
-    return "\n".join(lines) + "\n"
+    return "\n".join(part for line in lines for part in _expand_multiline(line)) + "\n"

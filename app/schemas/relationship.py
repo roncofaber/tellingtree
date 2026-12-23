@@ -1,7 +1,9 @@
 import uuid
 from datetime import date, datetime
 
-from pydantic import BaseModel, Field, model_validator
+from pydantic import BaseModel, Field, field_validator, model_validator
+
+from app.schemas.common import reject_null
 
 
 def _check_rel_dates(self):
@@ -28,6 +30,11 @@ class RelationshipUpdate(BaseModel):
     start_date: date | None = None
     end_date: date | None = None
     notes: str | None = None
+
+    @field_validator("relationship_type")
+    @classmethod
+    def _not_null(cls, v):
+        return reject_null(v)
 
     @model_validator(mode="after")
     def check_dates(self):

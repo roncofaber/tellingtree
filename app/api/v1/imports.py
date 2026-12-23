@@ -6,7 +6,8 @@ import uuid
 from datetime import date
 
 from fastapi import APIRouter, Depends, File, Form, Request, UploadFile
-from fastapi.responses import Response, StreamingResponse
+from fastapi.responses import FileResponse, StreamingResponse
+from starlette.background import BackgroundTask
 from sqlalchemy.orm import Session
 
 from app.config import settings
@@ -15,8 +16,7 @@ from app.core.errors import BadRequestError
 from app.db.session import get_db, get_session_factory
 from app.models.tree import Tree
 from app.models.user import User
-from app.schemas.imports import ImportResponse
-from app.services.gedcom import import_gedcom, import_gedcom_streaming
+from app.services.gedcom import import_gedcom_streaming
 from app.services.gedcom_export import export_gedcom
 from app.services.permission import check_tree_access
 from app.services import zip_export as zip_export_svc
@@ -36,9 +36,9 @@ async def import_gedcom_endpoint(
     db: Session = Depends(get_db),
 ):
     check_tree_access(db, tree_id, current_user.id, "editor")
-    content = await file.read()
+    content = await file.read(settings.max_gedcom_size_bytes + 1)
     if len(content) > settings.max_gedcom_size_bytes:
-        raise BadRequestError(f"File too large ({len(content) // (1024*1024)}MB). Maximum is {settings.max_gedcom_size_bytes // (1024*1024)}MB.")
+        raise BadRequestError(f"File too large. Maximum is {settings.max_gedcom_size_bytes // (1024*1024)}MB.")
 
     db_factory = request.app.state.db_factory if hasattr(request.app.state, "db_factory") else get_session_factory()
 
@@ -82,12 +82,19 @@ def export_zip_endpoint(
 ):
     check_tree_access(db, tree_id, current_user.id, "viewer")
     tree = db.query(Tree).filter(Tree.id == tree_id).first()
-    data = zip_export_svc.export_zip(db, tree_id)
     filename = f"{_safe_name(tree.name if tree else 'tree')}-{date.today().isoformat()}.zip"
-    return Response(
-        content=data,
+    fd, path = tempfile.mkstemp(suffix=".zip")
+    os.close(fd)
+    try:
+        zip_export_svc.export_zip(db, tree_id, path)
+    except Exception:
+        os.unlink(path)
+        raise
+    return FileResponse(
+        path,
         media_type="application/zip",
-        headers={"Content-Disposition": f'attachment; filename="{filename}"'},
+        filename=filename,
+        background=BackgroundTask(os.unlink, path),
     )
 
 
@@ -116,7 +123,7 @@ async def import_zip_endpoint(
                         f"ZIP file too large (max {settings.max_zip_backup_size_bytes // (1024**3)} GB)"
                     )
                 tmp.write(chunk)
-    except BadRequestError:
+    except BaseException:
         os.unlink(tmp_path)
         raise
 

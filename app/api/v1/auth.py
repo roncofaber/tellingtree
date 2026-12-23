@@ -1,9 +1,9 @@
 import secrets
 import uuid
-from datetime import datetime, timezone
+from datetime import datetime, timedelta, timezone
 
-from fastapi import APIRouter, Depends, HTTPException, Request, Response, status
-from pydantic import BaseModel
+from fastapi import APIRouter, BackgroundTasks, Depends, HTTPException, Request, Response, status
+from pydantic import BaseModel, ValidationError
 from sqlalchemy.orm import Session
 
 from app.config import settings
@@ -44,8 +44,12 @@ def _pending_approval_error() -> HTTPException:
 
 router = APIRouter(prefix="/auth", tags=["auth"])
 
+# Verified against when the username is unknown, so both cases take the same time.
+_DUMMY_HASH = hash_password("dummy")
+
 _REFRESH_COOKIE = "refresh_token"
-_COOKIE_PATH    = "/api/v1/auth/refresh"
+_COOKIE_PATH    = "/api/v1/auth"  # refresh and logout both need the cookie
+_OLD_COOKIE_PATH = "/api/v1/auth/refresh"
 _COOKIE_MAX_AGE = 7 * 24 * 60 * 60  # 7 days, same as refresh token lifetime
 
 
@@ -62,7 +66,8 @@ def _set_refresh_cookie(response: Response, refresh_token: str) -> None:
 
 
 def _clear_refresh_cookie(response: Response) -> None:
-    response.delete_cookie(key=_REFRESH_COOKIE, path=_COOKIE_PATH)
+    for path in (_COOKIE_PATH, _OLD_COOKIE_PATH):
+        response.delete_cookie(key=_REFRESH_COOKIE, path=path)
 
 
 @router.get("/registration-invites/{token}/validate", response_model=RegistrationInvitePublic)
@@ -145,7 +150,7 @@ def login(request: Request, data: LoginRequest, response: Response, db: Session 
 
     user = db.query(User).filter(User.username == data.username).first()
     if user is None:
-        verify_password(data.password, hash_password("dummy"))
+        verify_password(data.password, _DUMMY_HASH)
         account_lockout.record_failure(data.username)
         raise UnauthorizedError("Invalid username or password")
     if not verify_password(data.password, user.password_hash):
@@ -261,9 +266,14 @@ class ResetPasswordRequest(BaseModel):
 
 
 @router.post("/forgot-password", status_code=204)
-def forgot_password(data: ForgotPasswordRequest, db: Session = Depends(get_db)):
+def forgot_password(
+    request: Request,
+    data: ForgotPasswordRequest,
+    background_tasks: BackgroundTasks,
+    db: Session = Depends(get_db),
+):
+    auth_rate_limiter.check(request)
     # Always return 204 — never reveal whether the email exists.
-    from datetime import timedelta
     user = db.query(User).filter(User.email == data.email, User.is_active.is_(True)).first()
     if user and user.is_approved:
         # Invalidate any existing unused tokens for this user
@@ -279,11 +289,12 @@ def forgot_password(data: ForgotPasswordRequest, db: Session = Depends(get_db)):
         ))
         db.commit()
         reset_url = f"{settings.app_url}/reset-password/{token}"
-        send_password_reset(user.email, reset_url)
+        background_tasks.add_task(send_password_reset, user.email, reset_url)
 
 
 @router.post("/reset-password", status_code=204)
-def reset_password(data: ResetPasswordRequest, db: Session = Depends(get_db)):
+def reset_password(request: Request, data: ResetPasswordRequest, db: Session = Depends(get_db)):
+    auth_rate_limiter.check(request)
     record = db.query(PasswordResetToken).filter(PasswordResetToken.token == data.token).first()
     if record is None or record.is_used or record.is_expired:
         raise BadRequestError("Invalid or expired reset link")
@@ -291,11 +302,8 @@ def reset_password(data: ResetPasswordRequest, db: Session = Depends(get_db)):
     # Validate password strength (reuse the same validator as PasswordChange)
     try:
         PasswordChange.model_validate({"current_password": "x", "new_password": data.new_password})
-    except Exception:
-        raise BadRequestError(
-            "Password must be at least 8 characters and contain at least one "
-            "uppercase letter, number, or symbol."
-        )
+    except ValidationError as e:
+        raise BadRequestError(e.errors()[0]["msg"].removeprefix("Value error, "))
 
     user = db.query(User).filter(User.id == record.user_id).first()
     if user is None:
