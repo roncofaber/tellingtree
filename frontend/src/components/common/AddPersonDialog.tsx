@@ -1,10 +1,12 @@
 import { useMemo, useState } from "react";
-import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
+import { useQuery } from "@tanstack/react-query";
+import { getErrorMessage } from "@/lib/errors";
+import { personRelationshipsQuery, personsQuery } from "@/lib/queries";
+import { useTreeMutation } from "@/hooks/useTreeMutation";
 import { EMPTY_LIST } from "@/lib/constants";
 import { toast } from "sonner";
-import { createPerson, listPersons, deletePerson } from "@/api/persons";
-import { createRelationship, listPersonRelationships } from "@/api/relationships";
-import { queryKeys } from "@/lib/queryKeys";
+import { createPerson, deletePerson } from "@/api/persons";
+import { createRelationship } from "@/api/relationships";
 import { X } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -33,7 +35,6 @@ interface Props {
 }
 
 export function AddPersonDialog({ open, onClose, treeId, relationship }: Props) {
-  const queryClient = useQueryClient();
   const [submitted, setSubmitted] = useState(false);
   const [mode, setMode] = useState<"create" | "link">("create");
 
@@ -71,21 +72,13 @@ export function AddPersonDialog({ open, onClose, treeId, relationship }: Props) 
   const [siblingParentIds, setSiblingParentIds] = useState<string[]>([]);
 
   // Fetch persons for link mode + sibling parent resolution
-  const { data: personsData } = useQuery({
-    queryKey: queryKeys.persons.full(treeId),
-    queryFn: () => listPersons(treeId, 0, 50000),
-    enabled: open,
-  });
+  const { data: persons = EMPTY_LIST } = useQuery({ ...personsQuery(treeId), enabled: open });
 
   // Fetch anchor person's relationships (for sibling parent resolution + child co-parent)
-  const { data: anchorRels } = useQuery({
-    queryKey: queryKeys.relationships.forPerson(treeId, relationship?.anchorId ?? ""),
-    queryFn: () => listPersonRelationships(treeId, relationship?.anchorId ?? ""),
-    enabled: open && (relationship?.relation === "sibling" || relationship?.relation === "child") && !!relationship?.anchorId,
-  });
+  const { data: anchorRels } = useQuery({ ...personRelationshipsQuery(treeId, relationship?.anchorId), enabled: open && (relationship?.relation === "sibling" || relationship?.relation === "child") });
 
   // Relationships can point to people in the trash, who are not in this list
-  const activeIds = useMemo(() => new Set(personsData?.items.map(p => p.id)), [personsData]);
+  const activeIds = useMemo(() => new Set(persons.map(p => p.id)), [persons]);
 
   const anchorParents = useMemo(() => {
     if (!anchorRels || !relationship?.anchorId) return [];
@@ -120,7 +113,6 @@ export function AddPersonDialog({ open, onClose, treeId, relationship }: Props) 
     setParentsInitialized(true);
   }
 
-  const persons = personsData?.items ?? EMPTY_LIST;
 
   const duplicateWarning = useMemo(() => {
     if (mode !== "create") return null;
@@ -183,7 +175,7 @@ export function AddPersonDialog({ open, onClose, treeId, relationship }: Props) 
     end_date: relEnd.date || undefined, end_date_precision: relEnd.date ? relEnd.precision : undefined,
   };
 
-  const mut = useMutation({
+  const mut = useTreeMutation(treeId, {
     mutationFn: async () => {
       if (mode === "link") {
         if (!linkPersonId || !relationship?.anchorId) throw new Error("Select a person");
@@ -254,12 +246,9 @@ export function AddPersonDialog({ open, onClose, treeId, relationship }: Props) 
       }
     },
     onSuccess: () => {
-      queryClient.invalidateQueries({ queryKey: queryKeys.persons.all(treeId) });
-      queryClient.invalidateQueries({ queryKey: queryKeys.relationships.all(treeId) });
       toast.success(mode === "link" ? "Person linked" : "Person added");
       reset(); onClose();
     },
-    onError: (e) => { toast.error(e instanceof Error ? e.message : "Failed"); },
   });
 
   const handleSubmit = (e: React.FormEvent) => {
@@ -526,7 +515,7 @@ export function AddPersonDialog({ open, onClose, treeId, relationship }: Props) 
             </fieldset>
           )}
 
-          {mut.error && <p className="text-sm text-destructive">{mut.error instanceof Error ? mut.error.message : "Failed"}</p>}
+          {mut.error && <p className="text-sm text-destructive">{getErrorMessage(mut.error)}</p>}
           <Button type="submit" className="w-full" disabled={mut.isPending}>
             {mut.isPending ? "Adding…" : mode === "link" ? "Link" : "Add"}
           </Button>

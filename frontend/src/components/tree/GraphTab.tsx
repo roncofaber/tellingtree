@@ -1,16 +1,12 @@
 import { useState, useCallback, useMemo, useEffect, useRef } from "react";
 import { Link, useNavigate, useSearchParams, useParams } from "react-router-dom";
 import { useQuery } from "@tanstack/react-query";
+import { personsQuery, relationshipsQuery, storiesQuery, treePlacesQuery } from "@/lib/queries";
 import { EMPTY_LIST } from "@/lib/constants";
 import * as f3 from "family-chart";
 import "family-chart/styles/family-chart.css";
-import { listPersons } from "@/api/persons";
-import { listRelationships } from "@/api/relationships";
-import { listStories } from "@/api/stories";
-import { listTreePlaces } from "@/api/places";
 import { fetchMediaBlob } from "@/api/media";
 import { useTreeRole } from "@/hooks/useTreeRole";
-import { queryKeys } from "@/lib/queryKeys";
 import type { Person } from "@/types/person";
 import type { Relationship } from "@/types/relationship";
 import { LoadingSpinner } from "@/components/common/LoadingSpinner";
@@ -449,12 +445,8 @@ function SidePanel({
   });
   const groups = groupSidebarRels(personRels, p.id);
 
-  const { data: storiesData } = useQuery({
-    queryKey: [...queryKeys.stories.all(treeId), "person", p.id],
-    queryFn: () => listStories(treeId, { person_id: p.id, limit: 100 }),
-  });
+  const { data: stories = EMPTY_LIST } = useQuery(storiesQuery(treeId, { person_id: p.id }));
 
-  const stories = storiesData?.items ?? [];
 
   const relSections = [
     { key: "parents" as const,  label: "Parents" },
@@ -721,26 +713,15 @@ export function GraphTab({ treeId }: { treeId: string }) {
     if (urlRoot) setRootPersonId(urlRoot);
   }
 
-  const { data: personsData, isLoading: pLoad, isError: pErr } = useQuery({
-    queryKey: queryKeys.persons.full(treeId),
-    queryFn:  () => listPersons(treeId, 0, 50000),
-  });
-  const { data: relsData, isLoading: rLoad, isError: rErr } = useQuery({
-    queryKey: queryKeys.relationships.full(treeId),
-    queryFn:  () => listRelationships(treeId, 0, 50000),
-  });
-  const { data: placesData } = useQuery({
-    queryKey: queryKeys.places.forTree(treeId),
-    queryFn: () => listTreePlaces(treeId),
-  });
+  const { data: persons = EMPTY_LIST, isLoading: pLoad, isError: pErr } = useQuery(personsQuery(treeId));
+  const { data: relationships = EMPTY_LIST, isLoading: rLoad, isError: rErr } = useQuery(relationshipsQuery(treeId));
+  const { data: places = EMPTY_LIST } = useQuery(treePlacesQuery(treeId));
 
-  const persons = personsData?.items ?? EMPTY_LIST;
-  const relationships = relsData?.items ?? EMPTY_LIST;
   const placeById = useMemo(() => {
     const map = new Map<string, string>();
-    for (const p of placesData ?? []) map.set(p.id, p.display_name);
+    for (const p of places) map.set(p.id, p.display_name);
     return map;
-  }, [placesData]);
+  }, [places]);
 
   const rootId = useMemo(() => {
     if (!persons.length) return "";

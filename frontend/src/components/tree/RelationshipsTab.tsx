@@ -2,12 +2,12 @@ import { useMemo, useState } from "react";
 
 const normalize = (s: string) => s.normalize("NFD").replace(/[̀-ͯ]/g, "").toLowerCase();
 import { Link, useParams } from "react-router-dom";
-import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
-import { toast } from "sonner";
-import { listRelationships, createRelationship, deleteRelationship, updateRelationship } from "@/api/relationships";
+import { useQuery } from "@tanstack/react-query";
+import { EMPTY_LIST } from "@/lib/constants";
+import { personsQuery, relationshipsQuery } from "@/lib/queries";
+import { useTreeMutation } from "@/hooks/useTreeMutation";
+import { createRelationship, deleteRelationship, updateRelationship } from "@/api/relationships";
 import type { Relationship } from "@/types/relationship";
-import { listPersons } from "@/api/persons";
-import { queryKeys } from "@/lib/queryKeys";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
@@ -36,21 +36,13 @@ const TYPE_LABELS: Record<string, string> = { parent: "Parent", spouse: "Spouse"
 const ROMANTIC_TYPES = new Set(["spouse", "partner"]);
 
 function EditRelDialog({ rel, treeId, onClose }: { rel: Relationship | null; treeId: string; onClose: () => void }) {
-  const queryClient = useQueryClient();
   const [relType,  setRelType]  = useState(rel?.relationship_type ?? "");
   const [start,    setStart]    = useState(() => toFlexDate(rel?.start_date ?? null, rel?.start_date_precision ?? null));
   const [end,      setEnd]      = useState(() => toFlexDate(rel?.end_date ?? null, rel?.end_date_precision ?? null));
-  const mut = useMutation({
+  const mut = useTreeMutation(treeId, {
     mutationFn: () => updateRelationship(treeId, rel!.id, { relationship_type: relType||undefined, start_date: start.date || null, start_date_precision: start.date ? start.precision : null, end_date: end.date || null, end_date_precision: end.date ? end.precision : null }),
-    onSuccess: () => {
-      queryClient.invalidateQueries({ queryKey: queryKeys.relationships.all(treeId) });
-      queryClient.invalidateQueries({ queryKey: queryKeys.persons.all(treeId) });
-      toast.success("Relationship updated");
-      onClose();
-    },
-    onError: (e) => {
-      toast.error(e instanceof Error ? e.message : "Failed to update relationship");
-    },
+    onSuccess: () => onClose(),
+    successMessage: "Relationship updated",
   });
   if (!rel) return null;
   return (
@@ -83,7 +75,6 @@ function EditRelDialog({ rel, treeId, onClose }: { rel: Relationship | null; tre
 
 export function RelationshipsTab({ treeId }: Props) {
   const { treeSlug } = useParams<{ treeSlug: string }>();
-  const queryClient = useQueryClient();
   const [typeFilter, setTypeFilter] = useState<string>("all");
   const [editing,    setEditing]    = useState<Relationship | null>(null);
   const [dialogOpen, setDialogOpen] = useState(false);
@@ -93,23 +84,15 @@ export function RelationshipsTab({ treeId }: Props) {
   const [startDate, setStartDate] = useState<FlexDate>(NO_DATE);
   const [endDate, setEndDate] = useState<FlexDate>(NO_DATE);
 
-  const { data: rels, isLoading } = useQuery({
-    queryKey: queryKeys.relationships.all(treeId),
-    queryFn: () => listRelationships(treeId, 0, 10000),
-  });
+  const { data: rels, isLoading } = useQuery(relationshipsQuery(treeId));
 
-  const { data: persons } = useQuery({
-    // Use the full key so all persons appear in the dropdown, and we don't
-    // stomp on PersonsTab's paginated cache with a 200-item limit.
-    queryKey: queryKeys.persons.full(treeId),
-    queryFn: () => listPersons(treeId, 0, 50000),
-  });
+  const { data: persons = EMPTY_LIST } = useQuery(personsQuery(treeId));
 
   const [search, setSearch] = useState("");
   const PAGE_SIZE = 50;
 
   const personName = (id: string) => {
-    const p = persons?.items.find((p) => p.id === id);
+    const p = persons.find((p) => p.id === id);
     return p
       ? [p.given_name, p.family_name].filter(Boolean).join(" ") || "Unnamed"
       : id.slice(0, 8);
@@ -122,7 +105,7 @@ export function RelationshipsTab({ treeId }: Props) {
     // the dedup never has to guess which direction survives. Then collapse symmetric
     // spouse/partner pairs by sorted person IDs.
     const seen = new Set<string>();
-    const deduped = (rels?.items ?? [])
+    const deduped = (rels ?? [])
       .filter((r) => r.relationship_type !== "child")
       .filter((r) => {
         const key = `${r.relationship_type}:${[r.person_a_id, r.person_b_id].sort().join(":")}`;
@@ -140,7 +123,7 @@ export function RelationshipsTab({ treeId }: Props) {
       });
   }, [rels, typeFilter, search, persons]); // eslint-disable-line
 
-  const createMut = useMutation({
+  const createMut = useTreeMutation(treeId, {
     mutationFn: () =>
       createRelationship(treeId, {
         person_a_id: personA,
@@ -152,26 +135,16 @@ export function RelationshipsTab({ treeId }: Props) {
         end_date_precision: endDate.date ? endDate.precision : undefined,
       }),
     onSuccess: () => {
-      queryClient.invalidateQueries({ queryKey: queryKeys.relationships.all(treeId) });
       setDialogOpen(false);
       setPersonA(""); setPersonB(""); setRelType("");
       setStartDate(NO_DATE); setEndDate(NO_DATE);
-      toast.success("Relationship created");
     },
-    onError: (e) => {
-      toast.error(e instanceof Error ? e.message : "Failed to create relationship");
-    },
+    successMessage: "Relationship created",
   });
 
-  const deleteMut = useMutation({
+  const deleteMut = useTreeMutation(treeId, {
     mutationFn: (relId: string) => deleteRelationship(treeId, relId),
-    onSuccess: () => {
-      queryClient.invalidateQueries({ queryKey: queryKeys.relationships.all(treeId) });
-      toast.success("Relationship deleted");
-    },
-    onError: (e) => {
-      toast.error(e instanceof Error ? e.message : "Failed to delete relationship");
-    },
+    successMessage: "Relationship deleted",
   });
 
   const [confirmDeleteId, setConfirmDeleteId] = useState<string | null>(null);
@@ -198,7 +171,7 @@ export function RelationshipsTab({ treeId }: Props) {
               <SelectItem value="partner">Partner</SelectItem>
             </SelectContent>
           </Select>
-          <span className="text-xs text-muted-foreground whitespace-nowrap">{displayedRels.length} / {rels?.total ?? 0}</span>
+          <span className="text-xs text-muted-foreground whitespace-nowrap">{displayedRels.length} / {rels?.length ?? 0}</span>
         </div>
         <Dialog open={dialogOpen} onOpenChange={setDialogOpen}>
           <Button className="h-8 shrink-0" onClick={() => setDialogOpen(true)}>+ Add Relationship</Button>
@@ -222,7 +195,7 @@ export function RelationshipsTab({ treeId }: Props) {
                     </span>
                   </SelectTrigger>
                   <SelectContent>
-                    {persons?.items.map((p) => (
+                    {persons.map((p) => (
                       <SelectItem key={p.id} value={p.id}>
                         {[p.given_name, p.family_name].filter(Boolean).join(" ") || "Unnamed"}
                       </SelectItem>
@@ -273,7 +246,7 @@ export function RelationshipsTab({ treeId }: Props) {
                     </span>
                   </SelectTrigger>
                   <SelectContent>
-                    {persons?.items
+                    {persons
                       .filter((p) => p.id !== personA)
                       .map((p) => (
                         <SelectItem key={p.id} value={p.id}>

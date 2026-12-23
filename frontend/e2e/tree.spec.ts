@@ -54,3 +54,29 @@ test("a story is saved, and leaving an edited one asks first", async ({ page }) 
   await page.getByRole("link", { name: "Dashboard" }).first().click();
   await expect(page.getByText("Discard changes?")).toBeVisible();
 });
+
+test("a deleted person shows up in a trash that was already open before", async ({ page }) => {
+  await createTree(page, "Trash");
+  await page.getByRole("tab", { name: "People" }).click();
+  await page.getByRole("button", { name: /add person/i }).first().click();
+  const dialog = page.getByRole("dialog");
+  await dialog.getByRole("group", { name: "Names" }).getByRole("textbox").first().fill("Ada");
+  await dialog.getByRole("button", { name: "Add", exact: true }).click();
+  await expect(dialog).toBeHidden();
+  const person = page.getByRole("link", { name: "Ada" }).first();
+  await expect(person).toBeVisible();
+
+  const openTrash = async () => {
+    await page.getByTitle("Tree settings").click();
+    await page.getByRole("tab", { name: "Data & Trash" }).click();
+  };
+  await openTrash();
+  await expect(page.getByText("Trash is empty.")).toBeVisible();
+  await page.goBack();
+
+  await page.getByTitle("Delete").first().click();
+  await page.getByRole("button", { name: "Move to trash" }).click();
+  await expect(page.getByText("Person deleted")).toBeVisible();
+  await openTrash();
+  await expect(page.getByText("Ada", { exact: true })).toBeVisible();
+});

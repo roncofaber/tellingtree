@@ -1,8 +1,8 @@
 import { useRef, useState } from "react";
-import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
-import { toast } from "sonner";
-import { listMedia, uploadMedia, deleteMedia, fetchMediaBlob } from "@/api/media";
-import { queryKeys } from "@/lib/queryKeys";
+import { useQuery } from "@tanstack/react-query";
+import { mediaQuery } from "@/lib/queries";
+import { useTreeMutation } from "@/hooks/useTreeMutation";
+import { uploadMedia, deleteMedia, fetchMediaBlob } from "@/api/media";
 import { ConfirmDialog } from "@/components/common/ConfirmDialog";
 import { Button } from "@/components/ui/button";
 import { FileText, Music, Video, Paperclip, Download, Trash2, Upload } from "lucide-react";
@@ -29,13 +29,9 @@ interface Props {
 }
 
 export function StoryAttachments({ treeId, storyId, editable = false }: Props) {
-  const queryClient = useQueryClient();
   const fileRef = useRef<HTMLInputElement>(null);
 
-  const { data: allMedia } = useQuery({
-    queryKey: queryKeys.media.all(treeId),
-    queryFn: () => listMedia(treeId),
-  });
+  const { data: allMedia } = useQuery(mediaQuery(treeId));
 
   const attachments = (allMedia ?? []).filter(
     (m) => m.story_id === storyId && !m.mime_type?.startsWith("image/")
@@ -43,22 +39,14 @@ export function StoryAttachments({ treeId, storyId, editable = false }: Props) {
 
   const [confirmDeleteId, setConfirmDeleteId] = useState<string | null>(null);
 
-  const uploadMut = useMutation({
+  const uploadMut = useTreeMutation(treeId, {
     mutationFn: (file: File) => uploadMedia(treeId, file, { story_id: storyId }),
-    onSuccess: () => {
-      queryClient.invalidateQueries({ queryKey: queryKeys.media.all(treeId) });
-      toast.success("File attached");
-    },
-    onError: (e) => toast.error(e instanceof Error ? e.message : "Upload failed"),
+    successMessage: "File attached",
   });
 
-  const deleteMut = useMutation({
+  const deleteMut = useTreeMutation(treeId, {
     mutationFn: (id: string) => deleteMedia(treeId, id),
-    onSuccess: () => {
-      queryClient.invalidateQueries({ queryKey: queryKeys.media.all(treeId) });
-      toast.success("Attachment removed");
-    },
-    onError: (e) => toast.error(e instanceof Error ? e.message : "Delete failed"),
+    successMessage: "Attachment removed",
   });
 
   const handleDownload = async (m: Media) => {

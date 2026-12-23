@@ -1,7 +1,6 @@
 import { useState, type FormEvent } from "react";
 import { Link, useNavigate, useParams } from "react-router-dom";
 import { useMutation } from "@tanstack/react-query";
-import { toast } from "sonner";
 import { apiClient } from "@/api/client";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
@@ -16,11 +15,8 @@ export function ResetPasswordPage() {
 
   const mut = useMutation({
     mutationFn: () => apiClient.post<void>("/auth/reset-password", { token, new_password: password }),
-    onSuccess: () => {
-      toast.success("Password changed — please sign in.");
-      navigate("/login");
-    },
-    onError: (err) => toast.error(err instanceof Error ? err.message : "Invalid or expired link"),
+    onSuccess: () => navigate("/login"),
+    meta: { successMessage: "Password changed — please sign in." },
   });
 
   const ready = passwordStrength(password).score >= MIN_PASSWORD_SCORE && password === confirm;

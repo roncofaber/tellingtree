@@ -1,13 +1,11 @@
 import { useMemo, useRef, useState } from "react";
 import { useParams, useNavigate } from "react-router-dom";
-import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
-import { toast } from "sonner";
-import { getStory, updateStory, deleteStory, addTagToStory, removeTagFromStory } from "@/api/stories";
-import { getTree } from "@/api/trees";
-import { listPersons } from "@/api/persons";
-import { listRelationships } from "@/api/relationships";
-import { listTags, createTag, updateTag, deleteTag } from "@/api/tags";
-import { listTreePlaces } from "@/api/places";
+import { useQuery, useQueryClient } from "@tanstack/react-query";
+import { EMPTY_LIST } from "@/lib/constants";
+import { personsQuery, relationshipsQuery, storyQuery, tagsQuery, treePlacesQuery, treeQuery } from "@/lib/queries";
+import { useTreeMutation } from "@/hooks/useTreeMutation";
+import { updateStory, deleteStory, addTagToStory, removeTagFromStory } from "@/api/stories";
+import { createTag, updateTag, deleteTag } from "@/api/tags";
 import { useTreeRole } from "@/hooks/useTreeRole";
 import { UnsavedChangesGuard } from "@/components/common/UnsavedChangesGuard";
 import { queryKeys } from "@/lib/queryKeys";
@@ -29,11 +27,8 @@ import { StoryRenderer } from "@/components/editor/StoryRenderer";
 import { LocationInput } from "@/components/common/LocationInput";
 
 function LinkedPeople({ treeId, treeSlug, personIds }: { treeId: string; treeSlug: string; personIds: string[] }) {
-  const { data } = useQuery({
-    queryKey: queryKeys.persons.full(treeId),
-    queryFn: () => listPersons(treeId, 0, 50000),
-  });
-  const persons = (data?.items ?? []).filter(p => personIds.includes(p.id));
+  const { data } = useQuery(personsQuery(treeId));
+  const persons = (data ?? []).filter(p => personIds.includes(p.id));
   if (!persons.length) return null;
   return (
     <div className="space-y-2">
@@ -71,7 +66,6 @@ function ColorPicker({ value, onChange }: { value: string; onChange: (c: string)
 }
 
 function StoryTags({ treeId, storyId, tagIds, canEdit }: { treeId: string; storyId: string; tagIds: string[]; canEdit: boolean }) {
-  const queryClient = useQueryClient();
   const [showAdd, setShowAdd] = useState(false);
   const [newTagName, setNewTagName] = useState("");
   const [newTagColor, setNewTagColor] = useState(TAG_COLORS[0]);
@@ -79,10 +73,7 @@ function StoryTags({ treeId, storyId, tagIds, canEdit }: { treeId: string; story
   const [confirmDeleteTagId, setConfirmDeleteTagId] = useState<string | null>(null);
   const inputRef = useRef<HTMLInputElement>(null);
 
-  const { data: allTags } = useQuery({
-    queryKey: queryKeys.tags.all(treeId),
-    queryFn: () => listTags(treeId),
-  });
+  const { data: allTags } = useQuery(tagsQuery(treeId));
 
   const assignedTags = useMemo(() =>
     (allTags ?? []).filter(t => tagIds.includes(t.id)),
@@ -100,59 +91,39 @@ function StoryTags({ treeId, storyId, tagIds, canEdit }: { treeId: string; story
     return availableTags.filter(t => t.name.toLowerCase().includes(q));
   }, [availableTags, newTagName]);
 
-  const invalidate = () => {
-    queryClient.invalidateQueries({ queryKey: queryKeys.stories.detail(treeId, storyId) });
-    queryClient.invalidateQueries({ queryKey: queryKeys.stories.all(treeId) });
-    queryClient.invalidateQueries({ queryKey: queryKeys.tags.all(treeId) });
-  };
-
-  const addMut = useMutation({
+  const addMut = useTreeMutation(treeId, {
     mutationFn: (tagId: string) => addTagToStory(treeId, storyId, tagId),
-    onSuccess: invalidate,
-    onError: (e) => toast.error(e instanceof Error ? e.message : "Failed to add tag"),
   });
 
-  const removeMut = useMutation({
+  const removeMut = useTreeMutation(treeId, {
     mutationFn: (tagId: string) => removeTagFromStory(treeId, storyId, tagId),
-    onSuccess: invalidate,
-    onError: (e) => toast.error(e instanceof Error ? e.message : "Failed to remove tag"),
   });
 
-  const createAndAddMut = useMutation({
+  const createAndAddMut = useTreeMutation(treeId, {
     mutationFn: async () => {
       const tag = await createTag(treeId, { name: newTagName.trim(), color: newTagColor });
       await addTagToStory(treeId, storyId, tag.id);
       return tag;
     },
     onSuccess: () => {
-      invalidate();
       setNewTagName("");
       setShowAdd(false);
     },
-    onError: (e) => toast.error(e instanceof Error ? e.message : "Failed to create tag"),
   });
 
-  const updateTagMut = useMutation({
+  const updateTagMut = useTreeMutation(treeId, {
     mutationFn: () => {
       if (!editingTag) throw new Error("No tag");
       return updateTag(treeId, editingTag.id, { name: editingTag.name, color: editingTag.color });
     },
-    onSuccess: () => {
-      invalidate();
-      setEditingTag(null);
-      toast.success("Tag updated");
-    },
-    onError: (e) => toast.error(e instanceof Error ? e.message : "Failed to update tag"),
+    onSuccess: () => setEditingTag(null),
+    successMessage: "Tag updated",
   });
 
-  const deleteTagMut = useMutation({
+  const deleteTagMut = useTreeMutation(treeId, {
     mutationFn: (tagId: string) => deleteTag(treeId, tagId),
-    onSuccess: () => {
-      invalidate();
-      setEditingTag(null);
-      toast.success("Tag deleted");
-    },
-    onError: (e) => toast.error(e instanceof Error ? e.message : "Failed to delete tag"),
+    onSuccess: () => setEditingTag(null),
+    successMessage: "Tag deleted",
   });
 
   const handleAddExisting = (tagId: string) => {
@@ -303,44 +274,22 @@ export function StoryDetailPage() {
   const [editorContent, setEditorContent] = useState<string | null>(null);
   const [contentEdited, setContentEdited] = useState(false);
 
-  const { data: tree } = useQuery({
-    queryKey: queryKeys.trees.detail(treeSlug!),
-    queryFn:  () => getTree(treeSlug!),
-    enabled:  !!treeSlug,
-  });
+  const { data: tree } = useQuery(treeQuery(treeSlug));
 
   const treeId = tree?.id;
   const base = `/trees/${treeSlug}`;
 
-  const { data: story, isLoading, error } = useQuery({
-    queryKey: queryKeys.stories.detail(treeId!, storyId!),
-    queryFn: () => getStory(treeId!, storyId!),
-    enabled: !!treeId && !!storyId,
-  });
+  const { data: story, isLoading, error } = useQuery(storyQuery(treeId, storyId));
 
-  const { data: personsData } = useQuery({
-    queryKey: queryKeys.persons.full(treeId!),
-    queryFn: () => listPersons(treeId!, 0, 50000),
-    enabled: !!treeId,
-  });
+  const { data: persons = EMPTY_LIST } = useQuery(personsQuery(treeId));
 
-  const { data: placesData } = useQuery({
-    queryKey: queryKeys.places.forTree(treeId!),
-    queryFn: () => listTreePlaces(treeId!),
-    enabled: !!treeId,
-  });
+  const { data: places = EMPTY_LIST } = useQuery(treePlacesQuery(treeId));
 
-  const { data: relsData } = useQuery({
-    queryKey: queryKeys.relationships.full(treeId!),
-    queryFn: () => listRelationships(treeId!, 0, 50000),
-    enabled: !!treeId,
-  });
+  const { data: relationships = EMPTY_LIST } = useQuery(relationshipsQuery(treeId));
 
-  const persons = personsData?.items ?? [];
-  const relationships = relsData?.items ?? [];
   const myPersonId = treeId ? loadGraphSettings(treeId).myPersonId : null;
 
-  const updateMut = useMutation({
+  const updateMut = useTreeMutation(treeId, {
     mutationFn: () => {
       // Only follow mentions added or removed in this edit: people can also be linked without a mention
       const before = new Set(extractMentionPersonIds(story?.content ?? ""));
@@ -359,26 +308,16 @@ export function StoryDetailPage() {
       });
     },
     onSuccess: (updated) => {
-      queryClient.setQueryData(queryKeys.stories.detail(treeId!, storyId!), updated);
-      queryClient.invalidateQueries({ queryKey: queryKeys.stories.all(treeId!) });
+      queryClient.setQueryData(queryKeys.tree.story(treeId, storyId), updated);
       setEditing(false);
-      toast.success("Story saved");
     },
-    onError: (e) => {
-      toast.error(e instanceof Error ? e.message : "Failed to save story");
-    },
+    successMessage: "Story saved",
   });
 
-  const deleteMut = useMutation({
+  const deleteMut = useTreeMutation(treeId, {
     mutationFn: () => deleteStory(treeId!, storyId!),
-    onSuccess: () => {
-      queryClient.invalidateQueries({ queryKey: queryKeys.stories.all(treeId!) });
-      toast.success("Story deleted");
-      navigate(base);
-    },
-    onError: (e) => {
-      toast.error(e instanceof Error ? e.message : "Failed to delete story");
-    },
+    onSuccess: () => navigate(base),
+    successMessage: "Story deleted",
   });
 
   if (isLoading) return <LoadingSpinner />;
@@ -506,7 +445,7 @@ export function StoryDetailPage() {
 
           {/* Body */}
           <div className="prose prose-sm max-w-none py-2">
-            <StoryRenderer key={story.updated_at} content={story.content} persons={persons} places={placesData ?? undefined} treeSlug={treeSlug!} />
+            <StoryRenderer key={story.updated_at} content={story.content} persons={persons} places={places ?? undefined} treeSlug={treeSlug!} />
           </div>
 
           {/* Attachments */}

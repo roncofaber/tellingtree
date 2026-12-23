@@ -14,7 +14,8 @@ export function ForgotPasswordPage() {
   const mut = useMutation({
     mutationFn: (email: string) => apiClient.post<void>("/auth/forgot-password", { email }),
     onSuccess: () => setSent(true),
-    onError:   () => setSent(true), // Don't reveal if email exists
+    onError:   () => setSent(true),
+    meta: { hideError: true }, // Do not reveal whether the email exists
   });
 
   if (sent) {

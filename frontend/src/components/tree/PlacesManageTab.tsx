@@ -1,9 +1,11 @@
 import { useMemo, useState, useCallback } from "react";
 import { Link, useParams } from "react-router-dom";
-import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
-import { toast } from "sonner";
-import { listTreePlaceDetails, listTreePlaces, updatePlace, deletePlace, searchPlaces, batchGeocode, type BatchGeocodeEvent } from "@/api/places";
-import { listPersons, updatePerson } from "@/api/persons";
+import { useQuery, useQueryClient } from "@tanstack/react-query";
+import { EMPTY_LIST } from "@/lib/constants";
+import { personsQuery, placeSearchQuery, treePlaceDetailsQuery, treePlacesQuery } from "@/lib/queries";
+import { useTreeMutation } from "@/hooks/useTreeMutation";
+import { updatePlace, deletePlace, searchPlaces, batchGeocode, type BatchGeocodeEvent } from "@/api/places";
+import { updatePerson } from "@/api/persons";
 import { ConfirmDialog } from "@/components/common/ConfirmDialog";
 import { queryKeys } from "@/lib/queryKeys";
 import { Button } from "@/components/ui/button";
@@ -22,7 +24,6 @@ import type { Place } from "@/types/place";
 // ─── Edit dialog ──────────────────────────────────────────────────────────────
 
 function EditPlaceDialog({ place, treeId, onClose }: { place: Place | null; treeId: string; onClose: () => void }) {
-  const queryClient = useQueryClient();
   const [displayName, setDisplayName] = useState(place?.display_name ?? "");
   const [city,        setCity]        = useState(place?.city        ?? "");
   const [region,      setRegion]      = useState(place?.region      ?? "");
@@ -58,43 +59,29 @@ function EditPlaceDialog({ place, treeId, onClose }: { place: Place | null; tree
   };
 
   // Persons linked to this place (from cache — no extra request)
-  const { data: personsData } = useQuery({
-    queryKey: queryKeys.persons.full(treeId),
-    queryFn:  () => listPersons(treeId, 0, 50000),
-    enabled:  !!place,
-  });
+  const { data: persons = EMPTY_LIST } = useQuery({ ...personsQuery(treeId), enabled: !!place });
 
   const linked = useMemo(() => {
     if (!place) return [];
     const rows: { personId: string; name: string; rawString: string | null; field: "birth" | "death" }[] = [];
-    for (const p of personsData?.items ?? []) {
+    for (const p of persons) {
       const name = [p.given_name, p.family_name].filter(Boolean).join(" ") || "Unnamed";
       if (p.birth_place_id === place.id) rows.push({ personId: p.id, name, rawString: p.birth_location ?? null, field: "birth" });
       if (p.death_place_id === place.id) rows.push({ personId: p.id, name, rawString: p.death_location ?? null, field: "death" });
     }
     return rows;
-  }, [place, personsData]);
+  }, [place, persons]);
 
-  const saveMut = useMutation({
+  const saveMut = useTreeMutation(treeId, {
     mutationFn: () => updatePlace(place!.id, { display_name: displayName, city: city||null, region: region||null, country: country||null, lat: lat ? parseFloat(lat) : null, lon: lon ? parseFloat(lon) : null }),
-    onSuccess: () => {
-      queryClient.invalidateQueries({ queryKey: queryKeys.places.forTree(treeId) });
-      queryClient.invalidateQueries({ queryKey: queryKeys.places.forTreeDetails(treeId) });
-      toast.success("Place updated");
-      onClose();
-    },
-    onError: (e) => {
-      toast.error(e instanceof Error ? e.message : "Failed to update place");
-    },
+    onSuccess: () => onClose(),
+    successMessage: "Place updated",
+    invalidates: [queryKeys.places.all()],
   });
 
-  const unlinkMut = useMutation({
+  const unlinkMut = useTreeMutation(treeId, {
     mutationFn: ({ personId, field }: { personId: string; field: "birth" | "death" }) =>
       updatePerson(treeId, personId, field === "birth" ? { birth_place_id: null } : { death_place_id: null }),
-    onSuccess: () => {
-      queryClient.invalidateQueries({ queryKey: queryKeys.persons.full(treeId) });
-      queryClient.invalidateQueries({ queryKey: queryKeys.places.forTreeDetails(treeId) });
-    },
   });
 
   const handleMapPick = (pickedLat: number, pickedLon: number) => {
@@ -241,48 +228,36 @@ function preprocessLocationQuery(raw: string): string {
   return deduped.slice(0, 2).join(", ");
 }
 
+/** Link the people behind a raw location to a place, or unlink them with null. */
+function setPlace(treeId: string, links: PersonFieldLink[], placeId: string | null) {
+  return Promise.all(links.map(({ personId, field }) =>
+    updatePerson(treeId, personId, field === "birth" ? { birth_place_id: placeId } : { death_place_id: placeId })
+  ));
+}
+
 function GeocodeDialog({
   raw, treeId, onClose,
 }: { raw: RawLocation | null; treeId: string; onClose: () => void }) {
-  const queryClient = useQueryClient();
   const [query, setQuery]         = useState(() => preprocessLocationQuery(raw?.location ?? ""));
   const [submitted, setSubmitted] = useState(query);
-  const [applying, setApplying]   = useState(false);
-  const [linkError, setLinkError] = useState("");
 
-  const search = useQuery({
-    queryKey: queryKeys.places.search(submitted),
-    queryFn:  () => searchPlaces(submitted),
-    enabled:  submitted.length >= 2,
-  });
+  const search = useQuery(placeSearchQuery(submitted));
   const results = search.data ?? [];
   const searching = search.isFetching;
-  const error = linkError
-    || (search.isError ? "Search failed." : "")
+  const error = (search.isError ? "Search failed." : "")
     || (search.data?.length === 0 ? "No results found. Try a different query." : "");
 
   const doSearch = () => {
     const q = query.trim();
     if (q.length < 2) return;
-    setLinkError("");
     if (q === submitted) search.refetch();
     else setSubmitted(q);
   };
 
-  const applyResult = async (place: Place) => {
-    if (!raw) return;
-    setApplying(true); setLinkError("");
-    try {
-      await Promise.all((raw.links ?? raw.personIds.map(id => ({ personId: id, field: raw.field }))).map(link =>
-        updatePerson(treeId, link.personId, link.field === "birth" ? { birth_place_id: place.id } : { death_place_id: place.id })
-      ));
-      queryClient.invalidateQueries({ queryKey: queryKeys.persons.full(treeId) });
-      queryClient.invalidateQueries({ queryKey: queryKeys.places.forTree(treeId) });
-      queryClient.invalidateQueries({ queryKey: queryKeys.places.forTreeDetails(treeId) });
-      onClose();
-    } catch { setLinkError("Failed to link place."); }
-    finally { setApplying(false); }
-  };
+  const linkMut = useTreeMutation(treeId, {
+    mutationFn: (place: Place) => setPlace(treeId, raw?.links ?? [], place.id),
+    onSuccess: () => onClose(),
+  });
 
   return (
     <Dialog open={!!raw} onOpenChange={o => { if (!o) onClose(); }}>
@@ -322,8 +297,8 @@ function GeocodeDialog({
                   <button
                     key={place.id}
                     className="w-full text-left rounded-lg border border-border bg-card px-4 py-3 hover:border-primary/50 hover:bg-accent transition-colors disabled:opacity-50"
-                    disabled={applying}
-                    onClick={() => applyResult(place)}
+                    disabled={linkMut.isPending}
+                    onClick={() => linkMut.mutate(place)}
                   >
                     <div className="flex items-start justify-between gap-3">
                       <div className="min-w-0 flex-1">
@@ -363,31 +338,24 @@ interface RawLocationEntry extends RawLocation {
 function RawLocationsTab({ treeId }: { treeId: string }) {
   const queryClient = useQueryClient();
   const [geocoding, setGeocoding] = useState<RawLocation | null>(null);
-  const [batchRunning, setBatchRunning] = useState(false);
   const [batchProgress, setBatchProgress] = useState<BatchGeocodeEvent | null>(null);
   const [filter, setFilter] = useState<"all" | "unlinked" | "linked">("all");
   const [search, setSearch] = useState("");
   const [expandedRow, setExpandedRow] = useState<string | null>(null);
 
-  const { data: personsData } = useQuery({
-    queryKey: queryKeys.persons.full(treeId),
-    queryFn: () => listPersons(treeId, 0, 50000),
-  });
+  const { data: persons = EMPTY_LIST } = useQuery(personsQuery(treeId));
 
-  const { data: placesData } = useQuery({
-    queryKey: queryKeys.places.forTree(treeId),
-    queryFn: () => listTreePlaces(treeId),
-  });
+  const { data: places = EMPTY_LIST } = useQuery(treePlacesQuery(treeId));
 
   const placeNameMap = useMemo(() => {
     const m = new Map<string, string>();
-    for (const p of placesData ?? []) m.set(p.id, p.display_name);
+    for (const p of places) m.set(p.id, p.display_name);
     return m;
-  }, [placesData]);
+  }, [places]);
 
   const allLocations = useMemo((): RawLocationEntry[] => {
     const map = new Map<string, RawLocationEntry>();
-    for (const p of personsData?.items ?? []) {
+    for (const p of persons) {
       for (const f of ["birth", "death"] as const) {
         const loc = f === "birth" ? p.birth_location : p.death_location;
         const pid = f === "birth" ? p.birth_place_id : p.death_place_id;
@@ -412,7 +380,7 @@ function RawLocationsTab({ treeId }: { treeId: string }) {
       }
     }
     return [...map.values()];
-  }, [personsData, placeNameMap]);
+  }, [persons, placeNameMap]);
 
   const filtered = useMemo(() => {
     let items = allLocations;
@@ -425,27 +393,29 @@ function RawLocationsTab({ treeId }: { treeId: string }) {
 
   const unlinkedCount = allLocations.filter(l => !l.placeId).length;
 
-  const handleBatchGeocode = async () => {
-    setBatchRunning(true); setBatchProgress(null);
-    let lastRefresh = 0;
-    try {
+  const unlinkMut = useTreeMutation(treeId, {
+    mutationFn: (links: PersonFieldLink[]) => setPlace(treeId, links, null),
+    successMessage: "Place link removed",
+  });
+
+  const refresh = () => queryClient.invalidateQueries({ queryKey: queryKeys.tree.all(treeId) });
+
+  const batchMut = useTreeMutation(treeId, {
+    mutationFn: async () => {
+      setBatchProgress(null);
+      let lastRefresh = 0;
       await batchGeocode(treeId, (event) => {
         setBatchProgress(event);
         const now = Date.now();
         if (event.status === "linked" && now - lastRefresh > 3000) {
           lastRefresh = now;
-          queryClient.invalidateQueries({ queryKey: queryKeys.persons.full(treeId) });
-          queryClient.invalidateQueries({ queryKey: queryKeys.places.forTree(treeId) });
-          queryClient.invalidateQueries({ queryKey: queryKeys.places.forTreeDetails(treeId) });
+          refresh();
         }
       });
-      queryClient.invalidateQueries({ queryKey: queryKeys.persons.full(treeId) });
-      queryClient.invalidateQueries({ queryKey: queryKeys.places.forTree(treeId) });
-      queryClient.invalidateQueries({ queryKey: queryKeys.places.forTreeDetails(treeId) });
-    } finally { setBatchRunning(false); }
-  };
+    },
+  });
 
-  if (!allLocations.length && !batchRunning) return <p className="text-sm text-muted-foreground py-6 text-center">No raw locations found.</p>;
+  if (!allLocations.length && !batchMut.isPending) return <p className="text-sm text-muted-foreground py-6 text-center">No raw locations found.</p>;
 
   return (
     <div className="space-y-3">
@@ -467,11 +437,11 @@ function RawLocationsTab({ treeId }: { treeId: string }) {
           ))}
           <span className="text-xs text-muted-foreground whitespace-nowrap">{filtered.length} shown</span>
         </div>
-        <Button size="sm" variant="outline" disabled={batchRunning || unlinkedCount === 0} onClick={handleBatchGeocode}>
-          {batchRunning ? "Geocoding…" : `Geocode All (${unlinkedCount})`}
+        <Button size="sm" variant="outline" disabled={batchMut.isPending || unlinkedCount === 0} onClick={() => batchMut.mutate()}>
+          {batchMut.isPending ? "Geocoding…" : `Geocode All (${unlinkedCount})`}
         </Button>
       </div>
-      {batchRunning && batchProgress && (
+      {batchMut.isPending && batchProgress && (
         <div className="space-y-1.5 rounded-lg border p-3">
           <div className="flex justify-between text-xs">
             <span className="text-muted-foreground">
@@ -522,14 +492,7 @@ function RawLocationsTab({ treeId }: { treeId: string }) {
                     {raw.placeId ? "Remap" : "Geocode"}
                   </Button>
                   {raw.placeId && (
-                    <Button size="sm" variant="ghost" className="text-destructive hover:text-destructive" onClick={() => {
-                      Promise.all(raw.links.map(link => updatePerson(treeId, link.personId, link.field === "birth" ? { birth_place_id: null } : { death_place_id: null }))).then(() => {
-                        queryClient.invalidateQueries({ queryKey: queryKeys.persons.full(treeId) });
-                        queryClient.invalidateQueries({ queryKey: queryKeys.places.forTree(treeId) });
-                        queryClient.invalidateQueries({ queryKey: queryKeys.places.forTreeDetails(treeId) });
-                        toast.success("Place link removed");
-                      });
-                    }}>
+                    <Button size="sm" variant="ghost" className="text-destructive hover:text-destructive" disabled={unlinkMut.isPending} onClick={() => unlinkMut.mutate(raw.links)}>
                       Unlink
                     </Button>
                   )}
@@ -592,28 +555,18 @@ function exportGeoJSON(places: PlaceDetail[]) {
 
 export function PlacesManageTab({ treeId }: { treeId: string }) {
   const { treeSlug } = useParams<{ treeSlug: string }>();
-  const queryClient = useQueryClient();
   const [search,          setSearch]          = useState("");
   const [editing,         setEditing]         = useState<Place | null>(null);
   const [deleting,        setDeleting]        = useState<Place | null>(null);
   const [collapsedCountries, setCollapsedCountries] = useState<Set<string>>(new Set());
   const [expandedPersons,   setExpandedPersons]    = useState<Set<string>>(new Set());
 
-  const { data: places, isLoading } = useQuery({
-    queryKey: queryKeys.places.forTreeDetails(treeId),
-    queryFn:  () => listTreePlaceDetails(treeId),
-  });
+  const { data: places, isLoading } = useQuery(treePlaceDetailsQuery(treeId));
 
-  const deleteMut = useMutation({
+  const deleteMut = useTreeMutation(treeId, {
     mutationFn: (id: string) => deletePlace(id),
-    onSuccess: () => {
-      queryClient.invalidateQueries({ queryKey: queryKeys.places.forTree(treeId) });
-      queryClient.invalidateQueries({ queryKey: queryKeys.places.forTreeDetails(treeId) });
-      toast.success("Place deleted");
-    },
-    onError: (e) => {
-      toast.error(e instanceof Error ? e.message : "Failed to delete place");
-    },
+    successMessage: "Place deleted",
+    invalidates: [queryKeys.places.all()],
   });
 
   const filtered = useMemo(() => {

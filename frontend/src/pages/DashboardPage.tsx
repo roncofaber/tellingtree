@@ -1,6 +1,8 @@
 import { useRef, useState } from "react";
 import { Link, useNavigate } from "react-router-dom";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
+import { getErrorMessage } from "@/lib/errors";
+import { treesQuery } from "@/lib/queries";
 import { toast } from "sonner";
 import {
   DndContext, closestCenter, PointerSensor, KeyboardSensor,
@@ -11,7 +13,7 @@ import {
   arrayMove, rectSortingStrategy, verticalListSortingStrategy,
 } from "@dnd-kit/sortable";
 import { CSS } from "@dnd-kit/utilities";
-import { listTrees, createTree, deleteTree } from "@/api/trees";
+import { createTree, deleteTree } from "@/api/trees";
 import { importGedcomStreaming, importZipStreaming, type ImportProgress } from "@/api/imports";
 import { queryKeys } from "@/lib/queryKeys";
 import { TreePine, Globe, Lock, Pin, LayoutGrid, LayoutList, GripVertical } from "lucide-react";
@@ -148,10 +150,7 @@ export function DashboardPage() {
   const gedcomRef = useRef<HTMLInputElement>(null);
   const zipRef = useRef<HTMLInputElement>(null);
 
-  const { data: trees, isLoading, error } = useQuery({
-    queryKey: queryKeys.trees.all(),
-    queryFn: () => listTrees(),
-  });
+  const { data: trees, isLoading, error } = useQuery(treesQuery());
 
   const sensors = useSensors(
     useSensor(PointerSensor, { activationConstraint: { distance: 8 } }),
@@ -169,7 +168,7 @@ export function DashboardPage() {
       if (startFrom === "zip") {
         if (!zipFile) { setCreateError("Please select a ZIP backup file."); return; }
         const result = await importZipStreaming(zipFile, newTreeName || undefined, (e) => setImportProgress(e));
-        queryClient.invalidateQueries({ queryKey: queryKeys.trees.all() });
+        queryClient.invalidateQueries({ queryKey: queryKeys.trees.list() });
         setDialogOpen(false); resetDialog();
         const skipped = result.media_skipped > 0 ? ` (${result.media_skipped} media files skipped)` : "";
         toast.success(`Tree restored: ${result.persons_created} people, ${result.stories_created} stories, ${result.media_imported} media${skipped}`);
@@ -184,13 +183,13 @@ export function DashboardPage() {
             throw e;
           }
         }
-        queryClient.invalidateQueries({ queryKey: queryKeys.trees.all() });
+        queryClient.invalidateQueries({ queryKey: queryKeys.trees.list() });
         setDialogOpen(false); resetDialog();
         toast.success(startFrom === "gedcom" ? "Tree created and data imported" : "Tree created");
         navigate(`/trees/${tree.slug}`);
       }
     } catch (e) {
-      const msg = e instanceof Error ? e.message : "Failed";
+      const msg = getErrorMessage(e);
       setCreateError(msg);
       toast.error(msg);
     } finally { setCreating(false); }
@@ -201,7 +200,7 @@ export function DashboardPage() {
   const treeOrder = user?.preferences?.tree_order ?? [];
 
   // Sort: respect saved order, append any new trees at the end
-  const sortedTrees = [...(trees?.items ?? [])].sort((a, b) => {
+  const sortedTrees = [...(trees ?? [])].sort((a, b) => {
     const ai = treeOrder.indexOf(a.id);
     const bi = treeOrder.indexOf(b.id);
     if (ai !== -1 && bi !== -1) return ai - bi;
@@ -243,7 +242,7 @@ export function DashboardPage() {
   };
 
   if (error)
-    return <ErrorMessage message={error instanceof Error ? error.message : "Failed to load trees"} />;
+    return <ErrorMessage message={getErrorMessage(error)} />;
 
   const treeIds = sortedTrees.map(t => t.id);
 
@@ -406,7 +405,7 @@ export function DashboardPage() {
               </div>
             ))}
           </div>
-        ) : trees?.items.length === 0 ? (
+        ) : trees?.length === 0 ? (
           <div className="flex flex-col items-center justify-center py-20 gap-4 text-center">
             <TreePine className="h-14 w-14 text-muted-foreground/20" />
             <div>

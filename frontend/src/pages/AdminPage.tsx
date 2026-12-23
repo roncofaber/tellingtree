@@ -1,13 +1,15 @@
 import { useState, type FormEvent } from "react";
-import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
+import { useQuery, useMutation } from "@tanstack/react-query";
+import { queryKeys } from "@/lib/queryKeys";
+import { adminInvitesQuery, adminStatsQuery, adminTreesQuery, adminUsersQuery } from "@/lib/queries";
 import { formatRelativeTime } from "@/lib/dates";
 import { toast } from "sonner";
 import { Link, Navigate } from "react-router-dom";
 import { useAuth } from "@/hooks/useAuth";
 import {
-  listRegistrationInvites, createRegistrationInvite, revokeRegistrationInvite,
-  listAllUsers, listAllTrees, approveUser, rejectUser, generateResetToken, deleteUser,
-  promoteUser, demoteUser, getAdminStats,
+  createRegistrationInvite, revokeRegistrationInvite,
+  approveUser, rejectUser, generateResetToken, deleteUser,
+  promoteUser, demoteUser,
 } from "@/api/admin";
 import { PageHeader } from "@/components/common/PageHeader";
 import { Button } from "@/components/ui/button";
@@ -31,22 +33,11 @@ import {
   Users, Trees, Mail, ShieldCheck, Clock, MoreHorizontal,
   Globe, Lock, User as UserIcon, ScrollText,
 } from "lucide-react";
-import type { AdminStats } from "@/api/admin";
-
-const adminKeys = {
-  invites: ["admin", "invites"] as const,
-  users:   ["admin", "users"]   as const,
-  trees:   ["admin", "trees"]   as const,
-  stats:   ["admin", "stats"]   as const,
-};
 
 // ── Overview tab ──────────────────────────────────────────────────────────────
 
 function OverviewTab() {
-  const { data: stats, isLoading } = useQuery<AdminStats>({
-    queryKey: adminKeys.stats,
-    queryFn:  getAdminStats,
-  });
+  const { data: stats, isLoading } = useQuery(adminStatsQuery());
 
   if (isLoading) return <LoadingSpinner />;
 
@@ -96,10 +87,9 @@ function OverviewTab() {
 // ── Users tab ─────────────────────────────────────────────────────────────────
 
 function UsersTab() {
-  const queryClient = useQueryClient();
   const { user: me } = useAuth();
 
-  const { data: users, isLoading } = useQuery({ queryKey: adminKeys.users, queryFn: listAllUsers });
+  const { data: users, isLoading } = useQuery(adminUsersQuery());
 
   const [search,        setSearch]        = useState("");
   const [statusFilter,  setStatusFilter]  = useState<"all" | "pending" | "active" | "superadmin">("all");
@@ -111,17 +101,31 @@ function UsersTab() {
   const [demoteTarget,  setDemoteTarget]  = useState<{ id: string; username: string } | null>(null);
   const [resetUrl,      setResetUrl]      = useState<string | null>(null);
 
-  const invalidate = () => {
-    queryClient.invalidateQueries({ queryKey: adminKeys.users });
-    queryClient.invalidateQueries({ queryKey: adminKeys.stats });
-  };
-
-  const approveMut = useMutation({ mutationFn: approveUser,  onSuccess: () => { invalidate(); toast.success("User approved");   }, onError: (e) => toast.error(e instanceof Error ? e.message : "Failed to approve user") });
-  const rejectMut  = useMutation({ mutationFn: rejectUser,   onSuccess: () => { invalidate(); toast.success("User suspended");  }, onError: (e) => toast.error(e instanceof Error ? e.message : "Failed to suspend user") });
-  const deleteMut  = useMutation({ mutationFn: deleteUser,   onSuccess: () => { invalidate(); toast.success("User deleted");    }, onError: (e) => toast.error(e instanceof Error ? e.message : "Failed to delete user") });
-  const promoteMut = useMutation({ mutationFn: promoteUser,  onSuccess: () => { invalidate(); toast.success("Promoted to superadmin"); }, onError: (e) => toast.error(e instanceof Error ? e.message : "Failed to promote user") });
-  const demoteMut  = useMutation({ mutationFn: demoteUser,   onSuccess: () => { invalidate(); toast.success("Superadmin removed");     }, onError: (e) => toast.error(e instanceof Error ? e.message : "Failed to demote user") });
-  const resetMut   = useMutation({ mutationFn: generateResetToken, onSuccess: (data) => setResetUrl(data.url), onError: (e) => toast.error(e instanceof Error ? e.message : "Failed to generate reset link") });
+  const approveMut = useMutation({
+    mutationFn: approveUser,
+    meta: { successMessage: "User approved", invalidates: [queryKeys.admin.all()] },
+  });
+  const rejectMut  = useMutation({
+    mutationFn: rejectUser,
+    meta: { successMessage: "User suspended", invalidates: [queryKeys.admin.all()] },
+  });
+  const deleteMut  = useMutation({
+    mutationFn: deleteUser,
+    meta: { successMessage: "User deleted", invalidates: [queryKeys.admin.all()] },
+  });
+  const promoteMut = useMutation({
+    mutationFn: promoteUser,
+    meta: { successMessage: "Promoted to superadmin", invalidates: [queryKeys.admin.all()] },
+  });
+  const demoteMut  = useMutation({
+    mutationFn: demoteUser,
+    meta: { successMessage: "Superadmin removed", invalidates: [queryKeys.admin.all()] },
+  });
+  const resetMut   = useMutation({
+    mutationFn: generateResetToken,
+    onSuccess: (data) => setResetUrl(data.url),
+    meta: { invalidates: [queryKeys.admin.all()] },
+  });
 
   const filtered = (users ?? []).filter(u => {
     const q = search.trim().toLowerCase();
@@ -321,7 +325,7 @@ function UsersTab() {
 // ── Trees tab ─────────────────────────────────────────────────────────────────
 
 function TreesTab() {
-  const { data: trees, isLoading } = useQuery({ queryKey: adminKeys.trees, queryFn: listAllTrees });
+  const { data: trees, isLoading } = useQuery(adminTreesQuery());
   const [search, setSearch] = useState("");
 
   const filtered = (trees ?? []).filter(t => {
@@ -389,34 +393,25 @@ function TreesTab() {
 // ── Invites tab ───────────────────────────────────────────────────────────────
 
 function InvitesTab() {
-  const queryClient = useQueryClient();
-  const { data: invites, isLoading } = useQuery({ queryKey: adminKeys.invites, queryFn: listRegistrationInvites });
+  const { data: invites, isLoading } = useQuery(adminInvitesQuery());
   const [revokeTarget, setRevokeTarget] = useState<string | null>(null);
   const [inviteEmail,  setInviteEmail]  = useState("");
   const [inviteNote,   setInviteNote]   = useState("");
   const [inviteDays,   setInviteDays]   = useState(7);
 
-  const invalidate = () => {
-    queryClient.invalidateQueries({ queryKey: adminKeys.invites });
-    queryClient.invalidateQueries({ queryKey: adminKeys.stats });
-  };
-
   const createMut = useMutation({
     mutationFn: () => createRegistrationInvite({ email: inviteEmail || null, note: inviteNote || null, expires_in_days: inviteDays }),
     onSuccess: (invite) => {
-      invalidate();
       setInviteEmail(""); setInviteNote(""); setInviteDays(7);
       const link = `${window.location.origin}/register/${invite.token}`;
       navigator.clipboard.writeText(link);
-      toast.success("Invite created and link copied to clipboard");
     },
-    onError: (e) => toast.error(e instanceof Error ? e.message : "Failed to create invite"),
+    meta: { successMessage: "Invite created and link copied to clipboard", invalidates: [queryKeys.admin.all()] },
   });
 
   const revokeMut = useMutation({
     mutationFn: revokeRegistrationInvite,
-    onSuccess: () => { invalidate(); toast.success("Invite revoked"); },
-    onError: (e) => toast.error(e instanceof Error ? e.message : "Failed to revoke invite"),
+    meta: { successMessage: "Invite revoked", invalidates: [queryKeys.admin.all()] },
   });
 
   const outstanding = (invites ?? []).filter(i => !i.used_at && new Date(i.expires_at) > new Date());

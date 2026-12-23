@@ -1,12 +1,12 @@
 import { useMemo, useState } from "react";
 import { Link, useParams } from "react-router-dom";
-import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
-import { toast } from "sonner";
-import { listPersons, deletePerson } from "@/api/persons";
-import { listRelationships } from "@/api/relationships";
+import { useQuery } from "@tanstack/react-query";
+import { EMPTY_LIST } from "@/lib/constants";
+import { personsQuery, relationshipsQuery } from "@/lib/queries";
+import { useTreeMutation } from "@/hooks/useTreeMutation";
+import { deletePerson } from "@/api/persons";
 import { EditIcon, DeleteIcon } from "@/components/common/ActionIcons";
 import { ConfirmDialog } from "@/components/common/ConfirmDialog";
-import { queryKeys } from "@/lib/queryKeys";
 import { formatFlexDate } from "@/lib/dates";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -39,7 +39,6 @@ function sortPersons(persons: Person[], sort: SortKey): Person[] {
 
 export function PersonsTab({ treeId }: { treeId: string }) {
   const { treeSlug } = useParams<{ treeSlug: string }>();
-  const queryClient = useQueryClient();
   const { canEdit } = useTreeRole();
 
   // Filter state
@@ -52,40 +51,27 @@ export function PersonsTab({ treeId }: { treeId: string }) {
   const [deleteId, setDeleteId] = useState<string | null>(null);
   const [pageSize, setPageSize] = useState(50);
 
-  const { data, isLoading } = useQuery({
-    queryKey: queryKeys.persons.full(treeId),
-    queryFn:  () => listPersons(treeId, 0, 50000),
-  });
+  const { data, isLoading } = useQuery(personsQuery(treeId));
 
-  const { data: relsData } = useQuery({
-    queryKey: queryKeys.relationships.full(treeId),
-    queryFn: () => listRelationships(treeId, 0, 50000),
-  });
+  const { data: relationships = EMPTY_LIST } = useQuery(relationshipsQuery(treeId));
 
   const connectionCounts = useMemo(() => {
     const counts = new Map<string, number>();
-    for (const r of relsData?.items ?? []) {
+    for (const r of relationships) {
       counts.set(r.person_a_id, (counts.get(r.person_a_id) ?? 0) + 1);
       counts.set(r.person_b_id, (counts.get(r.person_b_id) ?? 0) + 1);
     }
     return counts;
-  }, [relsData]);
+  }, [relationships]);
 
-  const deleteMut = useMutation({
+  const deleteMut = useTreeMutation(treeId, {
     mutationFn: (id: string) => deletePerson(treeId, id),
-    onSuccess: () => {
-      queryClient.invalidateQueries({ queryKey: queryKeys.persons.all(treeId) });
-      queryClient.invalidateQueries({ queryKey: queryKeys.relationships.all(treeId) });
-      toast.success("Person deleted");
-    },
-    onError: (e) => {
-      toast.error(e instanceof Error ? e.message : "Failed to delete person");
-    },
+    successMessage: "Person deleted",
   });
 
   // Client-side filter + sort
   const filtered = useMemo(() => {
-    let items = data?.items ?? [];
+    let items = data ?? [];
     const q = normalize(search.trim());
     if (q) items = items.filter((p) => {
       const name = normalize([p.given_name, p.family_name, p.nickname, p.maiden_name].filter(Boolean).join(" "));
@@ -148,7 +134,7 @@ export function PersonsTab({ treeId }: { treeId: string }) {
             </SelectContent>
           </Select>
           <span className="text-xs text-muted-foreground whitespace-nowrap">
-            {filtered.length} / {data?.total ?? 0} people
+            {filtered.length} / {data?.length ?? 0} people
           </span>
         </div>
         {canEdit && <Button className="h-8 shrink-0" onClick={() => setAddDialogOpen(true)}>+ Add Person</Button>}

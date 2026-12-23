@@ -279,6 +279,10 @@ This document tracks key design decisions and user suggestions for the project.
 **Decision**: Caddy compresses all responses with `encode`.
 **Rationale**: Every production response passes through it, so the API needs no middleware of its own.
 
+### Shared queries and one handler for changes
+**Decision**: Every query is defined once in `frontend/src/lib/queries.ts` with TanStack's `queryOptions`. Changes to a tree go through `useTreeMutation`, which refreshes everything shown from that tree. Success messages, error messages and refreshes are handled in one `MutationCache` in `lib/queryClient.ts`, driven by the mutation's `meta`.
+**Rationale**: Each screen listed the data it affected by hand and missed some: a deleted person did not appear in an open trash, and a new profile photo or birthplace did not reach the graph or the map. Only visible data is loaded again, so refreshing the whole tree costs little.
+
 ## User Suggestions
 
 - (2026-12-23) Tackle performance, shared UI, consistency and industry standards together. Breaking changes are fine at this stage.

@@ -3,12 +3,15 @@ import { useEffect, useRef, useState } from "react";
 import { Globe, Lock } from "lucide-react";
 import { useParams, useNavigate } from "react-router-dom";
 import { PageHeader } from "@/components/common/PageHeader";
-import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
+import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
+import { getErrorMessage } from "@/lib/errors";
+import { EMPTY_LIST } from "@/lib/constants";
+import { membersQuery, personsQuery, treeQuery } from "@/lib/queries";
+import { useTreeMutation } from "@/hooks/useTreeMutation";
 import { toast } from "sonner";
-import { getTree, updateTree, deleteTree, transferTree, listMembers } from "@/api/trees";
+import { updateTree, deleteTree, transferTree } from "@/api/trees";
 import { useAuth } from "@/hooks/useAuth";
 import { resetTreeGeocoding } from "@/api/places";
-import { listPersons } from "@/api/persons";
 import { importGedcomStreaming, type ImportResult, type ImportProgress } from "@/api/imports";
 import { useTreeRole } from "@/hooks/useTreeRole";
 import { queryKeys } from "@/lib/queryKeys";
@@ -155,11 +158,7 @@ export function TreeManagePage() {
   // Geocoding reset
   const [confirmReset, setConfirmReset] = useState(false);
 
-  const { data: tree, isLoading } = useQuery({
-    queryKey: queryKeys.trees.detail(treeSlug!),
-    queryFn:  () => getTree(treeSlug!),
-    enabled:  !!treeSlug,
-  });
+  const { data: tree, isLoading } = useQuery(treeQuery(treeSlug));
 
   const treeId = tree?.id;
   const base = `/trees/${treeSlug}`;
@@ -174,13 +173,9 @@ export function TreeManagePage() {
     setGraphSettings(loadGraphSettings(treeId));
   }
 
-  const { data: personsData } = useQuery({
-    queryKey: queryKeys.persons.full(treeId!),
-    queryFn:  () => listPersons(treeId!, 0, 50000),
-    enabled:  !!treeId,
-  });
+  const { data: persons = EMPTY_LIST } = useQuery(personsQuery(treeId));
 
-  const updateMut = useMutation({
+  const updateMut = useTreeMutation(treeId, {
     mutationFn: () => {
       const payload: { name: string; description: string | null; icon?: string; slug?: string } = {
         name, description: desc || null, icon,
@@ -189,65 +184,41 @@ export function TreeManagePage() {
       return updateTree(treeId!, payload);
     },
     onSuccess: (updated) => {
-      queryClient.invalidateQueries({ queryKey: queryKeys.trees.detail(treeId!) });
-      queryClient.invalidateQueries({ queryKey: queryKeys.trees.all() });
       setEditMode(false);
-      toast.success("Tree updated");
       if (updated.slug !== treeSlug) {
         navigate(`/trees/${updated.slug}/manage`, { replace: true });
       }
     },
-    onError: (e) => {
-      toast.error(e instanceof Error ? e.message : "Failed to update tree");
-    },
+    successMessage: "Tree updated",
+    invalidates: [queryKeys.trees.all()],
   });
 
   const deleteMut = useMutation({
     mutationFn: () => deleteTree(treeId!),
-    onSuccess: () => {
-      queryClient.invalidateQueries({ queryKey: queryKeys.trees.all() });
-      toast.success("Tree deleted");
-      navigate("/dashboard");
-    },
-    onError: (e) => {
-      toast.error(e instanceof Error ? e.message : "Failed to delete tree");
-    },
+    onSuccess: () => navigate("/dashboard"),
+    meta: { successMessage: "Tree deleted", invalidates: [queryKeys.trees.list()] },
   });
 
-  const visibilityMut = useMutation({
+  const visibilityMut = useTreeMutation(treeId, {
     mutationFn: () => updateTree(treeId!, { is_public: !tree?.is_public }),
-    onSuccess: () => {
-      queryClient.invalidateQueries({ queryKey: queryKeys.trees.detail(treeSlug!) });
-      toast.success(tree?.is_public ? "Tree is now private" : "Tree is now public");
-    },
-    onError: (e) => {
-      toast.error(e instanceof Error ? e.message : "Failed to change visibility");
-    },
+    onSuccess: () => toast.success(tree?.is_public ? "Tree is now private" : "Tree is now public"),
+    invalidates: [queryKeys.trees.all()],
   });
 
   const { canEdit, canManage } = useTreeRole();
   const isOwner = !!user && !!tree && user.id === tree.owner_id;
 
-  const { data: members } = useQuery({
-    queryKey: queryKeys.trees.members(treeId!),
-    queryFn:  () => listMembers(treeId!),
-    enabled:  !!treeId && isOwner,
-  });
+  const { data: members } = useQuery({ ...membersQuery(treeId), enabled: isOwner });
   const transferableMembers = (members ?? []).filter(m => m.user_id !== tree?.owner_id);
   const transferTarget = transferableMembers.find(m => m.user_id === transferTargetId);
 
-  const transferMut = useMutation({
+  const transferMut = useTreeMutation(treeId, {
     mutationFn: () => transferTree(treeId!, transferTargetId),
     onSuccess: () => {
       toast.success(`Ownership transferred to ${transferTarget?.username || "member"}`);
-      queryClient.invalidateQueries({ queryKey: queryKeys.trees.detail(treeSlug!) });
-      queryClient.invalidateQueries({ queryKey: queryKeys.trees.members(treeId!) });
-      queryClient.invalidateQueries({ queryKey: queryKeys.trees.all() });
       navigate("/dashboard");
     },
-    onError: (e) => {
-      toast.error(e instanceof Error ? e.message : "Failed to transfer ownership");
-    },
+    invalidates: [queryKeys.trees.all()],
   });
 
   const startEdit = () => {
@@ -266,23 +237,18 @@ export function TreeManagePage() {
         setImportProgress(event);
       });
       setImportResult(result);
-      queryClient.invalidateQueries({ queryKey: queryKeys.persons.all(treeId!) });
-      queryClient.invalidateQueries({ queryKey: queryKeys.relationships.all(treeId!) });
     } catch (e) {
-      setImportError(e instanceof Error ? e.message : "Import failed");
-    } finally { setImporting(false); }
+      setImportError(getErrorMessage(e));
+    } finally {
+      setImporting(false);
+      queryClient.invalidateQueries({ queryKey: queryKeys.tree.all(treeId) });
+    }
   };
 
-  const resetGeocodingMut = useMutation({
+  const resetGeocodingMut = useTreeMutation(treeId, {
     mutationFn: () => resetTreeGeocoding(treeId!),
     onSuccess: ({ cleared }) => {
-      queryClient.invalidateQueries({ queryKey: queryKeys.places.forTree(treeId!) });
-      queryClient.invalidateQueries({ queryKey: queryKeys.places.forTreeDetails(treeId!) });
-      queryClient.invalidateQueries({ queryKey: queryKeys.persons.full(treeId!) });
       toast.success(`Cleared ${cleared} place link${cleared !== 1 ? "s" : ""}`);
-    },
-    onError: (e) => {
-      toast.error(e instanceof Error ? e.message : "Failed to reset geocoding");
     },
   });
 
@@ -340,7 +306,7 @@ export function TreeManagePage() {
                       {slug && slug !== tree?.slug && <span className="text-amber-600"> · existing links will break</span>}
                     </p>
                   </div>
-                  {updateMut.error && <p className="text-sm text-destructive">{updateMut.error instanceof Error ? updateMut.error.message : "Failed to save"}</p>}
+                  {updateMut.error && <p className="text-sm text-destructive">{getErrorMessage(updateMut.error)}</p>}
                   <div className="flex gap-2 pt-1">
                     <Button size="sm" disabled={updateMut.isPending} onClick={() => updateMut.mutate()}>{updateMut.isPending ? "Saving…" : "Save changes"}</Button>
                     <Button size="sm" variant="outline" onClick={() => setEditMode(false)}>Cancel</Button>
@@ -411,7 +377,7 @@ export function TreeManagePage() {
             </CardHeader>
             <CardContent className="space-y-2">
               {graphSettings.myPersonId && (() => {
-                const me = personsData?.items.find(p => p.id === graphSettings.myPersonId);
+                const me = persons.find(p => p.id === graphSettings.myPersonId);
                 const meName = me ? [me.given_name, me.family_name].filter(Boolean).join(" ") : "Unknown";
                 return (
                   <div className="flex items-center justify-between gap-3 rounded-md border bg-muted/40 px-3 py-2">
@@ -434,7 +400,7 @@ export function TreeManagePage() {
               />
               {rootSearch && (
                 <div className="border rounded-md max-h-40 overflow-y-auto">
-                  {(personsData?.items ?? [])
+                  {persons
                     .filter(p => [p.given_name, p.family_name].join(" ").toLowerCase().includes(rootSearch.toLowerCase()))
                     .slice(0, 8)
                     .map(p => {
@@ -564,7 +530,7 @@ export function TreeManagePage() {
                         <Input placeholder="Search…" value={rootSearch} onChange={e => setRootSearch(e.target.value)} className="h-7 text-xs" />
                         {rootSearch && (
                           <ul className="border rounded-md max-h-32 overflow-y-auto text-xs">
-                            {(personsData?.items ?? [])
+                            {persons
                               .filter(p => [p.given_name, p.family_name].join(" ").toLowerCase().includes(rootSearch.toLowerCase()))
                               .slice(0, 6)
                               .map(p => {
@@ -581,7 +547,7 @@ export function TreeManagePage() {
                         {graphSettings.defaultRootPersonId && (
                           <div className="flex items-center gap-1">
                             <span className="text-xs text-muted-foreground truncate">
-                              {(() => { const p = personsData?.items.find(p => p.id === graphSettings.defaultRootPersonId); return p ? [p.given_name, p.family_name].filter(Boolean).join(" ") : "—"; })()}
+                              {(() => { const p = persons.find(p => p.id === graphSettings.defaultRootPersonId); return p ? [p.given_name, p.family_name].filter(Boolean).join(" ") : "—"; })()}
                             </span>
                             <button className="text-xs text-primary hover:underline" onClick={() => { const u = { ...graphSettings, defaultRootPersonId: null }; setGraphSettings(u); saveGraphSettings(treeId!, u); }}>clear</button>
                           </div>
@@ -748,7 +714,7 @@ export function TreeManagePage() {
                   try {
                     await downloadTreeFile(treeId!, `export/gedcom`, `${treeSlug}.ged`);
                     toast.success("GEDCOM exported");
-                  } catch (e) { toast.error(e instanceof Error ? e.message : "Export failed"); }
+                  } catch (e) { toast.error(getErrorMessage(e)); }
                 }}>Export .ged</Button>
               </div>
             </CardContent>
@@ -765,7 +731,7 @@ export function TreeManagePage() {
                 try {
                   await downloadTreeFile(treeId!, `export/zip`, `${treeSlug}-backup.zip`);
                   toast.success("Backup downloaded");
-                } catch (e) { toast.error(e instanceof Error ? e.message : "Backup failed"); }
+                } catch (e) { toast.error(getErrorMessage(e)); }
               }}>Download backup (.zip)</Button>
             </CardContent>
           </Card>
@@ -893,7 +859,7 @@ export function TreeManagePage() {
             </p>
             {deleteMut.error && (
               <p className="text-sm text-destructive">
-                {deleteMut.error instanceof Error ? deleteMut.error.message : "Failed to delete"}
+                {getErrorMessage(deleteMut.error)}
               </p>
             )}
             <div className="flex gap-2">

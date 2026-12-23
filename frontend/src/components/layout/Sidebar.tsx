@@ -1,12 +1,10 @@
 import { useState } from "react";
 import { NavLink, Link, useLocation, useNavigate } from "react-router-dom";
 import { useQuery } from "@tanstack/react-query";
+import { treesQuery, unreadCountQuery } from "@/lib/queries";
 import { LayoutDashboard, Settings, TreePine, Plus, LogOut, Search, Sun, Moon, PanelLeftClose, PanelLeftOpen, ChevronsUpDown, Shield, Bell } from "lucide-react";
 import { TreeIcon } from "@/components/tree/TreeIcon";
 import { useAuth } from "@/hooks/useAuth";
-import { listTrees } from "@/api/trees";
-import { getUnreadCount } from "@/api/notifications";
-import { queryKeys } from "@/lib/queryKeys";
 import { NotificationBell } from "@/components/common/NotificationBell";
 import { setTheme } from "@/lib/theme";
 import { Separator } from "@/components/ui/separator";
@@ -32,17 +30,9 @@ export function Sidebar({ collapsed, onToggle }: Props) {
     document.documentElement.classList.contains("dark") ? "dark" : "light"
   );
 
-  const { data: trees } = useQuery({
-    queryKey: queryKeys.trees.all(),
-    queryFn: () => listTrees(),
-  });
+  const { data: trees } = useQuery(treesQuery());
 
-  const { data: countData } = useQuery({
-    queryKey: ["notifications", "count"],
-    queryFn: () => getUnreadCount(),
-    refetchInterval: 30000,
-  });
-  const unreadCount = countData?.count ?? 0;
+  const { data: unreadCount = 0 } = useQuery(unreadCountQuery());
 
   const initials = userInitials(user?.full_name, user?.username);
 
@@ -86,7 +76,7 @@ export function Sidebar({ collapsed, onToggle }: Props) {
           </div>
         )}
 
-        {!c && (trees?.items.length ?? 0) > 5 && (
+        {!c && (trees?.length ?? 0) > 5 && (
           <div className="relative mb-1.5">
             <Search className="absolute left-2 top-1/2 -translate-y-1/2 h-3 w-3 text-muted-foreground" />
             <input
@@ -100,10 +90,10 @@ export function Sidebar({ collapsed, onToggle }: Props) {
         )}
 
         <div className={c ? "flex flex-col items-center gap-0.5" : "space-y-0.5"}>
-          {!c && trees?.items.length === 0 && (
+          {!c && trees?.length === 0 && (
             <p className="text-xs text-muted-foreground px-1 py-1 italic">No trees yet.</p>
           )}
-          {(trees?.items ?? [])
+          {(trees ?? [])
             .filter(t => !treeSearch || t.name.toLowerCase().includes(treeSearch.toLowerCase()))
             .map((tree) => {
               const active = location.pathname.startsWith(`/trees/${tree.slug}`);

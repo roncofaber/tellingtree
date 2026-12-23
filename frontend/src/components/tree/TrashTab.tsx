@@ -1,8 +1,8 @@
 import { useState } from "react";
-import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
-import { toast } from "sonner";
-import { listTrash, restorePerson, permanentDeletePerson, restoreStory, permanentDeleteStory } from "@/api/trash";
-import { queryKeys } from "@/lib/queryKeys";
+import { useQuery } from "@tanstack/react-query";
+import { trashQuery } from "@/lib/queries";
+import { useTreeMutation } from "@/hooks/useTreeMutation";
+import { restorePerson, permanentDeletePerson, restoreStory, permanentDeleteStory } from "@/api/trash";
 import { formatFlexDate } from "@/lib/dates";
 import { Button } from "@/components/ui/button";
 import { Dialog, DialogContent, DialogHeader, DialogTitle } from "@/components/ui/dialog";
@@ -127,45 +127,34 @@ function Row({ label, value }: { label: string; value: string | null | undefined
 }
 
 export function TrashTab({ treeId }: { treeId: string }) {
-  const queryClient = useQueryClient();
-  const trashKey = ["trees", treeId, "trash"] as const;
   const [deleteTarget, setDeleteTarget] = useState<DeleteTarget | null>(null);
   const [viewPerson, setViewPerson] = useState<Person | null>(null);
   const [viewStory, setViewStory] = useState<Story | null>(null);
 
-  const { data, isLoading, isError } = useQuery({
-    queryKey: trashKey,
-    queryFn: () => listTrash(treeId),
-  });
+  const { data, isLoading, isError } = useQuery(trashQuery(treeId));
 
-  const invalidateAll = () => {
-    queryClient.invalidateQueries({ queryKey: trashKey });
-    queryClient.invalidateQueries({ queryKey: queryKeys.persons.all(treeId) });
-    queryClient.invalidateQueries({ queryKey: queryKeys.stories.all(treeId) });
-  };
-
-  const restorePersonMut = useMutation({
+  const restorePersonMut = useTreeMutation(treeId, {
     mutationFn: (id: string) => restorePerson(treeId, id),
-    onSuccess: () => { invalidateAll(); toast.success("Person restored"); setViewPerson(null); },
-    onError: (e) => { toast.error(e instanceof Error ? e.message : "Failed to restore person"); },
+    onSuccess: () => setViewPerson(null),
+    successMessage: "Person restored",
   });
 
-  const permDeletePersonMut = useMutation({
+  const permDeletePersonMut = useTreeMutation(treeId, {
     mutationFn: (id: string) => permanentDeletePerson(treeId, id),
-    onSuccess: () => { invalidateAll(); toast.success("Permanently deleted"); setViewPerson(null); setDeleteTarget(null); },
-    onError: (e) => { toast.error(e instanceof Error ? e.message : "Failed to delete person"); },
+    onSuccess: () => { setViewPerson(null); setDeleteTarget(null); },
+    successMessage: "Permanently deleted",
   });
 
-  const restoreStoryMut = useMutation({
+  const restoreStoryMut = useTreeMutation(treeId, {
     mutationFn: (id: string) => restoreStory(treeId, id),
-    onSuccess: () => { invalidateAll(); toast.success("Story restored"); setViewStory(null); },
-    onError: (e) => { toast.error(e instanceof Error ? e.message : "Failed to restore story"); },
+    onSuccess: () => setViewStory(null),
+    successMessage: "Story restored",
   });
 
-  const permDeleteStoryMut = useMutation({
+  const permDeleteStoryMut = useTreeMutation(treeId, {
     mutationFn: (id: string) => permanentDeleteStory(treeId, id),
-    onSuccess: () => { invalidateAll(); toast.success("Permanently deleted"); setViewStory(null); setDeleteTarget(null); },
-    onError: (e) => { toast.error(e instanceof Error ? e.message : "Failed to delete story"); },
+    onSuccess: () => { setViewStory(null); setDeleteTarget(null); },
+    successMessage: "Permanently deleted",
   });
 
   if (isLoading) return <LoadingSpinner />;

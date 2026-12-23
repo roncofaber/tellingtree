@@ -1,11 +1,9 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 import { useParams } from "react-router-dom";
 import { useQuery } from "@tanstack/react-query";
+import { personsQuery, storiesQuery, treePlaceDetailsQuery, treePlacesQuery } from "@/lib/queries";
 import { EMPTY_LIST } from "@/lib/constants";
-import { listTreePlaceDetails, listTreePlaces, searchPlaces } from "@/api/places";
-import { listPersons } from "@/api/persons";
-import { listStories } from "@/api/stories";
-import { queryKeys } from "@/lib/queryKeys";
+import { searchPlaces } from "@/api/places";
 import { PlacesMap, type StoryMarker, type MapFilters } from "@/components/tree/PlacesMap";
 import { LoadingSpinner } from "@/components/common/LoadingSpinner";
 import { MapPin, Search, X, Maximize2, Minimize2, ScanSearch, ChevronDown } from "lucide-react";
@@ -54,27 +52,14 @@ export function MapTab({ treeId }: { treeId: string }) {
     else document.exitFullscreen?.();
   }
 
-  const { data: placeDetails, isLoading: loadingPlaces } = useQuery({
-    queryKey: queryKeys.places.forTreeDetails(treeId),
-    queryFn: () => listTreePlaceDetails(treeId),
-  });
+  const { data: placeDetails, isLoading: loadingPlaces } = useQuery(treePlaceDetailsQuery(treeId));
 
-  const { data: allPlaces } = useQuery({
-    queryKey: queryKeys.places.forTree(treeId),
-    queryFn: () => listTreePlaces(treeId),
-  });
+  const { data: allPlaces } = useQuery(treePlacesQuery(treeId));
 
-  const { data: personsData } = useQuery({
-    queryKey: queryKeys.persons.full(treeId),
-    queryFn: () => listPersons(treeId, 0, 50000),
-  });
+  const { data: persons = EMPTY_LIST } = useQuery(personsQuery(treeId));
 
-  const { data: storiesData, isLoading: loadingStories } = useQuery({
-    queryKey: queryKeys.stories.all(treeId),
-    queryFn: () => listStories(treeId, { limit: 10000 }),
-  });
+  const { data: stories = EMPTY_LIST, isLoading: loadingStories } = useQuery(storiesQuery(treeId));
 
-  const persons = personsData?.items ?? EMPTY_LIST;
   const geocoded = (placeDetails ?? []).filter(p => p.lat !== null && p.lon !== null);
 
   const filteredPersons = useMemo(() => {
@@ -88,13 +73,13 @@ export function MapTab({ treeId }: { treeId: string }) {
   // Story location resolving
   const unresolvedLocations = useMemo(() => {
     const locs: string[] = [];
-    for (const s of storiesData?.items ?? []) {
+    for (const s of stories) {
       if (s.event_location && !storyPlaceCache.has(s.event_location)) {
         locs.push(s.event_location);
       }
     }
     return [...new Set(locs)];
-  }, [storiesData, storyPlaceCache]);
+  }, [stories, storyPlaceCache]);
 
   useEffect(() => {
     if (!showStories || unresolvedLocations.length === 0) return;
@@ -125,7 +110,7 @@ export function MapTab({ treeId }: { treeId: string }) {
 
   const storyMarkers = useMemo((): StoryMarker[] => {
     const markers: StoryMarker[] = [];
-    for (const s of storiesData?.items ?? []) {
+    for (const s of stories) {
       if (!s.event_location) continue;
       const coords = storyPlaceCache.get(s.event_location);
       if (coords) {
@@ -133,7 +118,7 @@ export function MapTab({ treeId }: { treeId: string }) {
       }
     }
     return markers;
-  }, [storiesData, storyPlaceCache]);
+  }, [stories, storyPlaceCache]);
 
   if (loadingPlaces || loadingStories) return <LoadingSpinner />;
 
@@ -277,7 +262,7 @@ export function MapTab({ treeId }: { treeId: string }) {
               <div className="px-3 pb-2 space-y-0.5">
                 {showBirth && <div className="flex items-center gap-2 text-xs"><span className="w-2.5 h-2.5 rounded-full shrink-0" style={{ backgroundColor: "#3b82f6" }} />Birth</div>}
                 {showDeath && <div className="flex items-center gap-2 text-xs"><span className="w-2.5 h-2.5 rounded-full shrink-0" style={{ backgroundColor: "#6b7280" }} />Death</div>}
-                {showStories && (storiesData?.items ?? []).some(s => s.event_location) && <div className="flex items-center gap-2 text-xs"><span className="w-2.5 h-2.5 rounded-full shrink-0" style={{ backgroundColor: "#f59e0b" }} />Story</div>}
+                {showStories && stories.some(s => s.event_location) && <div className="flex items-center gap-2 text-xs"><span className="w-2.5 h-2.5 rounded-full shrink-0" style={{ backgroundColor: "#f59e0b" }} />Story</div>}
                 {highlightPersonId && <div className="flex items-center gap-2 text-xs"><svg width="10" height="14" viewBox="0 0 28 41" className="shrink-0"><path d="M14 0C6.268 0 0 6.268 0 14c0 10.5 14 27 14 27s14-16.5 14-27C28 6.268 21.732 0 14 0z" fill="#10b981"/></svg>Selected</div>}
                 {migration && <div className="flex items-center gap-2 text-xs"><span className="w-4 border-t-2 border-dashed shrink-0" style={{ borderColor: "#6366f1" }} />Migration</div>}
               </div>

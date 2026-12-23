@@ -1,5 +1,6 @@
 import { useState, type FormEvent } from "react";
 import { Link, Navigate, useLocation } from "react-router-dom";
+import { getErrorMessage } from "@/lib/errors";
 import { useAuth } from "@/hooks/useAuth";
 import { ApiRequestError } from "@/api/client";
 import { LoadingSpinner } from "@/components/common/LoadingSpinner";
@@ -32,7 +33,7 @@ export function LoginPage() {
           return;
         }
       }
-      setError(err instanceof Error ? err.message : "Login failed");
+      setError(getErrorMessage(err));
     } finally {
       setLoading(false);
     }

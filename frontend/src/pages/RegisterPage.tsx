@@ -1,5 +1,6 @@
 import { useEffect, useState, type FormEvent } from "react";
 import { Link, useNavigate, useParams } from "react-router-dom";
+import { getErrorMessage } from "@/lib/errors";
 import { useAuth } from "@/hooks/useAuth";
 import { validateRegistrationInvite, type InviteValidation } from "@/api/auth";
 import { Button } from "@/components/ui/button";
@@ -59,7 +60,7 @@ export function RegisterPage() {
         navigate("/dashboard");
       }
     } catch (err) {
-      setError(err instanceof Error ? err.message : "Registration failed");
+      setError(getErrorMessage(err));
     } finally {
       setLoading(false);
     }

@@ -1,12 +1,13 @@
 import { useState } from "react";
-import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
+import { useQuery } from "@tanstack/react-query";
+import { getErrorMessage } from "@/lib/errors";
+import { invitesQuery, membersQuery, userLookupQuery } from "@/lib/queries";
+import { useTreeMutation } from "@/hooks/useTreeMutation";
 import { toast } from "sonner";
-import { listMembers, addMember, updateMember, removeMember } from "@/api/trees";
-import { createInvite, listInvites, revokeInvite } from "@/api/invites";
-import { lookupUser } from "@/api/users";
+import { addMember, updateMember, removeMember } from "@/api/trees";
+import { createInvite, revokeInvite } from "@/api/invites";
 import { useDebouncedValue } from "@/hooks/useDebouncedValue";
 import type { MemberRole } from "@/types/tree";
-import { queryKeys } from "@/lib/queryKeys";
 import { ROLE_LABELS } from "@/lib/constants";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -34,7 +35,6 @@ interface Props {
 }
 
 export function MembersTab({ treeId, canManage }: Props) {
-  const queryClient = useQueryClient();
   const [dialogOpen, setDialogOpen] = useState(false);
   const [username, setUsername] = useState("");
   const [role, setRole] = useState<MemberRole>("viewer");
@@ -44,78 +44,54 @@ export function MembersTab({ treeId, canManage }: Props) {
 
   const lookupName = username.trim();
   const debouncedName = useDebouncedValue(lookupName, 350);
-  const lookup = useQuery({
-    queryKey: queryKeys.users.lookup(debouncedName),
-    queryFn: () => lookupUser(debouncedName),
-    enabled: debouncedName.length >= 2,
-    retry: false,
-  });
+  const lookup = useQuery(userLookupQuery(debouncedName));
   const lookupLoading = lookupName.length >= 2 && (lookupName !== debouncedName || lookup.isFetching);
   const lookupResult = lookupName.length >= 2 ? lookup.data : undefined;
 
-  const { data: members, isLoading } = useQuery({
-    queryKey: queryKeys.trees.members(treeId),
-    queryFn: () => listMembers(treeId),
-  });
+  const { data: members, isLoading } = useQuery(membersQuery(treeId));
 
   function resetDialog() {
     setUsername("");
     setRole("viewer");
   }
 
-  const addMut = useMutation({
+  const addMut = useTreeMutation(treeId, {
     mutationFn: () => addMember(treeId, { username, role }),
     onSuccess: () => {
-      queryClient.invalidateQueries({ queryKey: queryKeys.trees.members(treeId) });
       setDialogOpen(false);
       resetDialog();
-      toast.success("Member added");
     },
-    onError: (e) => {
-      toast.error(e instanceof Error ? e.message : "Failed to add member");
-    },
+    successMessage: "Member added",
   });
 
-  const updateMut = useMutation({
+  const updateMut = useTreeMutation(treeId, {
     mutationFn: ({ userId, newRole }: { userId: string; newRole: MemberRole }) =>
       updateMember(treeId, userId, newRole),
-    onSuccess: () => {
-      queryClient.invalidateQueries({ queryKey: queryKeys.trees.members(treeId) });
-      toast.success("Role updated");
-    },
-    onError: (e) => {
-      toast.error(e instanceof Error ? e.message : "Failed to update role");
-    },
+    successMessage: "Role updated",
   });
 
-  const removeMut = useMutation({
+  const removeMut = useTreeMutation(treeId, {
     mutationFn: (userId: string) => removeMember(treeId, userId),
-    onSuccess: () => {
-      queryClient.invalidateQueries({ queryKey: queryKeys.trees.members(treeId) });
-      toast.success("Member removed");
-    },
-    onError: (e) => {
-      toast.error(e instanceof Error ? e.message : "Failed to remove member");
-    },
+    successMessage: "Member removed",
   });
 
-  const { data: invites } = useQuery({
-    queryKey: queryKeys.trees.invites(treeId),
-    queryFn: () => listInvites(treeId),
-    enabled: canManage,
-  });
+  const { data: invites } = useQuery({ ...invitesQuery(treeId), enabled: canManage });
   const [revokeId, setRevokeId] = useState<string | null>(null);
 
-  const revokeMut = useMutation({
+  const createInviteMut = useTreeMutation(treeId, {
+    mutationFn: () => createInvite(treeId, { role: inviteRole }),
+    onSuccess: async (invite) => {
+      const link = inviteUrl(invite.token);
+      setInviteLink(link);
+      await navigator.clipboard.writeText(link);
+      toast.success("Invite link copied to clipboard");
+    },
+  });
+
+  const revokeMut = useTreeMutation(treeId, {
     mutationFn: (inviteId: string) => revokeInvite(treeId, inviteId),
-    onSuccess: () => {
-      queryClient.invalidateQueries({ queryKey: queryKeys.trees.invites(treeId) });
-      setInviteLink(null);
-      toast.success("Invite revoked");
-    },
-    onError: (e) => {
-      toast.error(e instanceof Error ? e.message : "Failed to revoke invite");
-    },
+    onSuccess: () => setInviteLink(null),
+    successMessage: "Invite revoked",
   });
 
   if (isLoading) return <LoadingSpinner />;
@@ -187,7 +163,7 @@ export function MembersTab({ treeId, canManage }: Props) {
               </div>
               {addMut.error && (
                 <p className="text-sm text-destructive">
-                  {addMut.error instanceof Error ? addMut.error.message : "Failed"}
+                  {getErrorMessage(addMut.error)}
                 </p>
               )}
               <Button type="submit" className="w-full" disabled={addMut.isPending}>
@@ -283,16 +259,7 @@ export function MembersTab({ treeId, canManage }: Props) {
               <SelectItem value="admin">Admin</SelectItem>
             </SelectContent>
           </Select>
-          <Button size="sm" variant="outline" onClick={async () => {
-            try {
-              const invite = await createInvite(treeId, { role: inviteRole });
-              queryClient.invalidateQueries({ queryKey: queryKeys.trees.invites(treeId) });
-              const link = inviteUrl(invite.token);
-              setInviteLink(link);
-              await navigator.clipboard.writeText(link);
-              toast.success("Invite link copied to clipboard");
-            } catch (e) { toast.error(e instanceof Error ? e.message : "Failed to generate invite link"); }
-          }}>
+          <Button size="sm" variant="outline" disabled={createInviteMut.isPending} onClick={() => createInviteMut.mutate()}>
             Generate link
           </Button>
         </div>
