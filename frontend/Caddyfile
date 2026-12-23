@@ -16,10 +16,21 @@
         }
     }
 
+    # Built files carry a hash in their name, so they never change. A missing one is a 404, not the page itself
+    handle /assets/* {
+        root * /srv
+        header {
+            match status 200
+            Cache-Control "public, max-age=31536000, immutable"
+        }
+        file_server
+    }
+
     # SPA — serve static files, fall back to index.html for client-side routing
     handle {
         root * /srv
         try_files {path} /index.html
+        header Cache-Control no-cache
         file_server
     }
 }

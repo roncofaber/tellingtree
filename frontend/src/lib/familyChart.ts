@@ -1,4 +1,4 @@
-import type { Person } from "@/types/person";
+import type { PersonSummary } from "@/types/person";
 import type { Relationship } from "@/types/relationship";
 
 /** family-chart never terminates if someone is their own ancestor, so drop the links that close a loop. */
@@ -56,7 +56,7 @@ function indexRelationships(relationships: Relationship[]) {
   return { parentOf, childOf, spouseOf };
 }
 
-export function toFamilyChartData(persons: Person[], relationships: Relationship[]) {
+export function toFamilyChartData(persons: PersonSummary[], relationships: Relationship[]) {
   const { parentOf, childOf, spouseOf } = indexRelationships(relationships);
   const personIds = new Set(persons.map(p => p.id));
 
@@ -88,11 +88,11 @@ export function toFamilyChartData(persons: Person[], relationships: Relationship
 }
 
 export function buildPedigreeData(
-  persons: Person[],
+  persons: PersonSummary[],
   relationships: Relationship[],
   rootId: string,
   maxDepth?: number,
-): { persons: Person[]; relationships: Relationship[] } {
+): { persons: PersonSummary[]; relationships: Relationship[] } {
   const { parentOf } = indexRelationships(relationships);
 
   const included = new Set<string>();
@@ -107,7 +107,7 @@ export function buildPedigreeData(
 
   const personMap = new Map(persons.map(p => [p.id, p]));
   return {
-    persons: [...included].map(id => personMap.get(id)).filter(Boolean) as Person[],
+    persons: [...included].map(id => personMap.get(id)).filter(Boolean) as PersonSummary[],
     relationships: relationships.filter(r =>
       included.has(r.person_a_id) && included.has(r.person_b_id)
     ),
@@ -116,7 +116,7 @@ export function buildPedigreeData(
 
 export type FamilyChartData = ReturnType<typeof toFamilyChartData>;
 
-export function findDefaultRoot(persons: Person[], relationships: Relationship[]): string {
+export function findDefaultRoot(persons: PersonSummary[], relationships: Relationship[]): string {
   const hasParents = new Set(
     relationships.filter((r) => r.relationship_type === "parent").map((r) => r.person_b_id)
   );

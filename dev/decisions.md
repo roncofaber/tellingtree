@@ -294,6 +294,14 @@ This document tracks key design decisions and user suggestions for the project.
 **Decision**: The graph, person, tree settings and places screens are split into folders under `frontend/src/components/`: `graph/`, `person/`, `tree-settings/` and `places/`. A page loads its record and lays out the sections; each section holds its own dialogs and changes. Graph preferences go through `useGraphSettings`.
 **Rationale**: Each of these files had around 800 lines, with the state of every dialog in one component. The rule that sorts relationships into parents, spouses and children existed twice and is now in `lib/relationships.ts`.
 
+### Pages, maps and the editor loaded when needed
+**Decision**: Routes load their page with React Router's `lazy`. Maps, the graph, its preview and the story editor load with React `lazy` where they appear. Caddy lets browsers keep built files for a year and answers 404 for missing ones. When a script is missing after an update, the router's error screen reloads the page once.
+**Rationale**: Every visitor downloaded the whole app, 451 kB compressed, to see the login page. The main script is now 182 kB, and each page adds its own. Reloading from the error screen keeps the address the person was going to, and leaves pages with unsaved text alone.
+
+### Lists of people without long texts
+**Decision**: `GET /trees/{id}/persons` returns `PersonSummary`: `has_bio` instead of `bio`, and no `education`. The full record comes from `GET /trees/{id}/persons/{person_id}`.
+**Rationale**: Most screens load everyone in the tree to show names. With 500-character biographies the list was twice the size, and no screen showed the text from it.
+
 ## User Suggestions
 
 - (2026-12-23) Tackle performance, shared UI, consistency and industry standards together. Breaking changes are fine at this stage.

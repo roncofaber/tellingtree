@@ -10,11 +10,11 @@ import { EDITOR_NODES, EDITOR_THEME } from "./config";
 import { isLexicalJson } from "./storyContent";
 import { formatFlexDate } from "@/lib/dates";
 import { getFullName, getInitials, genderColor } from "@/lib/person";
-import type { Person } from "@/types/person";
+import type { PersonSummary } from "@/types/person";
 import type { Place } from "@/types/place";
 
 interface HoverInfo {
-  person: Person;
+  person: PersonSummary;
   x: number;
   y: number;
 }
@@ -112,7 +112,7 @@ function PersonHoverCard({
 
 interface StoryRendererProps {
   content: string | null;
-  persons?: Person[];
+  persons?: PersonSummary[];
   places?: Place[];
   treeSlug?: string;
 }

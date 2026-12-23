@@ -1,4 +1,4 @@
-import { useMemo, useRef, useState } from "react";
+import { lazy, Suspense, useMemo, useRef, useState } from "react";
 import { useParams, useNavigate } from "react-router-dom";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { EMPTY_LIST } from "@/lib/constants";
@@ -19,13 +19,14 @@ import { LoadingSpinner } from "@/components/common/LoadingSpinner";
 import { ErrorMessage } from "@/components/common/ErrorMessage";
 import { PageHeader } from "@/components/common/PageHeader";
 import { ConfirmDialog } from "@/components/common/ConfirmDialog";
-import { StoryEditor } from "@/components/editor/StoryEditor";
 import { extractMentionPersonIds } from "@/components/editor/storyContent";
 import { StoryAttachments } from "@/components/tree/StoryAttachments";
 import { StoryRenderer } from "@/components/editor/StoryRenderer";
 import { LocationInput } from "@/components/common/LocationInput";
 import { getFullName } from "@/lib/person";
 import { FormField, FormGroup } from "@/components/common/FormField";
+
+const StoryEditor = lazy(() => import("@/components/editor/StoryEditor").then(m => ({ default: m.StoryEditor })));
 
 function LinkedPeople({ treeId, treeSlug, personIds }: { treeId: string; treeSlug: string; personIds: string[] }) {
   const { data } = useQuery(personsQuery(treeId));
@@ -364,17 +365,19 @@ export function StoryDetailPage() {
           </FormField>
 
           <FormGroup label="Content">
-            <StoryEditor
-              initialContent={story.content}
-              onChange={(content) => {
-                setContentEdited(true);
-                setEditorContent(content);
-              }}
-              persons={persons}
-              treeId={treeId}
-              relationships={relationships}
-              myPersonId={myPersonId}
-            />
+            <Suspense fallback={<div className="min-h-[300px] rounded-lg border"><LoadingSpinner /></div>}>
+              <StoryEditor
+                initialContent={story.content}
+                onChange={(content) => {
+                  setContentEdited(true);
+                  setEditorContent(content);
+                }}
+                persons={persons}
+                treeId={treeId}
+                relationships={relationships}
+                myPersonId={myPersonId}
+              />
+            </Suspense>
           </FormGroup>
 
           <div className="grid grid-cols-1 sm:grid-cols-3 gap-3 sm:gap-4">

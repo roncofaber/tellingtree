@@ -111,3 +111,12 @@ test("two people are linked by searching for them without accents", async ({ pag
   await page.getByRole("option", { name: "Zoë" }).click();
   await expect(page).toHaveURL(/\/people\/[^/]+$/);
 });
+
+test("a page opened before an update still reaches the other pages", async ({ page }) => {
+  // The old script is gone from the server the first time
+  let missing = 1;
+  await page.route(/\/assets\/TreeDetailPage-.*\.js/, route => missing-- > 0 ? route.fulfill({ status: 404 }) : route.continue());
+  await createTree(page, "Update");
+  await expect(page.getByRole("tab", { name: "People" })).toBeVisible();
+  expect(missing).toBeLessThan(0);
+});

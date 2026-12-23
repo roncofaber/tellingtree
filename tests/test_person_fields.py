@@ -43,6 +43,17 @@ def test_extended_fields_roundtrip(client, auth_headers, tree_id):
     assert data["education"] == "University of Milan"
     assert data["bio"] == "A remarkable woman."
 
+    client.post(
+        f"/api/v1/trees/{tree_id}/persons",
+        headers=auth_headers,
+        json={"given_name": "Nobio", "bio": ""},
+    )
+    listed = client.get(f"/api/v1/trees/{tree_id}/persons", headers=auth_headers).json()
+    maria, nobio = listed["items"]
+    assert "bio" not in maria
+    assert maria["nationalities"] == ["Italian", "Swiss"]
+    assert (maria["has_bio"], nobio["has_bio"]) == (True, False)
+
 
 def test_flexible_date_qualifier(client, auth_headers, tree_id):
     """Flexible date fields (qualifier, range, original) are stored correctly."""

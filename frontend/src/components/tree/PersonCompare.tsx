@@ -2,7 +2,7 @@ import { useState } from "react";
 import { Link, useParams } from "react-router-dom";
 import { useQuery } from "@tanstack/react-query";
 import { EMPTY_LIST } from "@/lib/constants";
-import { personsQuery } from "@/lib/queries";
+import { personQuery, personsQuery } from "@/lib/queries";
 import { useTreeMutation } from "@/hooks/useTreeMutation";
 import { mergePersons } from "@/api/persons";
 import { getFullName, getInitials, genderColor } from "@/lib/person";
@@ -10,7 +10,7 @@ import { formatFlexDate } from "@/lib/dates";
 import { Button } from "@/components/ui/button";
 import { ConfirmDialog } from "@/components/common/ConfirmDialog";
 import { ArrowRight, Search } from "lucide-react";
-import type { Person } from "@/types/person";
+import type { PersonSummary } from "@/types/person";
 import { PersonPicker } from "@/components/common/PersonPicker";
 
 function CompareField({ label, a, b }: { label: string; a: string | null; b: string | null }) {
@@ -30,7 +30,7 @@ function CompareField({ label, a, b }: { label: string; a: string | null; b: str
   );
 }
 
-function PersonHeader({ person }: { person: Person }) {
+function PersonHeader({ person }: { person: PersonSummary }) {
   const { treeSlug } = useParams<{ treeSlug: string }>();
   const name = getFullName(person);
   const ini = getInitials(person);
@@ -63,6 +63,9 @@ export function PersonCompare({ treeId, personAId, personBId, onMerged }: Props)
   const personA = selectedA ? persons.find(p => p.id === selectedA) : null;
   const personB = selectedB ? persons.find(p => p.id === selectedB) : null;
 
+  const { data: fullA } = useQuery(personQuery(treeId, personA?.id));
+  const { data: fullB } = useQuery(personQuery(treeId, personB?.id));
+
   const mergeMut = useTreeMutation(treeId, {
     mutationFn: ({ keeperId, duplicateId }: { keeperId: string; duplicateId: string }) =>
       mergePersons(treeId, keeperId, duplicateId),
@@ -73,7 +76,7 @@ export function PersonCompare({ treeId, personAId, personBId, onMerged }: Props)
     successMessage: "Persons merged",
   });
 
-  const fmtDate = (p: Person, field: "birth" | "death") => {
+  const fmtDate = (p: PersonSummary, field: "birth" | "death") => {
     return field === "birth"
       ? formatFlexDate(p.birth_date, p.birth_date_qualifier, p.birth_date_2, p.birth_date_original, p.birth_date_precision, p.birth_date_2_precision)
       : formatFlexDate(p.death_date, p.death_date_qualifier, p.death_date_2, p.death_date_original, p.death_date_precision, p.death_date_2_precision);
@@ -81,7 +84,7 @@ export function PersonCompare({ treeId, personAId, personBId, onMerged }: Props)
 
   return (
     <div className="space-y-4">
-      {/* Person selectors */}
+      {/* PersonSummary selectors */}
       <div className="grid grid-cols-[100px_1fr_1fr] gap-2">
         <div />
         <div className="space-y-1">
@@ -122,8 +125,8 @@ export function PersonCompare({ treeId, personAId, personBId, onMerged }: Props)
           <div className="rounded-lg border overflow-hidden">
             <div className="grid grid-cols-[100px_1fr_1fr] gap-2 px-3 py-2 bg-muted/50 text-xs font-semibold uppercase tracking-wide text-muted-foreground">
               <span>Field</span>
-              <span>Person A</span>
-              <span>Person B</span>
+              <span>PersonSummary A</span>
+              <span>PersonSummary B</span>
             </div>
             <div className="px-3">
               <CompareField label="Given name" a={personA.given_name} b={personB.given_name} />
@@ -136,7 +139,7 @@ export function PersonCompare({ treeId, personAId, personBId, onMerged }: Props)
               <CompareField label="Death date" a={fmtDate(personA, "death")} b={fmtDate(personB, "death")} />
               <CompareField label="Death place" a={personA.death_location} b={personB.death_location} />
               <CompareField label="Occupation" a={personA.occupation} b={personB.occupation} />
-              <CompareField label="Education" a={personA.education} b={personB.education} />
+              <CompareField label="Education" a={fullA?.education ?? null} b={fullB?.education ?? null} />
               <CompareField label="Nationalities" a={personA.nationalities?.join(", ") ?? null} b={personB.nationalities?.join(", ") ?? null} />
               <CompareField label="Living" a={personA.is_living === true ? "Yes" : personA.is_living === false ? "No" : null} b={personB.is_living === true ? "Yes" : personB.is_living === false ? "No" : null} />
             </div>

@@ -127,9 +127,10 @@ class PersonUpdate(BaseModel):
         return self
 
 
-class PersonResponse(ResponseModel):
+class PersonSummary(ResponseModel):
+    """A person as listed: everything but the long texts."""
+
     id: uuid.UUID
-    tree_id: uuid.UUID
     given_name: str | None
     family_name: str | None
     maiden_name: str | None
@@ -154,9 +155,14 @@ class PersonResponse(ResponseModel):
     is_living: bool | None
     occupation: str | None
     nationalities: list[str] | None
+    has_bio: bool
+    profile_picture_id: uuid.UUID | None
+    created_at: datetime
+
+
+class PersonResponse(PersonSummary):
+    tree_id: uuid.UUID
     education: str | None
     bio: str | None
-    profile_picture_id: uuid.UUID | None
     deleted_at: datetime | None
-    created_at: datetime
     updated_at: datetime

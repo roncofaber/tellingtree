@@ -1,6 +1,6 @@
 import { Circle, LayoutGrid, Maximize2, Minimize2, Search } from "lucide-react";
 import { PersonPicker } from "@/components/common/PersonPicker";
-import type { Person } from "@/types/person";
+import type { PersonSummary } from "@/types/person";
 
 export type GraphMode = "tree" | "pedigree";
 export type CardStyle = "card" | "bubble";
@@ -9,7 +9,7 @@ export function GraphToolbar({
   persons, depth, maxDepth, mode, cardStyle, isFullscreen,
   onDepthChange, onFit, onModeChange, onCardStyleChange, onFind, onToggleFullscreen,
 }: {
-  persons: Person[];
+  persons: PersonSummary[];
   /** 0 shows every generation. */
   depth: number;
   maxDepth: number;

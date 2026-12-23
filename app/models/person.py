@@ -1,7 +1,8 @@
 import uuid
 from datetime import UTC, date, datetime
 
-from sqlalchemy import JSON, Boolean, Date, DateTime, ForeignKey, String, Text
+from sqlalchemy import JSON, Boolean, Date, DateTime, ForeignKey, String, Text, func
+from sqlalchemy.ext.hybrid import hybrid_property
 from sqlalchemy.orm import Mapped, mapped_column, relationship
 
 from app.db.base import Base
@@ -61,6 +62,15 @@ class Person(Base):
         default=lambda: datetime.now(UTC),
         onupdate=lambda: datetime.now(UTC),
     )
+
+    @hybrid_property
+    def has_bio(self) -> bool:
+        return bool(self.bio)
+
+    @has_bio.inplace.expression
+    @classmethod
+    def _has_bio_expression(cls):
+        return func.coalesce(cls.bio, "") != ""
 
     tree = relationship("Tree", back_populates="persons")
     story_links = relationship(

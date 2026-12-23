@@ -34,7 +34,7 @@ import { isLexicalJson } from "./storyContent";
 import { MentionPlugin } from "./plugins/MentionPlugin";
 import { ImagePlugin } from "./plugins/ImagePlugin";
 import { ToolbarPlugin } from "./plugins/ToolbarPlugin";
-import type { Person } from "@/types/person";
+import type { PersonSummary } from "@/types/person";
 import type { Relationship } from "@/types/relationship";
 
 const STORY_TRANSFORMERS = [
@@ -72,7 +72,7 @@ function buildLegacyEditorState(content: string) {
 interface StoryEditorProps {
   initialContent: string | null;
   onChange: (json: string) => void;
-  persons: Person[];
+  persons: PersonSummary[];
   treeId?: string;
   relationships?: Relationship[];
   myPersonId?: string | null;

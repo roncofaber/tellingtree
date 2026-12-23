@@ -21,6 +21,7 @@ from app.schemas.common import PaginatedResponse
 from app.schemas.person import (
     PersonCreate,
     PersonResponse,
+    PersonSummary,
     PersonUpdate,
     check_life_dates,
 )
@@ -45,7 +46,7 @@ def _validate_references(db: Session, tree_id: uuid.UUID, data: dict) -> None:
             raise BadRequestError("Place not found")
 
 
-@router.get("", response_model=PaginatedResponse[PersonResponse])
+@router.get("", response_model=PaginatedResponse[PersonSummary])
 def list_persons(
     tree_id: uuid.UUID,
     pagination: dict = Depends(pagination_params),
@@ -58,7 +59,8 @@ def list_persons(
     )
     total = query.count()
     items = (
-        query.order_by(Person.created_at, Person.id)
+        query.with_entities(*(getattr(Person, f) for f in PersonSummary.model_fields))
+        .order_by(Person.created_at, Person.id)
         .offset(pagination["skip"])
         .limit(pagination["limit"])
         .all()
