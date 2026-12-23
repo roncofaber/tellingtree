@@ -118,7 +118,7 @@ export function StoryEditor({
         <div className="relative min-h-[300px] max-h-[60vh] overflow-y-auto px-4 py-3 resize-y">
           <RichTextPlugin
             contentEditable={
-              <ContentEditable className="outline-none min-h-[280px] text-sm leading-relaxed" />
+              <ContentEditable ariaLabel="Story text" className="outline-none min-h-[280px] text-sm leading-relaxed" />
             }
             placeholder={
               <div className="pointer-events-none absolute top-3 left-4 text-sm text-muted-foreground">

@@ -24,10 +24,10 @@ export function getInitials(p: { given_name?: string | null; family_name?: strin
 }
 
 export function genderColor(g: string | null | undefined): string {
-  if (g === "male"   || g === "m") return "bg-blue-500";
-  if (g === "female" || g === "f") return "bg-rose-500";
-  if (g === "other"  || g === "o") return "bg-amber-500";
-  return "bg-slate-400";
+  if (g === "male"   || g === "m") return "bg-blue-600";
+  if (g === "female" || g === "f") return "bg-rose-600";
+  if (g === "other"  || g === "o") return "bg-amber-700";
+  return "bg-slate-500";
 }
 
 export function userInitials(fullName?: string | null, username?: string | null): string {

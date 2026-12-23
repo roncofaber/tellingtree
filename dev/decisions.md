@@ -302,6 +302,14 @@ This document tracks key design decisions and user suggestions for the project.
 **Decision**: `GET /trees/{id}/persons` returns `PersonSummary`: `has_bio` instead of `bio`, and no `education`. The full record comes from `GET /trees/{id}/persons/{person_id}`.
 **Rationale**: Most screens load everyone in the tree to show names. With 500-character biographies the list was twice the size, and no screen showed the text from it.
 
+### Colors that follow light and dark mode
+**Decision**: The graph's default colors are CSS variables in `index.css` with a light and a dark value; colors chosen in the tree settings are stored as before and win. In dark mode a CSS filter inverts OpenStreetMap's tiles. Tag text mixes the tag's color with the text color.
+**Rationale**: Graph cards and maps stayed white in dark mode. Variables switch without drawing the graph again. OpenStreetMap has no dark tiles, and another provider would add a third party.
+
+### One filter bar for lists
+**Decision**: Lists use `FilterBar` with `FilterSelect` for their search, filters, count and main action.
+**Rationale**: Each list had its own copy, the filters had no name for screen readers, and on a phone the button floated beside a ragged column.
+
 ## User Suggestions
 
 - (2026-12-23) Tackle performance, shared UI, consistency and industry standards together. Breaking changes are fine at this stage.

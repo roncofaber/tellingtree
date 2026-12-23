@@ -209,7 +209,7 @@ export function MembersTab({ treeId, canManage }: Props) {
                           if (newRole !== null) updateMut.mutate({ userId: member.user_id, newRole });
                         }}
                       >
-                        <SelectTrigger className="w-28 h-8">
+                        <SelectTrigger aria-label={`Role of ${member.username ?? "member"}`} className="w-28 h-8">
                           <SelectValue />
                         </SelectTrigger>
                         <SelectContent>
@@ -250,7 +250,7 @@ export function MembersTab({ treeId, canManage }: Props) {
         <p className="text-xs font-semibold uppercase tracking-wide text-muted-foreground">Invite via link</p>
         <div className="flex flex-wrap items-center gap-2">
           <Select value={inviteRole} onValueChange={(v) => { if (v !== null) setInviteRole(v); }}>
-            <SelectTrigger className="w-32 h-8"><SelectValue /></SelectTrigger>
+            <SelectTrigger aria-label="Role for the invited person" className="w-32 h-8"><SelectValue /></SelectTrigger>
             <SelectContent>
               <SelectItem value="viewer">Viewer</SelectItem>
               <SelectItem value="editor">Editor</SelectItem>

@@ -67,3 +67,8 @@ export function formatFlexDate(
   if (qualifier === "between") return date2 ? `${start} – ${format(date2, precision2)}` : `from ${start}`;
   return (PREFIXES[qualifier ?? ""] ?? "") + start;
 }
+
+/** An exact date, or two when an event lasted longer. */
+export function formatDateRange(start: string, end: string | null): string {
+  return [start, end].map(date => formatFlexDate(date, null)).filter(Boolean).join(" – ");
+}

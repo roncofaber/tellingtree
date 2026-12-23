@@ -1,9 +1,9 @@
 import { useMemo, useState } from "react";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { batchGeocode, type BatchGeocodeEvent } from "@/api/places";
+import { FilterBar } from "@/components/common/FilterBar";
 import { GeocodeDialog } from "@/components/places/GeocodeDialog";
 import { Button } from "@/components/ui/button";
-import { Input } from "@/components/ui/input";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import { useTreeMutation } from "@/hooks/useTreeMutation";
 import { EMPTY_LIST } from "@/lib/constants";
@@ -101,28 +101,29 @@ export function RawLocationsTab({ treeId }: { treeId: string }) {
 
   return (
     <div className="space-y-3">
-      <div className="flex flex-wrap gap-2 items-center justify-between">
-        <div className="flex flex-wrap gap-2 items-center flex-1 min-w-0">
-          <Input placeholder="Filter locations…" value={search} onChange={e => setSearch(e.target.value)} className="h-8 w-full sm:w-48" />
-          {(["all", "unlinked", "linked"] as const).map(f => (
-            <button
-              key={f}
-              onClick={() => setFilter(f)}
-              className={`text-xs px-2.5 py-1 rounded-md border transition-colors ${
-                filter === f
-                  ? "bg-primary text-primary-foreground border-primary"
-                  : "bg-card text-muted-foreground border-border hover:bg-muted"
-              }`}
-            >
-              {f === "all" ? `All (${allLocations.length})` : f === "unlinked" ? `Unlinked (${unlinkedCount})` : `Linked (${allLocations.length - unlinkedCount})`}
-            </button>
-          ))}
-          <span className="text-xs text-muted-foreground whitespace-nowrap">{filtered.length} shown</span>
-        </div>
-        <Button size="sm" variant="outline" disabled={batchMut.isPending || unlinkedCount === 0} onClick={() => batchMut.mutate()}>
-          {batchMut.isPending ? "Geocoding…" : `Geocode All (${unlinkedCount})`}
-        </Button>
-      </div>
+      <FilterBar
+        search={search} onSearch={setSearch} placeholder="Filter locations…"
+        count={`${filtered.length} shown`}
+        action={(
+          <Button variant="outline" disabled={batchMut.isPending || unlinkedCount === 0} onClick={() => batchMut.mutate()}>
+            {batchMut.isPending ? "Geocoding…" : `Geocode All (${unlinkedCount})`}
+          </Button>
+        )}
+      >
+        {(["all", "unlinked", "linked"] as const).map(f => (
+          <button
+            key={f}
+            onClick={() => setFilter(f)}
+            className={`text-xs px-2.5 py-1 rounded-md border transition-colors ${
+              filter === f
+                ? "bg-primary text-primary-foreground border-primary"
+                : "bg-card text-muted-foreground border-border hover:bg-muted"
+            }`}
+          >
+            {f === "all" ? `All (${allLocations.length})` : f === "unlinked" ? `Unlinked (${unlinkedCount})` : `Linked (${allLocations.length - unlinkedCount})`}
+          </button>
+        ))}
+      </FilterBar>
       {batchMut.isPending && batchProgress && (
         <div className="space-y-1.5 rounded-lg border p-3">
           <div className="flex justify-between text-xs">
@@ -147,10 +148,10 @@ export function RawLocationsTab({ treeId }: { treeId: string }) {
       <Table className="table-fixed w-full">
         <TableHeader className="bg-muted/50 sticky top-0 z-10">
           <TableRow>
-            <TableHead className="w-[38%]">Raw Location</TableHead>
-            <TableHead className="w-[38%]">Geocoded To</TableHead>
+            <TableHead className="w-[37%] sm:w-[38%]">Raw Location</TableHead>
+            <TableHead className="w-[37%] sm:w-[38%]">Geocoded To</TableHead>
             <TableHead className="hidden sm:table-cell w-[9%]">People</TableHead>
-            <TableHead className="w-[15%] text-center">Action</TableHead>
+            <TableHead className="w-[26%] sm:w-[15%] text-center">Action</TableHead>
           </TableRow>
         </TableHeader>
         <TableBody>
@@ -162,14 +163,14 @@ export function RawLocationsTab({ treeId }: { treeId: string }) {
               <TableCell className="text-sm font-medium truncate">{raw.location}</TableCell>
               <TableCell className="truncate">
                 {raw.geocodedPlace ? (
-                  <span className="text-sm text-emerald-600">{raw.geocodedPlace}</span>
+                  <span className="text-sm text-emerald-700 dark:text-emerald-400">{raw.geocodedPlace}</span>
                 ) : (
-                  <span className="text-sm text-amber-500 italic">Not linked</span>
+                  <span className="text-sm text-amber-700 dark:text-amber-400 italic">Not linked</span>
                 )}
               </TableCell>
               <TableCell className="hidden sm:table-cell text-sm text-muted-foreground">{raw.personIds.length}</TableCell>
               <TableCell>
-                <div className="flex gap-1 justify-center" onClick={e => e.stopPropagation()}>
+                <div className="flex flex-col sm:flex-row gap-1 items-center justify-center" onClick={e => e.stopPropagation()}>
                   <Button size="sm" variant="outline" onClick={() => setGeocoding(raw)}>
                     {raw.placeId ? "Remap" : "Geocode"}
                   </Button>
@@ -186,7 +187,7 @@ export function RawLocationsTab({ treeId }: { treeId: string }) {
                 <TableCell colSpan={4} className="bg-muted/30 px-4 py-3">
                   <div className="space-y-1 text-sm">
                     <p><span className="text-muted-foreground">Raw:</span> {raw.location}</p>
-                    {raw.geocodedPlace && <p><span className="text-muted-foreground">Geocoded to:</span> <span className="text-emerald-600">{raw.geocodedPlace}</span></p>}
+                    {raw.geocodedPlace && <p><span className="text-muted-foreground">Geocoded to:</span> <span className="text-emerald-700 dark:text-emerald-400">{raw.geocodedPlace}</span></p>}
                     <p><span className="text-muted-foreground">Used as:</span> {[...raw.fields].join(" & ")} · <span className="text-muted-foreground">People:</span> {raw.personIds.length}</p>
                   </div>
                 </TableCell>

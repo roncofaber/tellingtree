@@ -63,7 +63,7 @@
     --muted-foreground: oklch(0.50 0 0);
     --accent: oklch(0.955 0.002 80);
     --accent-foreground: oklch(0.205 0 0);
-    --destructive: oklch(0.577 0.245 27.325);
+    --destructive: oklch(0.505 0.2 27.5);
     --border: oklch(0.922 0 0);
     --input: oklch(0.922 0 0);
     --ring: oklch(0.708 0 0);
@@ -73,6 +73,20 @@
     --chart-4: oklch(0.371 0 0);
     --chart-5: oklch(0.269 0 0);
     --radius: 0.625rem;
+    --graph-male: #93c5fd;
+    --graph-female: #fda4af;
+    --graph-other: #fde08a;
+    --graph-unknown: #cbd5e1;
+    --graph-male-accent: #2563eb;
+    --graph-female-accent: #be123c;
+    --graph-other-accent: #b45309;
+    --graph-unknown-accent: #64748b;
+    --graph-link: #94a3b8;
+    --graph-path: #3b82f6;
+    --graph-background: #f9f8f7;
+    --graph-card: #fdfdfc;
+    --graph-text: #1e293b;
+    --graph-muted: #64748b;
     --sidebar: oklch(0.965 0.003 80);
     --sidebar-foreground: oklch(0.18 0 0);
     --sidebar-primary: oklch(0.205 0 0);
@@ -98,7 +112,7 @@
     --muted-foreground: oklch(0.65 0 0);
     --accent: oklch(0.28 0.005 260);
     --accent-foreground: oklch(0.93 0 0);
-    --destructive: oklch(0.704 0.191 22.216);
+    --destructive: oklch(0.745 0.17 22);
     --border: oklch(1 0 0 / 12%);
     --input: oklch(1 0 0 / 15%);
     --ring: oklch(0.556 0 0);
@@ -107,6 +121,20 @@
     --chart-3: oklch(0.439 0 0);
     --chart-4: oklch(0.371 0 0);
     --chart-5: oklch(0.269 0 0);
+    --graph-male: #3b82f6;
+    --graph-female: #f43f5e;
+    --graph-other: #d97706;
+    --graph-unknown: #64748b;
+    --graph-male-accent: #60a5fa;
+    --graph-female-accent: #fb7185;
+    --graph-other-accent: #fbbf24;
+    --graph-unknown-accent: #94a3b8;
+    --graph-link: #64748b;
+    --graph-path: #60a5fa;
+    --graph-background: #121417;
+    --graph-card: #1f2226;
+    --graph-text: #e5e7eb;
+    --graph-muted: #a3a8b0;
     --sidebar: oklch(0.22 0.005 260);
     --sidebar-foreground: oklch(0.93 0 0);
     --sidebar-primary: oklch(0.488 0.243 264.376);
@@ -134,28 +162,51 @@
   z-index: 0;
 }
 
-/* ─── family-chart light theme ─────────────────────────────────────── */
+/* OpenStreetMap has no dark tiles: turn the light ones over and keep their hues. */
+.dark .leaflet-tile-pane {
+  filter: invert(1) hue-rotate(180deg) brightness(0.9) contrast(0.85);
+}
+
+.dark .leaflet-container {
+  background: var(--muted);
+}
+
+.leaflet-container .leaflet-popup-content-wrapper,
+.leaflet-container .leaflet-popup-tip,
+.dark .leaflet-container .leaflet-bar a,
+.dark .leaflet-container .leaflet-control-attribution {
+  background: var(--popover);
+  color: var(--popover-foreground);
+  border-color: var(--border);
+}
+
+.leaflet-container .leaflet-popup-content a {
+  color: var(--primary);
+}
+
+.dark .leaflet-container .leaflet-control-attribution a {
+  color: inherit;
+}
+
+/* ─── family-chart ─────────────────────────────────────── */
 
 .family-chart-light .f3,
 .family-chart-light.f3 {
-  --background-color: #f8fafc;
-  --text-color: #334155;
-  --male-color: rgb(147, 197, 253);
-  --female-color: rgb(253, 164, 175);
-  --genderless-color: rgb(203, 213, 225);
+  --text-color: var(--foreground);
+  background: var(--background-color);
 }
 
 /* ── Links ── */
 .family-chart-light .f3 .link,
 .family-chart-light.f3 .link {
-  stroke: var(--fc-link-color, #94a3b8) !important;
+  stroke: var(--fc-link-color) !important;
   stroke-width: var(--fc-link-width, 1.5) !important;
   transition: stroke-width 0.3s ease, stroke 0.3s ease;
 }
 
 .family-chart-light .f3 .link.f3-path-to-main,
 .family-chart-light.f3 .link.f3-path-to-main {
-  stroke: var(--fc-path-accent, var(--fc-link-color, #94a3b8)) !important;
+  stroke: var(--fc-path-accent, var(--fc-link-color)) !important;
   stroke-width: 3px !important;
   z-index: 1;
 }
@@ -172,13 +223,13 @@
 
 .family-chart-light .f3 path.link.f3-path-to-main,
 .family-chart-light.f3 path.link.f3-path-to-main {
-  filter: drop-shadow(0 0 2px var(--fc-path-accent, #3b82f6));
+  filter: drop-shadow(0 0 2px var(--fc-path-accent));
 }
 
 /* ── Cards ── */
 .family-chart-light .f3 .tt-card,
 .family-chart-light.f3 .tt-card {
-  border: 1px solid #e5e7eb;
+  border: 1px solid var(--border);
   border-radius: 8px;
   overflow: hidden;
   transition: box-shadow 0.2s ease;
@@ -206,52 +257,19 @@
 /* ── Mini-tree indicators ── */
 .family-chart-light .f3 .card_family_tree rect,
 .family-chart-light.f3 .card_family_tree rect {
-  fill: #e2e8f0;
-  stroke: #94a3b8;
+  fill: var(--muted);
+  stroke: var(--graph-link);
   transition: fill 0.2s ease;
 }
 
 .family-chart-light .f3 .card_family_tree:hover rect,
 .family-chart-light.f3 .card_family_tree:hover rect {
-  fill: #cbd5e1;
+  fill: var(--border);
 }
 
 .family-chart-light .f3 .card_family_tree circle,
 .family-chart-light.f3 .card_family_tree circle {
-  fill: #94a3b8;
-}
-
-/* ─── family-chart dark mode ─────────────────────────────────────── */
-
-.dark .family-chart-light .f3,
-.dark .family-chart-light.f3 {
-  --background-color: #0f172a;
-  --text-color: #e2e8f0;
-  --male-color: rgb(59, 130, 246);
-  --female-color: rgb(244, 63, 94);
-  --genderless-color: rgb(100, 116, 139);
-}
-
-.dark .family-chart-light .f3 .tt-card,
-.dark .family-chart-light.f3 .tt-card {
-  border-color: #334155;
-  min-width: 150px;
-}
-
-.dark .family-chart-light .f3 .link,
-.dark .family-chart-light.f3 .link {
-  stroke: #475569 !important;
-}
-
-.dark .family-chart-light .f3 .card_family_tree rect,
-.dark .family-chart-light.f3 .card_family_tree rect {
-  fill: #1e293b;
-  stroke: #475569;
-}
-
-.dark .family-chart-light .f3 .card_family_tree circle,
-.dark .family-chart-light.f3 .card_family_tree circle {
-  fill: #64748b;
+  fill: var(--graph-link);
 }
 
 /* ─── Lexical Editor ─────────────────────────────────────────────── */

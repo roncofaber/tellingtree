@@ -39,7 +39,7 @@ export function FlexDateInput({ date, precision, onChange }: Props) {
   const digits = (value: string, max: number) => value.replace(/\D/g, "").slice(-max);
 
   return (
-    <div className="flex-1 min-w-0">
+    <div className="flex-1 basis-56 min-w-0">
       <div className="flex gap-1.5">
         <Input
           aria-label="Day" inputMode="numeric" placeholder="Day" className="w-14 shrink-0"

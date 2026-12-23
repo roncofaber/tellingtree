@@ -8,7 +8,6 @@ import { EMPTY_LIST } from "@/lib/constants";
 import { createStory, deleteStory } from "@/api/stories";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
-import { Select, SelectContent, SelectItem, SelectTrigger } from "@/components/ui/select";
 import { Dialog, DialogContent, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { Badge } from "@/components/ui/badge";
 import { StoryListSkeleton } from "@/components/common/Skeleton";
@@ -23,9 +22,18 @@ import { usePagination } from "@/hooks/usePagination";
 import { UnsavedChangesGuard } from "@/components/common/UnsavedChangesGuard";
 import type { Story } from "@/types/story";
 import { PersonPicker } from "@/components/common/PersonPicker";
+import { FILTER_WIDTH, FilterBar, FilterSelect } from "@/components/common/FilterBar";
 import { Pagination } from "@/components/common/Pagination";
 import { getFullName, normalizeText } from "@/lib/person";
+import { tagStyle } from "@/lib/tags";
 import { FormField, FormGroup } from "@/components/common/FormField";
+
+const SORT_OPTIONS: { value: SortKey; label: string }[] = [
+  { value: "event-desc", label: "Newest event" },
+  { value: "event-asc", label: "Oldest event" },
+  { value: "title-asc", label: "Title A→Z" },
+  { value: "added-desc", label: "Recently added" },
+];
 
 const StoryEditor = lazy(() => import("@/components/editor/StoryEditor").then(m => ({ default: m.StoryEditor })));
 
@@ -132,76 +140,60 @@ export function StoriesTab({ treeId }: { treeId: string }) {
 
   return (
     <div className="space-y-3">
-      <div className="flex flex-wrap gap-2 items-center justify-between">
-        <div className="flex flex-wrap gap-2 items-center flex-1 min-w-0">
-          <Input placeholder="Search stories…" value={search} onChange={e => setSearch(e.target.value)} className="h-8 w-full sm:w-48" />
-          {tags.length > 0 && (
-            <Select value={tagFilter} onValueChange={v => { if (v !== null) setTagFilter(v); }}>
-              <SelectTrigger className="h-8 w-36">
-                <span className="text-sm">{tagFilter === "all" ? "All tags" : (tagMap.get(tagFilter)?.name ?? tagFilter)}</span>
-              </SelectTrigger>
-              <SelectContent>
-                <SelectItem value="all">All tags</SelectItem>
-                {tags.map(t => (
-                  <SelectItem key={t.id} value={t.id}>
-                    <span className="flex items-center gap-2">
-                      {t.color && <span className="w-2 h-2 rounded-full shrink-0" style={{ backgroundColor: t.color }} />}
-                      {t.name}
-                    </span>
-                  </SelectItem>
-                ))}
-              </SelectContent>
-            </Select>
-          )}
-          <PersonPicker
-            persons={persons}
-            value={personFilter === "all" ? null : personFilter}
-            onSelect={p => setPersonFilter(p?.id ?? "all")}
-            placeholder="All people"
-            aria-label="Filter by person"
-            className={personFilter === "all" ? "w-44" : "w-44 bg-primary/10 text-primary"}
+      <FilterBar
+        search={search} onSearch={setSearch} placeholder="Search stories…"
+        count={`${filtered.length} / ${data?.length ?? 0}`}
+        action={canEdit && <Button onClick={() => setDialogOpen(true)}>+ New Story</Button>}
+      >
+        {tags.length > 0 && (
+          <FilterSelect
+            label="Tag" value={tagFilter} onChange={setTagFilter}
+            options={[{ value: "all", label: "All tags" }, ...tags.map(t => ({
+              value: t.id,
+              label: (
+                <span className="flex items-center gap-2 min-w-0">
+                  {t.color && <span className="w-2 h-2 rounded-full shrink-0" style={{ backgroundColor: t.color }} />}
+                  <span className="truncate">{t.name}</span>
+                </span>
+              ),
+            }))]}
           />
-
-          <Select value={sort} onValueChange={v => { if (v !== null) setSort(v as SortKey); }}>
-            <SelectTrigger className="h-8 w-40">
-              <span className="text-sm">{sort === "event-asc" ? "Oldest event" : sort === "event-desc" ? "Newest event" : sort === "title-asc" ? "Title A→Z" : "Recently added"}</span>
-            </SelectTrigger>
-            <SelectContent>
-              <SelectItem value="event-desc">Newest event</SelectItem>
-              <SelectItem value="event-asc">Oldest event</SelectItem>
-              <SelectItem value="title-asc">Title A→Z</SelectItem>
-              <SelectItem value="added-desc">Recently added</SelectItem>
-            </SelectContent>
-          </Select>
-          <span className="text-xs text-muted-foreground whitespace-nowrap">{filtered.length} / {data?.length ?? 0}</span>
-        </div>
-        <Dialog open={dialogOpen} onOpenChange={o => { if (!o && dirty) setConfirmDiscard(true); else setDialogOpen(o); }}>
-          {canEdit && <Button className="h-8 shrink-0" onClick={() => setDialogOpen(true)}>+ New Story</Button>}
-          <DialogContent className="sm:max-w-4xl max-h-[90vh] overflow-y-auto">
-            <DialogHeader><DialogTitle>Write a Story</DialogTitle></DialogHeader>
-            <form onSubmit={e => { e.preventDefault(); createMut.mutate(); }} className="space-y-4">
-              <FormField label="Title"><Input value={title} onChange={e => setTitle(e.target.value)} required autoFocus /></FormField>
-              <FormGroup label="Content">
-                <Suspense fallback={<div className="min-h-[300px] rounded-lg border"><LoadingSpinner /></div>}>
-                  <StoryEditor
-                    initialContent={null}
-                    onChange={setEditorContent}
-                    persons={persons}
-                    treeId={treeId}
-                    relationships={relationships}
-                    myPersonId={myPersonId}
-                  />
-                </Suspense>
-              </FormGroup>
-              <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 sm:gap-4">
-                <FormField label="Event Date"><Input type="date" value={eventDate} onChange={e => setEventDate(e.target.value)} /></FormField>
-                <FormField label="Location"><LocationInput value={eventLocation} onChange={(v) => setEventLocation(v)} /></FormField>
-              </div>
-              <Button type="submit" className="w-full" disabled={createMut.isPending}>{createMut.isPending ? "Saving…" : "Save Story"}</Button>
-            </form>
-          </DialogContent>
-        </Dialog>
-      </div>
+        )}
+        <PersonPicker
+          persons={persons}
+          value={personFilter === "all" ? null : personFilter}
+          onSelect={p => setPersonFilter(p?.id ?? "all")}
+          placeholder="All people"
+          aria-label="Filter by person"
+          className={personFilter === "all" ? FILTER_WIDTH : `${FILTER_WIDTH} bg-primary/10 text-primary`}
+        />
+        <FilterSelect label="Sort by" value={sort} onChange={setSort} options={SORT_OPTIONS} />
+      </FilterBar>
+      <Dialog open={dialogOpen} onOpenChange={o => { if (!o && dirty) setConfirmDiscard(true); else setDialogOpen(o); }}>
+        <DialogContent className="sm:max-w-4xl max-h-[90vh] overflow-y-auto">
+          <DialogHeader><DialogTitle>Write a Story</DialogTitle></DialogHeader>
+          <form onSubmit={e => { e.preventDefault(); createMut.mutate(); }} className="space-y-4">
+            <FormField label="Title"><Input value={title} onChange={e => setTitle(e.target.value)} required autoFocus /></FormField>
+            <FormGroup label="Content">
+              <Suspense fallback={<div className="min-h-[300px] rounded-lg border"><LoadingSpinner /></div>}>
+                <StoryEditor
+                  initialContent={null}
+                  onChange={setEditorContent}
+                  persons={persons}
+                  treeId={treeId}
+                  relationships={relationships}
+                  myPersonId={myPersonId}
+                />
+              </Suspense>
+            </FormGroup>
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 sm:gap-4">
+              <FormField label="Event Date"><Input type="date" value={eventDate} onChange={e => setEventDate(e.target.value)} /></FormField>
+              <FormField label="Location"><LocationInput value={eventLocation} onChange={(v) => setEventLocation(v)} /></FormField>
+            </div>
+            <Button type="submit" className="w-full" disabled={createMut.isPending}>{createMut.isPending ? "Saving…" : "Save Story"}</Button>
+          </form>
+        </DialogContent>
+      </Dialog>
 
       {filtered.length === 0 ? (
         <div className="flex flex-col items-center gap-3 py-12 text-center">
@@ -230,7 +222,7 @@ export function StoriesTab({ treeId }: { treeId: string }) {
                       <span
                         key={`t-${tid}`}
                         className="inline-flex items-center rounded-full px-2 py-0.5 text-[11px] font-medium"
-                        style={tag.color ? { backgroundColor: `${tag.color}20`, color: tag.color } : undefined}
+                        style={tagStyle(tag.color)}
                       >
                         {tag.name}
                       </span>

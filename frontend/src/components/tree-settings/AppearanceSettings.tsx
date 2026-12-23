@@ -7,18 +7,17 @@ import { PersonPicker } from "@/components/common/PersonPicker";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { useGraphSettings } from "@/hooks/useGraphSettings";
+import { useIsDark } from "@/hooks/useIsDark";
 import { EMPTY_LIST } from "@/lib/constants";
 import { getResolvedLayout, getResolvedStyle, type GraphLayout, type GraphStyle } from "@/lib/graphSettings";
 import { personsQuery } from "@/lib/queries";
 
 const GraphPreview = lazy(() => import("@/components/tree-settings/GraphPreview").then(m => ({ default: m.GraphPreview })));
 
-function rgbToHex(color: string): string {
-  if (color.startsWith("#")) return color.length === 4
-    ? `#${color[1]}${color[1]}${color[2]}${color[2]}${color[3]}${color[3]}` : color;
-  const m = color.match(/(\d+)/g);
-  if (!m || m.length < 3) return "#888888";
-  return "#" + m.slice(0, 3).map(n => parseInt(n).toString(16).padStart(2, "0")).join("");
+/** A color input only takes hex, and the default colors are CSS variables that hold one. */
+function toHex(color: string): string {
+  const variable = color.match(/^var\((.+)\)$/)?.[1];
+  return variable ? getComputedStyle(document.documentElement).getPropertyValue(variable).trim() : color;
 }
 
 type ColorKey = { [K in keyof GraphStyle]: GraphStyle[K] extends string ? K : never }[keyof GraphStyle];
@@ -26,16 +25,17 @@ type ColorKey = { [K in keyof GraphStyle]: GraphStyle[K] extends string ? K : ne
 export function AppearanceSettings({ treeId }: { treeId: string }) {
   const { data: persons = EMPTY_LIST } = useQuery(personsQuery(treeId));
   const [graphSettings, update] = useGraphSettings(treeId);
+  useIsDark(); // the swatches show the colors of the current mode
   const layout = getResolvedLayout(graphSettings);
   const style = getResolvedStyle(graphSettings);
   const updateLayout = (patch: Partial<GraphLayout>) => update({ layout: { ...graphSettings.layout, ...patch } });
   const updateStyle = (patch: Partial<GraphStyle>) => update({ style: { ...graphSettings.style, ...patch } });
 
   const swatches = (...colors: [label: string, key: ColorKey][]) => colors.map(([label, key]) => (
-    <div key={key} className="flex items-center gap-1.5">
-      <input type="color" value={rgbToHex(style[key])} onChange={e => updateStyle({ [key]: e.target.value })} className="w-6 h-6 rounded border cursor-pointer" />
+    <label key={key} className="flex items-center gap-1.5">
+      <input type="color" value={toHex(style[key])} onChange={e => updateStyle({ [key]: e.target.value })} className="w-6 h-6 rounded border cursor-pointer" />
       <span className="text-xs text-muted-foreground">{label}</span>
-    </div>
+    </label>
   ));
 
   return (
@@ -123,11 +123,11 @@ export function AppearanceSettings({ treeId }: { treeId: string }) {
               <div className="flex flex-wrap gap-3">
                 <span className="text-xs text-muted-foreground w-full">Graph</span>
                 {swatches(["Lines", "linkColor"], ["Path highlight", "pathAccent"], ["Background", "bgColor"], ["Card bg", "cardBg"], ["Text", "textColor"], ["Muted", "mutedColor"])}
-                <div className="flex items-center gap-1.5">
+                <label className="flex items-center gap-1.5">
                   <input type="range" min="0.5" max="4" step="0.5" value={style.linkWidth}
                     onChange={e => updateStyle({ linkWidth: parseFloat(e.target.value) })} className="w-16" />
                   <span className="text-xs text-muted-foreground">Lines {style.linkWidth}px</span>
-                </div>
+                </label>
               </div>
             </div>
           </div>

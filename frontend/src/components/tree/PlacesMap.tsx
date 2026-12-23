@@ -234,7 +234,7 @@ export function PickerMap({ lat, lon, onPick }: { lat: number | null; lon: numbe
       />
       <MapClickHandler onPick={onPick} />
       {valid && (
-        <Marker position={[lat, lon]} icon={defaultIcon} />
+        <Marker position={[lat, lon]} icon={defaultIcon} title="Chosen place" />
       )}
     </MapContainer>
   );
@@ -303,6 +303,7 @@ export function PlacesMap({ places, selectedPlaceId, onMarkerClick, heatmap = fa
               key={p.id}
               position={[p.lat!, p.lon!]}
               icon={icon}
+              title={p.display_name}
               eventHandlers={{ click: () => onMarkerClick?.(p.id) }}
             >
               <Popup>
@@ -335,7 +336,7 @@ export function PlacesMap({ places, selectedPlaceId, onMarkerClick, heatmap = fa
       )}
       {showMigration && <MigrationLayer places={geocoded} />}
       {showStoriesF && storyMarkers.map(s => (
-        <Marker key={`story-${s.id}`} position={[s.lat, s.lon]} icon={storyDotIcon}>
+        <Marker key={`story-${s.id}`} position={[s.lat, s.lon]} icon={storyDotIcon} title={s.title}>
           <Popup>
             <div className="text-sm min-w-[120px] space-y-0.5">
               {treeSlug ? (

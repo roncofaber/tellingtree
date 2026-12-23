@@ -6,6 +6,7 @@ import { LayoutDashboard, Settings, TreePine, Plus, LogOut, Search, Sun, Moon, P
 import { TreeIcon } from "@/components/tree/TreeIcon";
 import { useAuth } from "@/hooks/useAuth";
 import { NotificationBell } from "@/components/common/NotificationBell";
+import { useIsDark } from "@/hooks/useIsDark";
 import { setTheme } from "@/lib/theme";
 import { Separator } from "@/components/ui/separator";
 import {
@@ -26,9 +27,7 @@ export function Sidebar({ collapsed, onToggle }: Props) {
   const location = useLocation();
   const navigate = useNavigate();
   const [treeSearch, setTreeSearch] = useState("");
-  const [themeState, setThemeState] = useState<"dark" | "light">(() =>
-    document.documentElement.classList.contains("dark") ? "dark" : "light"
-  );
+  const isDark = useIsDark();
 
   const { data: trees } = useQuery(treesQuery());
 
@@ -190,14 +189,12 @@ export function Sidebar({ collapsed, onToggle }: Props) {
               Settings
             </DropdownMenuItem>
             <DropdownMenuItem onClick={() => {
-              const isDark = document.documentElement.classList.contains("dark");
               const next = isDark ? "light" : "dark";
               setTheme(next);
-              setThemeState(next);
               updatePreferences({ theme: next }).catch(() => {});
             }}>
-              {themeState === "dark" ? <Sun className="h-4 w-4 mr-2" /> : <Moon className="h-4 w-4 mr-2" />}
-              {themeState === "dark" ? "Light mode" : "Dark mode"}
+              {isDark ? <Sun className="h-4 w-4 mr-2" /> : <Moon className="h-4 w-4 mr-2" />}
+              {isDark ? "Light mode" : "Dark mode"}
             </DropdownMenuItem>
             <DropdownMenuSeparator />
             <DropdownMenuItem onClick={logout} className="text-destructive focus:text-destructive">

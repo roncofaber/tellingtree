@@ -6,9 +6,8 @@ import { uploadMedia, deleteMedia, fetchMediaBlob } from "@/api/media";
 import { AuthImage } from "@/components/common/AuthImage";
 import { useTreeRole } from "@/hooks/useTreeRole";
 import { Button } from "@/components/ui/button";
-import { Input } from "@/components/ui/input";
 import { Badge } from "@/components/ui/badge";
-import { Select, SelectContent, SelectItem, SelectTrigger } from "@/components/ui/select";
+import { FilterBar, FilterSelect } from "@/components/common/FilterBar";
 import { MediaGridSkeleton } from "@/components/common/Skeleton";
 import { ConfirmDialog } from "@/components/common/ConfirmDialog";
 import { Download, Trash2 } from "lucide-react";
@@ -22,6 +21,15 @@ function formatSize(bytes: number | null): string {
   if (bytes < 1024 * 1024) return `${(bytes / 1024).toFixed(1)} KB`;
   return `${(bytes / (1024 * 1024)).toFixed(1)} MB`;
 }
+
+const TYPE_OPTIONS = [
+  { value: "all", label: "All types" },
+  { value: "photo", label: "Photos" },
+  { value: "video", label: "Videos" },
+  { value: "audio", label: "Audio" },
+  { value: "document", label: "Documents" },
+  { value: "other", label: "Other" },
+];
 
 export function MediaTab({ treeId }: { treeId: string }) {
   const { canEdit } = useTreeRole();
@@ -67,29 +75,18 @@ export function MediaTab({ treeId }: { treeId: string }) {
   return (
     <div className="space-y-3">
       {/* Toolbar */}
-      <div className="flex flex-wrap gap-2 items-center justify-between">
-        <div className="flex flex-wrap gap-2 items-center flex-1 min-w-0">
-          <Input placeholder="Search files…" value={search} onChange={e => setSearch(e.target.value)} className="h-8 w-full sm:w-48" />
-          <Select value={typeFilter} onValueChange={v => { if (v !== null) setTypeFilter(v); }}>
-            <SelectTrigger className="h-8 w-36">
-              <span className="text-sm">{typeFilter === "all" ? "All types" : typeFilter.charAt(0).toUpperCase() + typeFilter.slice(1)}</span>
-            </SelectTrigger>
-            <SelectContent>
-              <SelectItem value="all">All types</SelectItem>
-              <SelectItem value="photo">Photos</SelectItem>
-              <SelectItem value="video">Videos</SelectItem>
-              <SelectItem value="audio">Audio</SelectItem>
-              <SelectItem value="document">Documents</SelectItem>
-              <SelectItem value="other">Other</SelectItem>
-            </SelectContent>
-          </Select>
-          <span className="text-xs text-muted-foreground whitespace-nowrap">{filtered.length} file{filtered.length !== 1 ? "s" : ""}</span>
-        </div>
-        <input ref={fileRef} type="file" className="hidden" onChange={handleUpload} accept="image/*,audio/*,video/*,.pdf,.doc,.docx" />
-        {canEdit && <Button className="h-8 shrink-0" onClick={() => fileRef.current?.click()} disabled={uploadMut.isPending}>
-          {uploadMut.isPending ? "Uploading…" : "+ Upload"}
-        </Button>}
-      </div>
+      <FilterBar
+        search={search} onSearch={setSearch} placeholder="Search files…"
+        count={`${filtered.length} file${filtered.length !== 1 ? "s" : ""}`}
+        action={canEdit && (
+          <Button onClick={() => fileRef.current?.click()} disabled={uploadMut.isPending}>
+            {uploadMut.isPending ? "Uploading…" : "+ Upload"}
+          </Button>
+        )}
+      >
+        <FilterSelect label="Type" value={typeFilter} onChange={setTypeFilter} options={TYPE_OPTIONS} />
+      </FilterBar>
+      <input ref={fileRef} type="file" className="hidden" onChange={handleUpload} accept="image/*,audio/*,video/*,.pdf,.doc,.docx" />
 
       {/* Gallery */}
       {filtered.length === 0 ? (

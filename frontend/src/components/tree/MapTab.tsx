@@ -124,7 +124,7 @@ export function MapTab({ treeId }: { treeId: string }) {
           : "bg-card text-muted-foreground border-border hover:bg-muted"
       }`}
     >
-      {dotColor && <span className="w-2 h-2 rounded-full shrink-0" style={{ backgroundColor: active ? "#fff" : dotColor }} />}
+      {dotColor && <span className="w-2 h-2 rounded-full shrink-0" style={{ backgroundColor: active ? "currentColor" : dotColor }} />}
       {label}
     </button>
   );

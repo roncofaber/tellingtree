@@ -56,7 +56,7 @@ export function GraphPersonPanel({
   return (
     <div className="absolute top-0 right-0 z-20 h-full w-[380px] max-w-[90vw] bg-background border-l shadow-xl overflow-y-auto">
       {/* Close button */}
-      <button onClick={onClose} className="absolute top-3 right-3 z-10 p-1 rounded-md hover:bg-muted transition-colors">
+      <button onClick={onClose} aria-label="Close" className="absolute top-3 right-3 z-10 p-1 rounded-md hover:bg-muted transition-colors">
         <X className="h-4 w-4 text-muted-foreground" />
       </button>
 
