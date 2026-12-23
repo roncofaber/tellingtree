@@ -5,13 +5,15 @@ import { ChevronDown, ChevronRight } from "lucide-react";
 import { deletePlace, type PlaceDetail } from "@/api/places";
 import { ConfirmDialog } from "@/components/common/ConfirmDialog";
 import { LoadingSpinner } from "@/components/common/LoadingSpinner";
+import { EmptyState } from "@/components/common/EmptyState";
+import { FilterBar } from "@/components/common/FilterBar";
 import { EditPlaceDialog } from "@/components/places/EditPlaceDialog";
 import { PlaceRow } from "@/components/places/PlaceRow";
 import { RawLocationsTab } from "@/components/places/RawLocationsTab";
 import { Badge } from "@/components/ui/badge";
-import { Input } from "@/components/ui/input";
 import { Table, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
+import { Button } from "@/components/ui/button";
 import { useTreeMutation } from "@/hooks/useTreeMutation";
 import { downloadBlob } from "@/lib/download";
 import { treePlaceDetailsQuery } from "@/lib/queries";
@@ -111,33 +113,20 @@ export function PlacesManageTab({ treeId }: { treeId: string }) {
         <TabsContent value="geocoded">
           <div className="space-y-3">
             {/* Table toolbar */}
-            <div className="flex items-center justify-between gap-2">
-              <div className="flex items-center gap-2">
-                <Input placeholder="Filter places…" value={search} onChange={e => setSearch(e.target.value)} className="h-8 w-full sm:w-48" />
-                {byCountry.length > 1 && (
-                  <button
-                    className="text-xs text-muted-foreground hover:text-foreground transition-colors"
-                    onClick={toggleAll}
-                  >
-                    {allCollapsed ? "Expand all" : "Collapse all"}
-                  </button>
-                )}
-              </div>
-              {filtered.length > 0 && (
-                <button
-                  className="text-xs px-2 py-1 rounded border bg-background border-border hover:bg-muted transition-colors"
-                  onClick={() => exportGeoJSON(filtered)}
-                  title="Download visible places as GeoJSON"
-                >
-                  Export GeoJSON
-                </button>
+            <FilterBar
+              search={search} onSearch={setSearch} placeholder="Filter places…"
+              count={`${filtered.length} shown`}
+              action={filtered.length > 0 && (
+                <Button variant="outline" onClick={() => exportGeoJSON(filtered)} title="Download visible places as GeoJSON">Export GeoJSON</Button>
               )}
-            </div>
+            >
+              {byCountry.length > 1 && <Button variant="ghost" onClick={toggleAll}>{allCollapsed ? "Expand all" : "Collapse all"}</Button>}
+            </FilterBar>
 
             {filtered.length === 0 ? (
-              <p className="text-sm text-muted-foreground py-6 text-center">
+              <EmptyState>
                 {search ? "No places match." : "No places yet. Link a location to a person to get started."}
-              </p>
+              </EmptyState>
             ) : (
               <div className="border rounded-lg">
               <Table>

@@ -9,6 +9,8 @@ import { LoadingSpinner } from "@/components/common/LoadingSpinner";
 import { MapPin, Search, X, Maximize2, Minimize2, ScanSearch, ChevronDown } from "lucide-react";
 import type { Place } from "@/types/place";
 import { PersonPicker } from "@/components/common/PersonPicker";
+import { FilterChip } from "@/components/common/FilterBar";
+import { EmptyState } from "@/components/common/EmptyState";
 import { getFullName } from "@/lib/person";
 
 export function MapTab({ treeId }: { treeId: string }) {
@@ -107,26 +109,15 @@ export function MapTab({ treeId }: { treeId: string }) {
 
   if (geocoded.length === 0 && storyMarkers.length === 0) {
     return (
-      <div className="flex flex-col items-center justify-center py-20 gap-3 text-center">
-        <MapPin className="h-10 w-10 text-muted-foreground/30" />
-        <p className="text-sm text-muted-foreground">No geocoded places yet.</p>
-        <p className="text-xs text-muted-foreground">Add locations to people or geocode raw locations in Tree Settings.</p>
-      </div>
+      <EmptyState icon={MapPin}>No geocoded places yet. Add locations to people or geocode raw locations in Tree Settings.</EmptyState>
     );
   }
 
   const toggleBtn = (active: boolean, onClick: () => void, label: string, dotColor?: string) => (
-    <button
-      onClick={onClick}
-      className={`text-xs px-2.5 py-1 rounded-md border transition-colors flex items-center gap-1.5 ${
-        active
-          ? "bg-primary text-primary-foreground border-primary"
-          : "bg-card text-muted-foreground border-border hover:bg-muted"
-      }`}
-    >
+    <FilterChip active={active} onClick={onClick}>
       {dotColor && <span className="w-2 h-2 rounded-full shrink-0" style={{ backgroundColor: active ? "currentColor" : dotColor }} />}
       {label}
-    </button>
+    </FilterChip>
   );
 
   const filters: MapFilters = { showBirth, showDeath, showStories, highlightPersonId };
@@ -162,7 +153,7 @@ export function MapTab({ treeId }: { treeId: string }) {
               onSelect={p => { if (p) { setHighlightPersonId(p.id); setHighlightPersonName(getFullName(p)); } }}
               icon={<Search className="h-4 w-4 text-muted-foreground" />}
               placeholder="Find person…"
-              className="h-9 w-48 bg-card"
+              className="w-48"
               align="end"
             />
           )}

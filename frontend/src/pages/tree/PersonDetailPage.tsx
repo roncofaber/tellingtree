@@ -4,6 +4,7 @@ import { useQuery } from "@tanstack/react-query";
 import { ErrorMessage } from "@/components/common/ErrorMessage";
 import { LoadingSpinner } from "@/components/common/LoadingSpinner";
 import { PageHeader } from "@/components/common/PageHeader";
+import { Page } from "@/components/common/Page";
 import { PersonAbout } from "@/components/person/PersonAbout";
 import { PersonEditForm } from "@/components/person/PersonEditForm";
 import { PersonHeader } from "@/components/person/PersonHeader";
@@ -33,20 +34,18 @@ export function PersonDetailPage() {
 
   const base = `/trees/${tree.slug}`;
   return (
-    <div className="h-full overflow-auto">
-      <div className="space-y-5 max-w-5xl mx-auto w-full">
-        <PageHeader items={[
-          { label: "Dashboard", href: "/dashboard" },
-          { label: tree.name,   href: base },
-          { label: "People",    href: `${base}/people` },
-          { label: getFullName(person) },
-        ]} />
-        <PersonHeader treeId={tree.id} treeSlug={tree.slug} person={person} persons={persons} onEdit={() => setEditing(true)} />
-        <PersonTimeline person={person} stories={stories} treeSlug={tree.slug} />
-        <PersonAbout person={person} />
-        <PersonRelationships treeId={tree.id} treeSlug={tree.slug} person={person} persons={persons} relationships={relationships} />
-        <PersonPhotos treeId={tree.id} personId={person.id} />
-      </div>
-    </div>
+    <Page width="narrow">
+      <PageHeader items={[
+        { label: "Dashboard", href: "/dashboard" },
+        { label: tree.name,   href: base },
+        { label: "People",    href: `${base}/people` },
+        { label: getFullName(person) },
+      ]} />
+      <PersonHeader treeId={tree.id} treeSlug={tree.slug} person={person} persons={persons} onEdit={() => setEditing(true)} />
+      <PersonTimeline person={person} stories={stories} treeSlug={tree.slug} />
+      <PersonAbout person={person} />
+      <PersonRelationships treeId={tree.id} treeSlug={tree.slug} person={person} persons={persons} relationships={relationships} />
+      <PersonPhotos treeId={tree.id} personId={person.id} />
+    </Page>
   );
 }

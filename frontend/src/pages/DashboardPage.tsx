@@ -29,6 +29,8 @@ import { ErrorMessage } from "@/components/common/ErrorMessage";
 import { Skeleton } from "@/components/common/Skeleton";
 import type { Tree } from "@/types/tree";
 import { FormField, FormGroup } from "@/components/common/FormField";
+import { Page, PageTitle } from "@/components/common/Page";
+import { EmptyState } from "@/components/common/EmptyState";
 
 // ─── Sortable card (grid view) ────────────────────────────────────────────────
 
@@ -43,7 +45,7 @@ function SortableCard({ tree, isPinned, onPin }: { tree: Tree; isPinned: boolean
     >
       <Link to={`/trees/${tree.slug}`}>
         <Card className="hover:border-primary/50 hover:shadow-md transition-all cursor-pointer h-full group">
-          <CardContent className="p-5 space-y-3">
+          <CardContent className="space-y-3">
             <div className="flex items-start gap-3">
               <div className="h-10 w-10 rounded-lg bg-primary/10 flex items-center justify-center shrink-0 group-hover:bg-primary/20 transition-colors">
                 <TreeIcon name={tree.icon} className="h-5 w-5 text-primary" />
@@ -247,195 +249,190 @@ export function DashboardPage() {
   const treeIds = sortedTrees.map(t => t.id);
 
   return (
-    <div className="h-full overflow-auto">
-      <div className="space-y-6 max-w-6xl mx-auto w-full">
-        <div className="flex items-center justify-between">
-          <h1 className="text-xl font-bold">Your Trees</h1>
-          <div className="flex items-center gap-2">
-            <button
-              onClick={toggleDashView}
-              title={dashView === "grid" ? "Switch to list view" : "Switch to grid view"}
-              className="flex items-center justify-center h-8 w-8 rounded-md border border-input bg-background hover:bg-accent hover:text-accent-foreground transition-colors text-muted-foreground"
-            >
-              {dashView === "grid" ? <LayoutList className="h-4 w-4" /> : <LayoutGrid className="h-4 w-4" />}
-            </button>
-            <Dialog open={dialogOpen} onOpenChange={(o) => { if (!creating) { setDialogOpen(o); if (!o) resetDialog(); } }}>
-              <Button onClick={() => setDialogOpen(true)}>+ New Tree</Button>
-              <DialogContent>
-                <DialogHeader>
-                  <DialogTitle>Create a New Tree</DialogTitle>
-                </DialogHeader>
-                <form onSubmit={(e) => { e.preventDefault(); handleCreate(); }} className="space-y-4">
+    <Page width="wide">
+      <div className="flex items-center justify-between">
+        <PageTitle>Your Trees</PageTitle>
+        <div className="flex items-center gap-2">
+          <Button
+            variant="outline" size="icon" onClick={toggleDashView}
+            title={dashView === "grid" ? "Switch to list view" : "Switch to grid view"}
+          >
+            {dashView === "grid" ? <LayoutList /> : <LayoutGrid />}
+          </Button>
+          <Dialog open={dialogOpen} onOpenChange={(o) => { if (!creating) { setDialogOpen(o); if (!o) resetDialog(); } }}>
+            <Button onClick={() => setDialogOpen(true)}>+ New Tree</Button>
+            <DialogContent>
+              <DialogHeader>
+                <DialogTitle>Create a New Tree</DialogTitle>
+              </DialogHeader>
+              <form onSubmit={(e) => { e.preventDefault(); handleCreate(); }} className="space-y-4">
 
-                  {/* Start from */}
-                  <FormGroup label="Start from" small className="space-y-2">
-                    <div className="grid grid-cols-3 gap-2">
-                      {([
-                        { value: "empty",  label: "Empty tree" },
-                        { value: "gedcom", label: "GEDCOM (.ged)" },
-                        { value: "zip",    label: "Backup (.zip)" },
-                      ] as const).map(({ value, label }) => (
-                        <button
-                          key={value}
-                          type="button"
-                          disabled={creating}
-                          onClick={() => setStartFrom(value)}
-                          className={`rounded-lg border px-3 py-2 text-xs font-medium transition-colors ${
-                            startFrom === value
-                              ? "border-primary bg-primary/5 text-primary"
-                              : "border-input text-muted-foreground hover:border-primary/50"
-                          }`}
-                        >
-                          {label}
-                        </button>
-                      ))}
+                {/* Start from */}
+                <FormGroup label="Start from" small className="space-y-2">
+                  <div className="grid grid-cols-3 gap-2">
+                    {([
+                      { value: "empty",  label: "Empty tree" },
+                      { value: "gedcom", label: "GEDCOM (.ged)" },
+                      { value: "zip",    label: "Backup (.zip)" },
+                    ] as const).map(({ value, label }) => (
+                      <button
+                        key={value}
+                        type="button"
+                        disabled={creating}
+                        onClick={() => setStartFrom(value)}
+                        className={`rounded-lg border px-3 py-2 text-xs font-medium transition-colors ${
+                          startFrom === value
+                            ? "border-primary bg-primary/5 text-primary"
+                            : "border-input text-muted-foreground hover:border-primary/50"
+                        }`}
+                      >
+                        {label}
+                      </button>
+                    ))}
+                  </div>
+                </FormGroup>
+
+                {/* Name — optional for ZIP (falls back to backup name) */}
+                <FormField label={<>Name {startFrom === "zip" && <span className="text-muted-foreground font-normal">(optional — defaults to backup name)</span>}</>}>
+                  <Input
+                    id="treeName"
+                    value={newTreeName}
+                    onChange={(e) => setNewTreeName(e.target.value)}
+                    placeholder={startFrom === "zip" ? "Leave blank to use backup name" : "The Johnson Family"}
+                    required={startFrom !== "zip"}
+                    disabled={creating}
+                  />
+                </FormField>
+
+                {/* Description + Icon — only for empty/GEDCOM */}
+                {startFrom !== "zip" && (
+                  <>
+                    <FormField label="Description">
+                      <Input id="treeDesc" value={newTreeDescription} onChange={(e) => setNewTreeDescription(e.target.value)} placeholder="Our family history and stories" disabled={creating} />
+                    </FormField>
+                    <FormGroup label="Icon" small className="space-y-2">
+                      <TreeIconPicker value={newTreeIcon} onChange={setNewTreeIcon} />
+                    </FormGroup>
+                  </>
+                )}
+
+                {/* GEDCOM file picker */}
+                {startFrom === "gedcom" && (
+                  <FormGroup label="GEDCOM file" small className="space-y-2">
+                    <input ref={gedcomRef} type="file" accept=".ged,.gedcom" className="hidden" onChange={(e) => { setGedcomFile(e.target.files?.[0] ?? null); e.target.value = ""; }} />
+                    <div className="flex items-center gap-3">
+                      <Button type="button" variant="outline" size="sm" onClick={() => gedcomRef.current?.click()} disabled={creating}>Choose file</Button>
+                      <span className="text-xs text-muted-foreground truncate">{gedcomFile?.name ?? "No file selected"}</span>
                     </div>
                   </FormGroup>
+                )}
 
-                  {/* Name — optional for ZIP (falls back to backup name) */}
-                  <FormField label={<>Name {startFrom === "zip" && <span className="text-muted-foreground font-normal">(optional — defaults to backup name)</span>}</>}>
-                    <Input
-                      id="treeName"
-                      value={newTreeName}
-                      onChange={(e) => setNewTreeName(e.target.value)}
-                      placeholder={startFrom === "zip" ? "Leave blank to use backup name" : "The Johnson Family"}
-                      required={startFrom !== "zip"}
-                      disabled={creating}
-                    />
-                  </FormField>
-
-                  {/* Description + Icon — only for empty/GEDCOM */}
-                  {startFrom !== "zip" && (
-                    <>
-                      <FormField label="Description">
-                        <Input id="treeDesc" value={newTreeDescription} onChange={(e) => setNewTreeDescription(e.target.value)} placeholder="Our family history and stories" disabled={creating} />
-                      </FormField>
-                      <FormGroup label="Icon" small className="space-y-2">
-                        <TreeIconPicker value={newTreeIcon} onChange={setNewTreeIcon} />
-                      </FormGroup>
-                    </>
-                  )}
-
-                  {/* GEDCOM file picker */}
-                  {startFrom === "gedcom" && (
-                    <FormGroup label="GEDCOM file" small className="space-y-2">
-                      <input ref={gedcomRef} type="file" accept=".ged,.gedcom" className="hidden" onChange={(e) => { setGedcomFile(e.target.files?.[0] ?? null); e.target.value = ""; }} />
-                      <div className="flex items-center gap-3">
-                        <Button type="button" variant="outline" size="sm" onClick={() => gedcomRef.current?.click()} disabled={creating}>Choose file</Button>
-                        <span className="text-xs text-muted-foreground truncate">{gedcomFile?.name ?? "No file selected"}</span>
-                      </div>
-                    </FormGroup>
-                  )}
-
-                  {/* ZIP file picker */}
-                  {startFrom === "zip" && (
-                    <FormGroup label="Backup file" small className="space-y-2">
-                      <input ref={zipRef} type="file" accept=".zip" className="hidden" onChange={(e) => { setZipFile(e.target.files?.[0] ?? null); e.target.value = ""; }} />
-                      <div className="flex items-center gap-3">
-                        <Button type="button" variant="outline" size="sm" onClick={() => zipRef.current?.click()} disabled={creating}>Choose file</Button>
-                        <span className="text-xs text-muted-foreground truncate">{zipFile?.name ?? "No file selected"}</span>
-                      </div>
-                      <p className="text-xs text-muted-foreground">All people, stories, and media will be restored into a new tree.</p>
-                    </FormGroup>
-                  )}
-
-                  {/* Progress */}
-                  {creating && importProgress && (
-                    <div className="space-y-2">
-                      <p className="text-xs text-muted-foreground">
-                        {importProgress.phase === "validating"   && "Validating backup..."}
-                        {importProgress.phase === "parsing"      && "Parsing file..."}
-                        {importProgress.phase === "tags"         && `Restoring tags... ${importProgress.current ?? 0} / ${importProgress.total ?? "?"}`}
-                        {importProgress.phase === "persons"      && `Restoring people... ${importProgress.current ?? 0} / ${importProgress.total ?? "?"}`}
-                        {importProgress.phase === "relationships" && `Restoring relationships... ${importProgress.current ?? 0} / ${importProgress.total ?? "?"}`}
-                        {importProgress.phase === "stories"      && `Restoring stories... ${importProgress.current ?? 0} / ${importProgress.total ?? "?"}`}
-                        {importProgress.phase === "media"        && `Restoring media... ${importProgress.current ?? 0} / ${importProgress.total ?? "?"}`}
-                        {importProgress.phase === "done"         && "Done!"}
-                      </p>
-                      {importProgress.total != null && importProgress.current != null && (
-                        <div className="h-1.5 rounded-full bg-muted overflow-hidden">
-                          <div className="h-full rounded-full bg-primary transition-all duration-300" style={{ width: `${Math.round((importProgress.current / importProgress.total) * 100)}%` }} />
-                        </div>
-                      )}
+                {/* ZIP file picker */}
+                {startFrom === "zip" && (
+                  <FormGroup label="Backup file" small className="space-y-2">
+                    <input ref={zipRef} type="file" accept=".zip" className="hidden" onChange={(e) => { setZipFile(e.target.files?.[0] ?? null); e.target.value = ""; }} />
+                    <div className="flex items-center gap-3">
+                      <Button type="button" variant="outline" size="sm" onClick={() => zipRef.current?.click()} disabled={creating}>Choose file</Button>
+                      <span className="text-xs text-muted-foreground truncate">{zipFile?.name ?? "No file selected"}</span>
                     </div>
-                  )}
+                    <p className="text-xs text-muted-foreground">All people, stories, and media will be restored into a new tree.</p>
+                  </FormGroup>
+                )}
 
-                  {createError && <p className="text-sm text-destructive">{createError}</p>}
-
-                  <Button
-                    type="submit"
-                    className="w-full"
-                    disabled={creating || (startFrom === "gedcom" && !gedcomFile) || (startFrom === "zip" && !zipFile)}
-                  >
-                    {creating
-                      ? (importProgress ? "Working..." : "Creating...")
-                      : startFrom === "gedcom" ? "Create & Import"
-                      : startFrom === "zip"    ? "Restore Backup"
-                      : "Create Tree"}
-                  </Button>
-                </form>
-              </DialogContent>
-            </Dialog>
-          </div>
-        </div>
-
-        {isLoading ? (
-          <div className="grid gap-5 sm:grid-cols-2 lg:grid-cols-3">
-            {Array.from({ length: 3 }).map((_, i) => (
-              <div key={i} className="rounded-xl border bg-card p-5 space-y-3">
-                <div className="flex items-start gap-3">
-                  <Skeleton className="h-10 w-10 rounded-lg shrink-0" />
-                  <div className="flex-1 space-y-2">
-                    <Skeleton className="h-4 w-32" />
-                    <Skeleton className="h-3 w-48" />
+                {/* Progress */}
+                {creating && importProgress && (
+                  <div className="space-y-2">
+                    <p className="text-xs text-muted-foreground">
+                      {importProgress.phase === "validating"   && "Validating backup..."}
+                      {importProgress.phase === "parsing"      && "Parsing file..."}
+                      {importProgress.phase === "tags"         && `Restoring tags... ${importProgress.current ?? 0} / ${importProgress.total ?? "?"}`}
+                      {importProgress.phase === "persons"      && `Restoring people... ${importProgress.current ?? 0} / ${importProgress.total ?? "?"}`}
+                      {importProgress.phase === "relationships" && `Restoring relationships... ${importProgress.current ?? 0} / ${importProgress.total ?? "?"}`}
+                      {importProgress.phase === "stories"      && `Restoring stories... ${importProgress.current ?? 0} / ${importProgress.total ?? "?"}`}
+                      {importProgress.phase === "media"        && `Restoring media... ${importProgress.current ?? 0} / ${importProgress.total ?? "?"}`}
+                      {importProgress.phase === "done"         && "Done!"}
+                    </p>
+                    {importProgress.total != null && importProgress.current != null && (
+                      <div className="h-1.5 rounded-full bg-muted overflow-hidden">
+                        <div className="h-full rounded-full bg-primary transition-all duration-300" style={{ width: `${Math.round((importProgress.current / importProgress.total) * 100)}%` }} />
+                      </div>
+                    )}
                   </div>
-                </div>
-                <div className="flex items-center justify-between pt-2 border-t">
-                  <Skeleton className="h-3 w-20" />
-                  <Skeleton className="h-3 w-16" />
+                )}
+
+                {createError && <p className="text-sm text-destructive">{createError}</p>}
+
+                <Button
+                  type="submit"
+                  className="w-full"
+                  disabled={creating || (startFrom === "gedcom" && !gedcomFile) || (startFrom === "zip" && !zipFile)}
+                >
+                  {creating
+                    ? (importProgress ? "Working..." : "Creating...")
+                    : startFrom === "gedcom" ? "Create & Import"
+                    : startFrom === "zip"    ? "Restore Backup"
+                    : "Create Tree"}
+                </Button>
+              </form>
+            </DialogContent>
+          </Dialog>
+        </div>
+      </div>
+
+      {isLoading ? (
+        <div className="grid gap-5 sm:grid-cols-2 lg:grid-cols-3">
+          {Array.from({ length: 3 }).map((_, i) => (
+            <div key={i} className="rounded-xl border bg-card p-5 space-y-3">
+              <div className="flex items-start gap-3">
+                <Skeleton className="h-10 w-10 rounded-lg shrink-0" />
+                <div className="flex-1 space-y-2">
+                  <Skeleton className="h-4 w-32" />
+                  <Skeleton className="h-3 w-48" />
                 </div>
               </div>
-            ))}
-          </div>
-        ) : trees?.length === 0 ? (
-          <div className="flex flex-col items-center justify-center py-20 gap-4 text-center">
-            <TreePine className="h-14 w-14 text-muted-foreground/20" />
-            <div>
-              <h2 className="text-lg font-semibold mb-1">No family trees yet</h2>
-              <p className="text-sm text-muted-foreground max-w-sm">Create your first family tree to start preserving your family's stories, photos, and memories.</p>
+              <div className="flex items-center justify-between pt-2 border-t">
+                <Skeleton className="h-3 w-20" />
+                <Skeleton className="h-3 w-16" />
+              </div>
             </div>
-            <Button onClick={() => setDialogOpen(true)}>Create your first tree</Button>
-          </div>
-        ) : (
-          <DndContext sensors={sensors} collisionDetection={closestCenter} onDragEnd={handleDragEnd}>
-            <SortableContext items={treeIds} strategy={dashView === "grid" ? rectSortingStrategy : verticalListSortingStrategy}>
-              {dashView === "list" ? (
-                <div className="border rounded-lg divide-y overflow-hidden">
-                  {sortedTrees.map((tree) => (
-                    <SortableRow
-                      key={tree.id}
-                      tree={tree}
-                      isPinned={pinnedIds.has(tree.id)}
-                      onPin={() => togglePin(tree.id)}
-                    />
-                  ))}
-                </div>
-              ) : (
-                <div className="grid gap-5 sm:grid-cols-2 lg:grid-cols-3">
-                  {sortedTrees.map((tree) => (
-                    <SortableCard
-                      key={tree.id}
-                      tree={tree}
-                      isPinned={pinnedIds.has(tree.id)}
-                      onPin={() => togglePin(tree.id)}
-                    />
-                  ))}
-                </div>
-              )}
-            </SortableContext>
-          </DndContext>
-        )}
-      </div>
-    </div>
+          ))}
+        </div>
+      ) : trees?.length === 0 ? (
+        <EmptyState
+          icon={TreePine} title="No family trees yet"
+          action={<Button onClick={() => setDialogOpen(true)}>Create your first tree</Button>}
+        >
+          Create your first family tree to start preserving your family's stories, photos, and memories.
+        </EmptyState>
+      ) : (
+        <DndContext sensors={sensors} collisionDetection={closestCenter} onDragEnd={handleDragEnd}>
+          <SortableContext items={treeIds} strategy={dashView === "grid" ? rectSortingStrategy : verticalListSortingStrategy}>
+            {dashView === "list" ? (
+              <div className="border rounded-lg divide-y overflow-hidden">
+                {sortedTrees.map((tree) => (
+                  <SortableRow
+                    key={tree.id}
+                    tree={tree}
+                    isPinned={pinnedIds.has(tree.id)}
+                    onPin={() => togglePin(tree.id)}
+                  />
+                ))}
+              </div>
+            ) : (
+              <div className="grid gap-5 sm:grid-cols-2 lg:grid-cols-3">
+                {sortedTrees.map((tree) => (
+                  <SortableCard
+                    key={tree.id}
+                    tree={tree}
+                    isPinned={pinnedIds.has(tree.id)}
+                    onPin={() => togglePin(tree.id)}
+                  />
+                ))}
+              </div>
+            )}
+          </SortableContext>
+        </DndContext>
+      )}
+    </Page>
   );
 }

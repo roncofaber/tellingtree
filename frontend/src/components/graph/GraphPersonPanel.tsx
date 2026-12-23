@@ -130,7 +130,7 @@ export function GraphPersonPanel({
         {/* Bio */}
         {full?.bio && (
           <div>
-            <p className="text-xs font-semibold uppercase tracking-wide text-muted-foreground mb-1">Bio</p>
+            <p className="group-heading mb-1">Bio</p>
             <p className={`text-sm whitespace-pre-wrap ${bioExpanded ? "" : "line-clamp-4"}`}>{full.bio}</p>
             {full.bio.length > 200 && (
               <button className="text-xs text-primary hover:underline mt-1" onClick={() => setBioExpanded(e => !e)}>
@@ -143,7 +143,7 @@ export function GraphPersonPanel({
         {/* Relationships */}
         {personRels.length > 0 && (
           <div className="space-y-3">
-            <p className="text-xs font-semibold uppercase tracking-wide text-muted-foreground">Relationships</p>
+            <p className="group-heading">Relationships</p>
             {RELATIONSHIP_GROUPS.map(({ key, label }) => {
               const rels = groups[key];
               if (!rels.length) return null;
@@ -171,7 +171,7 @@ export function GraphPersonPanel({
         {/* Stories */}
         {stories.length > 0 && (
           <div>
-            <p className="text-xs font-semibold uppercase tracking-wide text-muted-foreground mb-1">Stories</p>
+            <p className="group-heading mb-1">Stories</p>
             <div className="space-y-1">
               {stories.map(s => (
                 <button
@@ -189,7 +189,7 @@ export function GraphPersonPanel({
 
         {/* Add relative shortcuts */}
         {canEdit && <div className="border-t pt-3">
-          <p className="text-xs font-semibold uppercase tracking-wide text-muted-foreground mb-2">Add relative</p>
+          <p className="group-heading mb-2">Add relative</p>
           <div className="grid grid-cols-2 gap-1.5">
             {RELATIVE_KINDS.map(rel => (
               <button

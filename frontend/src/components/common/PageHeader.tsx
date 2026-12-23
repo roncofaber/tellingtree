@@ -13,7 +13,7 @@ interface Props {
 
 export function PageHeader({ items, actions }: Props) {
   return (
-    <div className="flex items-center justify-between gap-3 mb-4">
+    <div className="flex items-center justify-between gap-3 w-full max-w-6xl mx-auto">
       <Breadcrumb items={items} />
       {actions && (
         <div className="flex items-center gap-2 shrink-0">

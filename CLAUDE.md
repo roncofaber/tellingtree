@@ -81,6 +81,9 @@ Open-source genealogy app focused on storytelling and memories.
 - **People lists**: `personsQuery` returns `PersonSummary`; use `personQuery` where the biography or education is shown
 - **Choosing people**: Use `PersonPicker`; for other suggestions build on `components/ui/combobox.tsx`
 - **Paged lists**: Use `usePagination` with `Pagination`, and `ScrollTable` for tables that fill the page
+- **Page layout**: Use `Page` (`wide` for lists, `narrow` for reading and forms), `PageTitle`, `SectionCard` and `EmptyState` from `components/common/`; put `EditBar` at the top of edit forms
+- **Button size**: Default on pages and in forms, `sm` inside cards and tables. Do not set heights with classes
+- **Group titles**: Use the `group-heading` class inside cards and dialogs
 - **List filters**: Use `FilterBar` and `FilterSelect` (`components/common/FilterBar.tsx`)
 - **Icon buttons**: Give every button or field without visible text an `aria-label`
 - **Delete confirmations**: All destructive actions must use `ConfirmDialog` component. All delete buttons must have `disabled={mut.isPending}`.

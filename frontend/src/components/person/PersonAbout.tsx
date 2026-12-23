@@ -1,3 +1,4 @@
+import { EmptyState } from "@/components/common/EmptyState";
 import { SectionCard } from "@/components/common/SectionCard";
 import type { Person } from "@/types/person";
 
@@ -24,14 +25,14 @@ export function PersonAbout({ person }: { person: Person }) {
             {person.is_living === false && !person.death_date && <InfoPair label="Status" value="Deceased" />}
           </div>
         ) : (
-          <p className="text-sm text-muted-foreground italic">No details recorded yet.</p>
+          <EmptyState>No details yet.</EmptyState>
         )}
       </SectionCard>
 
       <SectionCard title="Biography">
         {person.bio
           ? <p className="text-sm leading-relaxed whitespace-pre-wrap text-foreground/90">{person.bio}</p>
-          : <p className="text-sm text-muted-foreground italic">No biography recorded yet.</p>
+          : <EmptyState>No biography yet.</EmptyState>
         }
       </SectionCard>
     </>

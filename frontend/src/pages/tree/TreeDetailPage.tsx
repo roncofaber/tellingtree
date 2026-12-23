@@ -11,9 +11,11 @@ import { EMPTY_LIST } from "@/lib/constants";
 import { formatFlexDate } from "@/lib/dates";
 import { useTreeRole } from "@/hooks/useTreeRole";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
-import { Card, CardContent } from "@/components/ui/card";
+import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
+import { Button } from "@/components/ui/button";
 import { LoadingSpinner } from "@/components/common/LoadingSpinner";
 import { ErrorMessage } from "@/components/common/ErrorMessage";
+import { EmptyState } from "@/components/common/EmptyState";
 import { PeopleTabWrapper } from "@/components/tree/PeopleTabWrapper";
 import { MediaTab }         from "@/components/tree/MediaTab";
 import { useTreeTabShortcuts } from "@/hooks/useKeyboardShortcuts";
@@ -183,7 +185,7 @@ function DashboardTab({ treeId, treeSlug }: { treeId: string; treeSlug: string }
           { label: "Media", count: null, icon: ImageIcon, tab: "media" },
         ].map(({ label, count, icon: Icon, tab }) => (
           <Card key={tab} className="hover:shadow-sm transition-shadow cursor-pointer" onClick={() => navigate(`${base}/${tab}`, { replace: true })}>
-            <CardContent className="px-4 py-3 flex items-center gap-2">
+            <CardContent className="flex items-center gap-2 min-h-7">
               <Icon className="h-4 w-4 text-muted-foreground/50 shrink-0" />
               <span className="text-sm font-medium text-muted-foreground">{label}</span>
               {count != null && <span className="text-lg font-bold tabular-nums">{count}</span>}
@@ -227,23 +229,26 @@ function DashboardTab({ treeId, treeSlug }: { treeId: string; treeSlug: string }
       <div className="grid grid-cols-1 lg:grid-cols-5 gap-4">
         {/* Map — 3/5 */}
         {geocodedPlaces.length > 0 ? (
-          <div className="lg:col-span-3 overflow-hidden relative z-0 rounded-xl ring-1 ring-foreground/10 min-h-[300px]">
+          <div className="lg:col-span-3 overflow-hidden relative z-0 rounded-xl border min-h-[300px]">
             <Suspense fallback={<LoadingSpinner />}><PlacesMap places={geocodedPlaces} /></Suspense>
           </div>
         ) : (
           <Card className="lg:col-span-3">
-            <CardContent className="h-[300px] flex flex-col items-center justify-center gap-2 text-center">
-              <MapPin className="h-8 w-8 text-muted-foreground/30" />
-              <p className="text-sm text-muted-foreground">No geocoded places yet.</p>
-              <button onClick={() => navigate(`${base}/map`, { replace: true })} className="text-xs text-primary hover:underline">Go to Map →</button>
+            <CardContent className="h-[300px] flex items-center justify-center">
+              <EmptyState
+                icon={MapPin}
+                action={<Button variant="outline" size="sm" onClick={() => navigate(`${base}/map`, { replace: true })}>Go to the map</Button>}
+              >
+                No geocoded places yet.
+              </EmptyState>
             </CardContent>
           </Card>
         )}
 
         {/* Insights — 2/5 */}
         <Card className="lg:col-span-2">
-          <CardContent className="p-4 h-full flex flex-col gap-4">
-            <p className="text-sm font-semibold uppercase tracking-wide text-muted-foreground">Insights</p>
+          <CardHeader><CardTitle role="heading" aria-level={2}>Insights</CardTitle></CardHeader>
+          <CardContent className="flex-1 flex flex-col gap-4">
 
             {/* Key facts */}
             <div className="space-y-2.5 text-sm flex-1">
@@ -338,12 +343,10 @@ function DashboardTab({ treeId, treeSlug }: { treeId: string; treeSlug: string }
         </Card>
       </div>
 
-      <div className="border-t" />
-
       {/* ── Upcoming birthdays ───────────────────────────────────────────── */}
       {upcomingBirthdays.length > 0 && (
-        <div className="space-y-2">
-          <h2 className="text-xs font-semibold uppercase tracking-wide text-muted-foreground">Upcoming birthdays</h2>
+        <div className="space-y-2 border-t pt-5">
+          <h2 className="group-heading">Upcoming birthdays</h2>
           <div className="flex gap-3 overflow-x-auto pb-1">
             {upcomingBirthdays.map(({ person: p, month, day, turnsAge, daysAway, deceased }) => {
               const name = getFullName(p);
@@ -378,9 +381,9 @@ function DashboardTab({ treeId, treeSlug }: { treeId: string; treeSlug: string }
       <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
         {/* Recent people */}
         <div className="space-y-2">
-          <h2 className="text-xs font-semibold uppercase tracking-wide text-muted-foreground">Recently added</h2>
+          <h2 className="group-heading">Recently added</h2>
           {recentPersons.length === 0
-            ? <p className="text-sm text-muted-foreground italic">No people yet.</p>
+            ? <EmptyState>No people yet.</EmptyState>
             : (
               <div className="space-y-0.5">
                 {recentPersons.map((p) => {
@@ -413,12 +416,11 @@ function DashboardTab({ treeId, treeSlug }: { treeId: string; treeSlug: string }
 
         {/* Recent stories */}
         <div className="space-y-2">
-          <h2 className="text-xs font-semibold uppercase tracking-wide text-muted-foreground">Recent stories</h2>
+          <h2 className="group-heading">Recent stories</h2>
           {recentStories.length === 0
-            ? <div className="flex flex-col items-center gap-2 py-4">
-                <p className="text-sm text-muted-foreground italic">No stories yet.</p>
-                <button onClick={() => navigate(`${base}/stories`, { replace: true })} className="text-xs text-primary hover:underline">+ Write your first story</button>
-              </div>
+            ? <EmptyState action={<Button variant="outline" size="sm" onClick={() => navigate(`${base}/stories`, { replace: true })}>Write your first story</Button>}>
+                No stories yet.
+              </EmptyState>
             : (
               <div className="space-y-0.5">
                 {recentStories.map((s) => {
@@ -454,7 +456,7 @@ function DashboardTab({ treeId, treeSlug }: { treeId: string; treeSlug: string }
           <div className="border-t" />
           <div className="space-y-2">
             <div className="flex items-center justify-between">
-              <h2 className="text-xs font-semibold uppercase tracking-wide text-muted-foreground flex items-center gap-1.5">
+              <h2 className="group-heading flex items-center gap-1.5">
                 <AlertTriangle className="h-3 w-3" /> Suggestions
               </h2>
               <Link to={`${base}/manage?tab=health`} className="text-xs text-primary hover:underline">View all in Settings →</Link>
@@ -523,20 +525,12 @@ export function TreeDetailPage() {
           <>
             {/* Search */}
             <TreeSearch tree={tree} placeholder="Search… (Ctrl+K)" className="hidden sm:flex h-9 w-48 bg-background" />
-            <button
-              className="sm:hidden shrink-0 flex items-center justify-center h-9 w-9 rounded-md border border-input bg-background hover:bg-accent hover:text-accent-foreground transition-colors"
-              title="Search"
-              onClick={() => setMobileSearchOpen(o => !o)}
-            >
-              <Search className="h-4 w-4" />
-            </button>
-            <button
-              onClick={() => navigate(`${base}/manage`)}
-              title="Tree settings"
-              className="shrink-0 flex items-center justify-center h-9 w-9 rounded-md border border-input bg-background hover:bg-accent hover:text-accent-foreground transition-colors"
-            >
-              <Settings className="h-4 w-4" />
-            </button>
+            <Button variant="outline" size="icon-lg" className="sm:hidden" title="Search" onClick={() => setMobileSearchOpen(o => !o)}>
+              <Search />
+            </Button>
+            <Button variant="outline" size="icon-lg" title="Tree settings" onClick={() => navigate(`${base}/manage`)}>
+              <Settings />
+            </Button>
           </>
         }
       />

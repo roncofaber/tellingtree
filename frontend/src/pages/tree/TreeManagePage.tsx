@@ -4,6 +4,7 @@ import { useQuery } from "@tanstack/react-query";
 import { ErrorMessage } from "@/components/common/ErrorMessage";
 import { LoadingSpinner } from "@/components/common/LoadingSpinner";
 import { PageHeader } from "@/components/common/PageHeader";
+import { PageTitle } from "@/components/common/Page";
 import { AppearanceSettings } from "@/components/tree-settings/AppearanceSettings";
 import { DataSettings } from "@/components/tree-settings/DataSettings";
 import { GeneralSettings } from "@/components/tree-settings/GeneralSettings";
@@ -29,6 +30,7 @@ function TreeSettings({ tree }: { tree: Tree }) {
         { label: tree.name,   href: `/trees/${tree.slug}` },
         { label: "Settings" },
       ]} />
+      <div className="max-w-6xl mx-auto w-full"><PageTitle>Tree settings</PageTitle></div>
 
       <Tabs defaultValue={searchParams.get("tab") || "general"} className="flex-1 flex flex-col min-h-0">
         <TabsList className="overflow-x-auto flex-nowrap w-full justify-start shrink-0 max-w-6xl mx-auto">

@@ -310,6 +310,10 @@ This document tracks key design decisions and user suggestions for the project.
 **Decision**: Lists use `FilterBar` with `FilterSelect` for their search, filters, count and main action.
 **Rationale**: Each list had its own copy, the filters had no name for screen readers, and on a phone the button floated beside a ragged column.
 
+### One look for the same thing
+**Decision**: Pages use `Page` in one of two widths with a `PageTitle`; cards with a title use `SectionCard`; edit forms use `EditBar`, with Cancel and Save at the top; empty lists and texts use `EmptyState`. Buttons have the default height on pages and in forms, and `sm` inside cards and tables. Groups inside a card use the `group-heading` class.
+**Rationale**: Each screen had its own sizes, spacing and wording for these. Cards draw a border instead of a ring, which scrolling containers cut off at the sides.
+
 ## User Suggestions
 
 - (2026-12-23) Tackle performance, shared UI, consistency and industry standards together. Breaking changes are fine at this stage.

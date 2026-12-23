@@ -108,7 +108,7 @@ export function EditPlaceDialog({ place, treeId, onClose }: { place: Place | nul
                   className="h-8 text-sm"
                   onKeyDown={e => { if (e.key === "Enter") { e.preventDefault(); doReSearch(); } }}
                 />
-                <Button type="button" size="sm" className="h-8" onClick={doReSearch} disabled={reLoading || reSearch.trim().length < 2}>
+                <Button type="button" onClick={doReSearch} disabled={reLoading || reSearch.trim().length < 2}>
                   {reLoading ? "…" : "Search"}
                 </Button>
               </div>

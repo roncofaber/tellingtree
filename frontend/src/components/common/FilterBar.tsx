@@ -1,4 +1,5 @@
 import type { ReactNode } from "react";
+import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 
@@ -48,5 +49,18 @@ export function FilterSelect<T extends string>({ label, value, onChange, options
         {options.map(o => <SelectItem key={o.value} value={o.value}>{o.label}</SelectItem>)}
       </SelectContent>
     </Select>
+  );
+}
+
+interface FilterChipProps {
+  active: boolean;
+  onClick: () => void;
+  children: ReactNode;
+}
+
+/** A filter that is on or off. */
+export function FilterChip({ active, onClick, children }: FilterChipProps) {
+  return (
+    <Button variant={active ? "default" : "outline"} size="sm" aria-pressed={active} onClick={onClick}>{children}</Button>
   );
 }

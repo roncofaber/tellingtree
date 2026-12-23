@@ -37,7 +37,7 @@ function ImportForm({ treeId, onClose }: { treeId: string; onClose: () => void }
         <div className="flex items-center justify-between">
           <DialogTitle>Import GEDCOM</DialogTitle>
           {!importing && (
-            <Button variant="ghost" size="sm" className="h-7 w-7 p-0 text-muted-foreground hover:text-foreground" onClick={onClose}>
+            <Button variant="ghost" size="icon-sm" onClick={onClose}>
               <span className="sr-only">Close</span>&times;
             </Button>
           )}

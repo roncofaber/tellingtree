@@ -6,8 +6,7 @@ import { useAuth } from "@/hooks/useAuth";
 import * as authApi from "@/api/auth";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
-import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
-import { Separator } from "@/components/ui/separator";
+import { Card, CardContent } from "@/components/ui/card";
 import { ConfirmDialog } from "@/components/common/ConfirmDialog";
 import { UserAvatar } from "@/components/common/UserAvatar";
 import { userInitials } from "@/lib/person";
@@ -15,6 +14,9 @@ import { PasswordFields } from "@/components/common/PasswordFields";
 import { passwordStrength, MIN_PASSWORD_SCORE } from "@/lib/password";
 import { AvatarCropDialog } from "@/components/common/AvatarCropDialog";
 import { FormField } from "@/components/common/FormField";
+import { Page, PageTitle } from "@/components/common/Page";
+import { SectionCard } from "@/components/common/SectionCard";
+import { PageHeader } from "@/components/common/PageHeader";
 
 export function SettingsPage() {
   const { user, refreshUser, logout } = useAuth();
@@ -84,130 +86,111 @@ export function SettingsPage() {
   const handleDeleteAccount = (e: FormEvent) => { e.preventDefault(); setConfirmDelete(true); };
 
   return (
-    <div className="h-full overflow-auto">
-    <div className="space-y-6 max-w-3xl mx-auto w-full">
-      <h1 className="text-2xl font-bold">Settings</h1>
+    <Page width="narrow">
+      <PageHeader items={[{ label: "Dashboard", href: "/dashboard" }, { label: "Settings" }]} />
+      <PageTitle>Settings</PageTitle>
 
-      <Card>
-        <CardHeader>
-          <CardTitle className="text-base">Profile</CardTitle>
-        </CardHeader>
-        <CardContent className="space-y-6">
-          {user && (
-            <div className="flex items-center gap-4">
-              <UserAvatar
-                userId={user.id}
-                hasAvatar={user.has_avatar}
-                initials={userInitials(user.full_name, user.username)}
-                size={64}
-                cacheBust={avatarVersion}
+      <SectionCard title="Profile" className="space-y-6">
+        {user && (
+          <div className="flex items-center gap-4">
+            <UserAvatar
+              userId={user.id}
+              hasAvatar={user.has_avatar}
+              initials={userInitials(user.full_name, user.username)}
+              size={64}
+              cacheBust={avatarVersion}
+            />
+            <div className="space-y-1.5">
+              <input
+                ref={fileRef}
+                type="file"
+                accept="image/jpeg,image/png,image/webp,image/gif"
+                className="hidden"
+                onChange={(e) => {
+                  const f = e.target.files?.[0];
+                  if (f) setCropFile(f);
+                  e.target.value = "";
+                }}
               />
-              <div className="space-y-1.5">
-                <input
-                  ref={fileRef}
-                  type="file"
-                  accept="image/jpeg,image/png,image/webp,image/gif"
-                  className="hidden"
-                  onChange={(e) => {
-                    const f = e.target.files?.[0];
-                    if (f) setCropFile(f);
-                    e.target.value = "";
-                  }}
-                />
-                <div className="flex gap-2">
+              <div className="flex gap-2">
+                <Button
+                  type="button"
+                  size="sm"
+                  variant="outline"
+                  disabled={avatarUploadMut.isPending}
+                  onClick={() => fileRef.current?.click()}
+                >
+                  {avatarUploadMut.isPending ? "Uploading…" : (user.has_avatar ? "Change picture" : "Upload picture")}
+                </Button>
+                {user.has_avatar && (
                   <Button
                     type="button"
                     size="sm"
-                    variant="outline"
-                    disabled={avatarUploadMut.isPending}
-                    onClick={() => fileRef.current?.click()}
+                    variant="ghost"
+                    disabled={avatarRemoveMut.isPending}
+                    onClick={() => avatarRemoveMut.mutate()}
                   >
-                    {avatarUploadMut.isPending ? "Uploading…" : (user.has_avatar ? "Change picture" : "Upload picture")}
+                    {avatarRemoveMut.isPending ? "Removing…" : "Remove"}
                   </Button>
-                  {user.has_avatar && (
-                    <Button
-                      type="button"
-                      size="sm"
-                      variant="ghost"
-                      disabled={avatarRemoveMut.isPending}
-                      onClick={() => avatarRemoveMut.mutate()}
-                    >
-                      {avatarRemoveMut.isPending ? "Removing…" : "Remove"}
-                    </Button>
-                  )}
-                </div>
-                <p className="text-xs text-muted-foreground">JPEG, PNG, WebP, or GIF. Max 5 MB.</p>
+                )}
               </div>
+              <p className="text-xs text-muted-foreground">JPEG, PNG, WebP, or GIF. Max 5 MB.</p>
             </div>
-          )}
+          </div>
+        )}
 
-          <form onSubmit={handleUpdateProfile} className="space-y-4">
-            <FormField label="Username">
-              <Input value={user?.username || ""} disabled />
-            </FormField>
-            <FormField label="Full Name">
-              <Input value={fullName} onChange={(e) => setFullName(e.target.value)} disabled={profileMut.isPending} />
-            </FormField>
-            <FormField label="Email">
-              <Input type="email" value={email} onChange={(e) => setEmail(e.target.value)} disabled={profileMut.isPending} />
-            </FormField>
-            <Button type="submit" disabled={profileMut.isPending}>
-              {profileMut.isPending ? "Saving…" : "Save"}
-            </Button>
-          </form>
-        </CardContent>
-      </Card>
+        <form onSubmit={handleUpdateProfile} className="space-y-4">
+          <FormField label="Username">
+            <Input value={user?.username || ""} disabled />
+          </FormField>
+          <FormField label="Full Name">
+            <Input value={fullName} onChange={(e) => setFullName(e.target.value)} disabled={profileMut.isPending} />
+          </FormField>
+          <FormField label="Email">
+            <Input type="email" value={email} onChange={(e) => setEmail(e.target.value)} disabled={profileMut.isPending} />
+          </FormField>
+          <Button type="submit" disabled={profileMut.isPending}>
+            {profileMut.isPending ? "Saving…" : "Save"}
+          </Button>
+        </form>
+      </SectionCard>
 
-      <Card>
-        <CardHeader>
-          <CardTitle className="text-base">Change Password</CardTitle>
-        </CardHeader>
-        <CardContent>
-          <form onSubmit={handleChangePassword} className="space-y-4">
-            <FormField label="Current Password">
-              <Input type="password" value={currentPassword} onChange={(e) => setCurrentPassword(e.target.value)} required disabled={passwordMut.isPending} />
-            </FormField>
-            <PasswordFields
-              password={newPassword} confirm={confirmPassword}
-              onPasswordChange={setNewPassword} onConfirmChange={setConfirmPassword}
-              passwordLabel="New Password"
-              disabled={passwordMut.isPending}
-            />
-            <Button type="submit"
-              disabled={passwordMut.isPending
-                || passwordStrength(newPassword).score < MIN_PASSWORD_SCORE
-                || newPassword !== confirmPassword}>
-              {passwordMut.isPending ? "Changing…" : "Change Password"}
-            </Button>
-          </form>
-        </CardContent>
-      </Card>
+      <SectionCard title="Change Password">
+        <form onSubmit={handleChangePassword} className="space-y-4">
+          <FormField label="Current Password">
+            <Input type="password" value={currentPassword} onChange={(e) => setCurrentPassword(e.target.value)} required disabled={passwordMut.isPending} />
+          </FormField>
+          <PasswordFields
+            password={newPassword} confirm={confirmPassword}
+            onPasswordChange={setNewPassword} onConfirmChange={setConfirmPassword}
+            passwordLabel="New Password"
+            disabled={passwordMut.isPending}
+          />
+          <Button type="submit"
+            disabled={passwordMut.isPending
+              || passwordStrength(newPassword).score < MIN_PASSWORD_SCORE
+              || newPassword !== confirmPassword}>
+            {passwordMut.isPending ? "Changing…" : "Change Password"}
+          </Button>
+        </form>
+      </SectionCard>
 
-      <Separator />
-
-      <Card className="border-destructive/50">
-        <CardHeader>
-          <CardTitle className="text-base text-destructive">Delete Account</CardTitle>
-        </CardHeader>
-        <CardContent>
-          <p className="text-sm text-muted-foreground mb-4">
-            This will permanently delete your account. You must transfer ownership of any trees you own before deleting.
-          </p>
-          <form onSubmit={handleDeleteAccount} className="space-y-4">
-            <FormField label="Confirm Password">
-              <Input type="password" value={deletePassword} onChange={(e) => setDeletePassword(e.target.value)} required disabled={deleteMut.isPending} />
-            </FormField>
-            <Button type="submit" variant="destructive" disabled={deleteMut.isPending || !deletePassword}>
-              {deleteMut.isPending ? "Deleting…" : "Delete My Account"}
-            </Button>
-          </form>
-        </CardContent>
-      </Card>
-
-      <Separator />
+      <SectionCard title="Delete Account" destructive>
+        <p className="text-sm text-muted-foreground mb-4">
+          This will permanently delete your account. You must transfer ownership of any trees you own before deleting.
+        </p>
+        <form onSubmit={handleDeleteAccount} className="space-y-4">
+          <FormField label="Confirm Password">
+            <Input type="password" value={deletePassword} onChange={(e) => setDeletePassword(e.target.value)} required disabled={deleteMut.isPending} />
+          </FormField>
+          <Button type="submit" variant="destructive" disabled={deleteMut.isPending || !deletePassword}>
+            {deleteMut.isPending ? "Deleting…" : "Delete My Account"}
+          </Button>
+        </form>
+      </SectionCard>
 
       <Card>
-        <CardContent className="p-5 flex items-center justify-between gap-4">
+        <CardContent className="flex items-center justify-between gap-4">
           <div className="space-y-1">
             <p className="text-sm font-semibold">TellingTree <span className="text-muted-foreground font-normal">v0.1.0</span></p>
             <p className="text-xs text-muted-foreground">Open-source genealogy app focused on storytelling and memories.</p>
@@ -224,7 +207,6 @@ export function SettingsPage() {
           </a>
         </CardContent>
       </Card>
-    </div>
 
     <ConfirmDialog
       open={confirmDelete}
@@ -247,6 +229,6 @@ export function SettingsPage() {
         onCancel={() => setCropFile(null)}
       />
     )}
-    </div>
+    </Page>
   );
 }

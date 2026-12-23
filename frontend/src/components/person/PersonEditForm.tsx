@@ -8,7 +8,8 @@ import { LocationInput } from "@/components/common/LocationInput";
 import { QualifierSelect } from "@/components/common/QualifierSelect";
 import { SectionCard } from "@/components/common/SectionCard";
 import { UnsavedChangesGuard } from "@/components/common/UnsavedChangesGuard";
-import { Button } from "@/components/ui/button";
+import { Page } from "@/components/common/Page";
+import { EditBar } from "@/components/common/EditBar";
 import { Input } from "@/components/ui/input";
 import { Select, SelectContent, SelectItem, SelectTrigger } from "@/components/ui/select";
 import { Textarea } from "@/components/ui/textarea";
@@ -91,19 +92,13 @@ export function PersonEditForm({ treeId, person, onClose }: { treeId: string; pe
   });
 
   return (
-    <div className="h-full overflow-auto">
-    <div className="space-y-4 max-w-5xl mx-auto w-full">
-      {/* Sticky top bar */}
-      <div className="flex items-center justify-between sticky top-0 bg-background py-2 z-10 border-b">
-        <p className="font-semibold">Editing {getFullName(person)}</p>
-        <div className="flex gap-2">
-          <Button variant="outline" size="sm" onClick={() => {
-            if (dirty) setCancelDirtyOpen(true);
-            else onClose();
-          }}>Cancel</Button>
-          <Button size="sm" disabled={updateMut.isPending} onClick={() => updateMut.mutate()}>{updateMut.isPending ? "Saving…" : "Save"}</Button>
-        </div>
-      </div>
+    <Page width="narrow">
+    <form className="space-y-4" onSubmit={e => { e.preventDefault(); updateMut.mutate(); }}>
+      <EditBar
+        title={`Editing ${getFullName(person)}`}
+        saving={updateMut.isPending}
+        onCancel={() => { if (dirty) setCancelDirtyOpen(true); else onClose(); }}
+      />
 
       {/* Names */}
       <SectionCard title="Names">
@@ -182,7 +177,7 @@ export function PersonEditForm({ treeId, person, onClose }: { treeId: string; pe
           </FormField>
           <FormField label="Occupation" small><Input value={form.occupation} onChange={set("occupation")} /></FormField>
           <FormField label="Nationalities" small><Input value={form.nationalities} onChange={set("nationalities")} placeholder="e.g. Italian, French" /></FormField>
-          <FormField label="Education" small className="col-span-2"><Input value={form.education} onChange={set("education")} /></FormField>
+          <FormField label="Education" small className="sm:col-span-2"><Input value={form.education} onChange={set("education")} /></FormField>
         </div>
       </SectionCard>
 
@@ -192,7 +187,7 @@ export function PersonEditForm({ treeId, person, onClose }: { treeId: string; pe
       </SectionCard>
 
       {updateMut.error && <p className="text-sm text-destructive">{getErrorMessage(updateMut.error)}</p>}
-    </div>
+    </form>
     <UnsavedChangesGuard when={dirty} />
     <ConfirmDialog
       open={cancelDirtyOpen}
@@ -203,6 +198,6 @@ export function PersonEditForm({ treeId, person, onClose }: { treeId: string; pe
       confirmLabel="Discard"
       destructive
     />
-    </div>
+    </Page>
   );
 }

@@ -123,7 +123,7 @@ export function PersonCompare({ treeId, personAId, personBId, onMerged }: Props)
       {personA && personB && (
         <>
           <div className="rounded-lg border overflow-hidden">
-            <div className="grid grid-cols-[100px_1fr_1fr] gap-2 px-3 py-2 bg-muted/50 text-xs font-semibold uppercase tracking-wide text-muted-foreground">
+            <div className="grid grid-cols-[100px_1fr_1fr] gap-2 px-3 py-2 bg-muted/50 group-heading">
               <span>Field</span>
               <span>Person A</span>
               <span>Person B</span>

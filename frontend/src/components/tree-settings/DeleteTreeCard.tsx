@@ -3,8 +3,8 @@ import { useNavigate } from "react-router-dom";
 import { useMutation } from "@tanstack/react-query";
 import { deleteTree } from "@/api/trees";
 import { Button } from "@/components/ui/button";
-import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Dialog, DialogContent, DialogHeader, DialogTitle } from "@/components/ui/dialog";
+import { SectionCard } from "@/components/common/SectionCard";
 import { getErrorMessage } from "@/lib/errors";
 import { queryKeys } from "@/lib/queryKeys";
 import type { Tree } from "@/types/tree";
@@ -21,15 +21,12 @@ export function DeleteTreeCard({ tree }: { tree: Tree }) {
 
   return (
     <>
-      <Card className="border-destructive/40">
-        <CardHeader><CardTitle className="text-base text-destructive">Delete tree</CardTitle></CardHeader>
-        <CardContent className="flex items-center justify-between">
-          <p className="text-sm text-muted-foreground">
-            Permanently delete this tree and all its data. This cannot be undone.
-          </p>
-          <Button variant="destructive" size="sm" className="shrink-0 ml-4" onClick={() => setDeleteOpen(true)}>Delete tree</Button>
-        </CardContent>
-      </Card>
+      <SectionCard title="Delete tree" destructive className="flex items-center justify-between">
+        <p className="text-sm text-muted-foreground">
+          Permanently delete this tree and all its data. This cannot be undone.
+        </p>
+        <Button variant="destructive" size="sm" className="shrink-0 ml-4" onClick={() => setDeleteOpen(true)}>Delete tree</Button>
+      </SectionCard>
       <Dialog open={deleteOpen} onOpenChange={setDeleteOpen}>
         <DialogContent>
           <DialogHeader><DialogTitle>Delete "{tree.name}"?</DialogTitle></DialogHeader>

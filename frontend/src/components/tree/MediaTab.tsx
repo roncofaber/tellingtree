@@ -13,6 +13,7 @@ import { ConfirmDialog } from "@/components/common/ConfirmDialog";
 import { Download, Trash2 } from "lucide-react";
 import type { Media } from "@/types/media";
 import { Pagination } from "@/components/common/Pagination";
+import { EmptyState } from "@/components/common/EmptyState";
 import { usePagination } from "@/hooks/usePagination";
 
 function formatSize(bytes: number | null): string {
@@ -90,7 +91,7 @@ export function MediaTab({ treeId }: { treeId: string }) {
 
       {/* Gallery */}
       {filtered.length === 0 ? (
-        <p className="text-center text-muted-foreground py-12">{search || typeFilter !== "all" ? "No files match." : "No media yet. Upload photos, documents, or audio."}</p>
+        <EmptyState>{search || typeFilter !== "all" ? "No files match." : "No media yet. Upload photos, documents, or audio."}</EmptyState>
       ) : (
         <div className="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 gap-3">
           {pageItems.map(m => (
