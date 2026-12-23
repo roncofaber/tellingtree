@@ -5,7 +5,7 @@ from pydantic import BaseModel
 from sqlalchemy.orm import Session
 
 from app.core.auth import get_current_user
-from app.core.errors import BadRequestError, NotFoundError
+from app.core.errors import NotFoundError
 from app.db.session import get_db
 from app.models.person import Person
 from app.models.story import Story
@@ -29,12 +29,18 @@ def list_trash(
     db: Session = Depends(get_db),
 ):
     check_tree_access(db, tree_id, current_user.id, "admin")
-    persons = db.query(Person).filter(
-        Person.tree_id == tree_id, Person.deleted_at.isnot(None)
-    ).order_by(Person.deleted_at.desc()).all()
-    stories = db.query(Story).filter(
-        Story.tree_id == tree_id, Story.deleted_at.isnot(None)
-    ).order_by(Story.deleted_at.desc()).all()
+    persons = (
+        db.query(Person)
+        .filter(Person.tree_id == tree_id, Person.deleted_at.isnot(None))
+        .order_by(Person.deleted_at.desc())
+        .all()
+    )
+    stories = (
+        db.query(Story)
+        .filter(Story.tree_id == tree_id, Story.deleted_at.isnot(None))
+        .order_by(Story.deleted_at.desc())
+        .all()
+    )
     return TrashResponse(persons=persons, stories=stories)
 
 
@@ -46,9 +52,15 @@ def restore_person(
     db: Session = Depends(get_db),
 ):
     check_tree_access(db, tree_id, current_user.id, "admin")
-    person = db.query(Person).filter(
-        Person.id == person_id, Person.tree_id == tree_id, Person.deleted_at.isnot(None)
-    ).first()
+    person = (
+        db.query(Person)
+        .filter(
+            Person.id == person_id,
+            Person.tree_id == tree_id,
+            Person.deleted_at.isnot(None),
+        )
+        .first()
+    )
     if person is None:
         raise NotFoundError("Person not found in trash")
     person.deleted_at = None
@@ -63,9 +75,15 @@ def permanent_delete_person(
     db: Session = Depends(get_db),
 ):
     check_tree_access(db, tree_id, current_user.id, "admin")
-    person = db.query(Person).filter(
-        Person.id == person_id, Person.tree_id == tree_id, Person.deleted_at.isnot(None)
-    ).first()
+    person = (
+        db.query(Person)
+        .filter(
+            Person.id == person_id,
+            Person.tree_id == tree_id,
+            Person.deleted_at.isnot(None),
+        )
+        .first()
+    )
     if person is None:
         raise NotFoundError("Person not found in trash")
     db.delete(person)
@@ -80,9 +98,13 @@ def restore_story(
     db: Session = Depends(get_db),
 ):
     check_tree_access(db, tree_id, current_user.id, "admin")
-    story = db.query(Story).filter(
-        Story.id == story_id, Story.tree_id == tree_id, Story.deleted_at.isnot(None)
-    ).first()
+    story = (
+        db.query(Story)
+        .filter(
+            Story.id == story_id, Story.tree_id == tree_id, Story.deleted_at.isnot(None)
+        )
+        .first()
+    )
     if story is None:
         raise NotFoundError("Story not found in trash")
     story.deleted_at = None
@@ -97,9 +119,13 @@ def permanent_delete_story(
     db: Session = Depends(get_db),
 ):
     check_tree_access(db, tree_id, current_user.id, "admin")
-    story = db.query(Story).filter(
-        Story.id == story_id, Story.tree_id == tree_id, Story.deleted_at.isnot(None)
-    ).first()
+    story = (
+        db.query(Story)
+        .filter(
+            Story.id == story_id, Story.tree_id == tree_id, Story.deleted_at.isnot(None)
+        )
+        .first()
+    )
     if story is None:
         raise NotFoundError("Story not found in trash")
     db.delete(story)

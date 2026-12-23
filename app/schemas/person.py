@@ -3,7 +3,12 @@ from datetime import date, datetime
 
 from pydantic import BaseModel, Field, model_validator
 
-from app.core.date_precision import DatePrecision, effective_precision, last_day, normalize_year_only
+from app.core.date_precision import (
+    DatePrecision,
+    effective_precision,
+    last_day,
+    normalize_year_only,
+)
 
 
 def _normalize(values: dict) -> dict:
@@ -19,14 +24,23 @@ def _normalize(values: dict) -> dict:
 def check_life_dates(p) -> None:
     """Reject a death before birth, but only when the qualifiers make it certain."""
     birth_qualifiers = (None, "", "exact", "after", "between")
-    earliest_birth = p.birth_date if p.birth_date_qualifier in birth_qualifiers else None
-    if p.death_date is not None and p.death_date_qualifier in (None, "", "exact", "before"):
+    earliest_birth = (
+        p.birth_date if p.birth_date_qualifier in birth_qualifiers else None
+    )
+    if p.death_date is not None and p.death_date_qualifier in (
+        None,
+        "",
+        "exact",
+        "before",
+    ):
         latest, precision = p.death_date, p.death_date_precision
     elif p.death_date_qualifier == "between":
         latest, precision = p.death_date_2, p.death_date_2_precision
     else:
         latest, precision = None, None
-    latest_death = latest and last_day(latest, effective_precision(latest, p.death_date_qualifier, precision))
+    latest_death = latest and last_day(
+        latest, effective_precision(latest, p.death_date_qualifier, precision)
+    )
     if earliest_birth and latest_death and latest_death < earliest_birth:
         raise ValueError("Death date cannot be before birth date")
 

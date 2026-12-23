@@ -4,7 +4,9 @@ from app.core.rate_limit import account_lockout
 
 
 def _login(client, username, password):
-    return client.post("/api/v1/auth/login", json={"username": username, "password": password})
+    return client.post(
+        "/api/v1/auth/login", json={"username": username, "password": password}
+    )
 
 
 def test_lockout_after_max_failures(client, registered_user):

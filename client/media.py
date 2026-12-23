@@ -4,12 +4,11 @@ import mimetypes
 import uuid
 from pathlib import Path
 
-from client._base import BaseClient
 from app.schemas.media import MediaResponse
+from client._base import BaseClient
 
 
 class MediaClient(BaseClient):
-
     def upload(
         self,
         tree_id: uuid.UUID | str,
@@ -40,12 +39,8 @@ class MediaClient(BaseClient):
         resp.raise_for_status()
         return MediaResponse.model_validate(resp.json())
 
-    def get(
-        self, tree_id: uuid.UUID | str, media_id: uuid.UUID | str
-    ) -> MediaResponse:
-        resp = self._get(
-            f"/trees/{self._sid(tree_id)}/media/{self._sid(media_id)}"
-        )
+    def get(self, tree_id: uuid.UUID | str, media_id: uuid.UUID | str) -> MediaResponse:
+        resp = self._get(f"/trees/{self._sid(tree_id)}/media/{self._sid(media_id)}")
         return MediaResponse.model_validate(resp.json())
 
     def download(
@@ -61,9 +56,5 @@ class MediaClient(BaseClient):
         dest.write_bytes(resp.content)
         return dest
 
-    def delete(
-        self, tree_id: uuid.UUID | str, media_id: uuid.UUID | str
-    ) -> None:
-        self._delete(
-            f"/trees/{self._sid(tree_id)}/media/{self._sid(media_id)}"
-        )
+    def delete(self, tree_id: uuid.UUID | str, media_id: uuid.UUID | str) -> None:
+        self._delete(f"/trees/{self._sid(tree_id)}/media/{self._sid(media_id)}")

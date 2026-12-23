@@ -1,8 +1,8 @@
 import uuid
 
 from fastapi import APIRouter, Depends, File, UploadFile
-from pydantic import BaseModel
 from fastapi.responses import FileResponse
+from pydantic import BaseModel
 from sqlalchemy.orm import Session
 
 from app.core.auth import get_current_user
@@ -50,7 +50,11 @@ def lookup_user(
     db: Session = Depends(get_db),
 ):
     """Check whether a username exists. Used by the invite dialog for live validation."""
-    user = db.query(User).filter(User.username == username, User.is_approved == True).first()  # noqa: E712
+    user = (
+        db.query(User)
+        .filter(User.username == username, User.is_approved.is_(True))
+        .first()
+    )
     if user is None:
         raise NotFoundError("User not found")
     return UserLookupResponse(
@@ -125,9 +129,15 @@ def delete_account(
         raise BadRequestError("Incorrect password")
 
     if current_user.is_superadmin:
-        another = db.query(User.id).filter(User.is_superadmin.is_(True), User.id != current_user.id).first()
+        another = (
+            db.query(User.id)
+            .filter(User.is_superadmin.is_(True), User.id != current_user.id)
+            .first()
+        )
         if another is None:
-            raise BadRequestError("Make another user a superadmin before deleting your account")
+            raise BadRequestError(
+                "Make another user a superadmin before deleting your account"
+            )
 
     owned_trees = db.query(Tree).filter(Tree.owner_id == current_user.id).all()
     if owned_trees:
@@ -159,7 +169,7 @@ async def upload_my_avatar(
     content = await file.read(MAX_AVATAR_SIZE_BYTES + 1)
     if len(content) > MAX_AVATAR_SIZE_BYTES:
         raise BadRequestError(
-            f"Avatar too large. Max size is {MAX_AVATAR_SIZE_BYTES // (1024*1024)} MB"
+            f"Avatar too large. Max size is {MAX_AVATAR_SIZE_BYTES // (1024 * 1024)} MB"
         )
 
     # Remove the previous file if extension differs (keeps storage clean)
@@ -203,7 +213,10 @@ def get_user_avatar(
         raise NotFoundError("Avatar file missing")
 
     mime = {
-        ".jpg": "image/jpeg", ".jpeg": "image/jpeg",
-        ".png": "image/png", ".webp": "image/webp", ".gif": "image/gif",
+        ".jpg": "image/jpeg",
+        ".jpeg": "image/jpeg",
+        ".png": "image/png",
+        ".webp": "image/webp",
+        ".gif": "image/gif",
     }.get(full_path.suffix.lower(), "application/octet-stream")
     return FileResponse(full_path, media_type=mime)

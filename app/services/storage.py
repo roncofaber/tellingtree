@@ -15,7 +15,6 @@ ALLOWED_MIME_TYPES = {
     "image/avif",
     "image/tiff",
     "image/bmp",
-
     # Audio
     "audio/mpeg",
     "audio/mp4",
@@ -24,14 +23,12 @@ ALLOWED_MIME_TYPES = {
     "audio/ogg",
     "audio/webm",
     "audio/x-m4a",
-
     # Video
     "video/mp4",
     "video/quicktime",
     "video/webm",
     "video/x-matroska",
     "video/x-msvideo",
-
     # Documents
     "application/pdf",
     "application/msword",
@@ -68,7 +65,9 @@ def resolve_path(relative_path: str) -> Path:
     return Path(settings.storage_path) / relative_path
 
 
-def save_file(tree_id: uuid.UUID, media_id: uuid.UUID, content: bytes, extension: str) -> str:
+def save_file(
+    tree_id: uuid.UUID, media_id: uuid.UUID, content: bytes, extension: str
+) -> str:
     relative = make_media_path(tree_id, media_id, extension)
     full_path = resolve_path(relative)
     full_path.parent.mkdir(parents=True, exist_ok=True)
@@ -83,6 +82,7 @@ def delete_file(storage_path: str) -> None:
 
 
 # ── Stories ──────────────────────────────────────────────────────────────────
+
 
 def make_story_path(tree_id: uuid.UUID, story_id: uuid.UUID) -> str:
     return f"stories/{tree_id}/{story_id}.json"

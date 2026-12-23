@@ -26,6 +26,7 @@ class RegistrationInviteResponse(BaseModel):
 
 class RegistrationInvitePublic(BaseModel):
     """Returned by the public token-validation endpoint — no PII beyond email lock."""
+
     valid: bool
     email: str | None = None
     expired: bool = False

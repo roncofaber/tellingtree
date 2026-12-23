@@ -2,14 +2,15 @@
 
 import codecs
 import io
+import logging
 import os
 import re
 import sys
 import tempfile
 import uuid
+from collections.abc import Generator
 from dataclasses import dataclass, field
 from datetime import date
-from typing import Generator
 
 from convertdate import gregorian
 from ged4py.calendar import CalendarType
@@ -24,14 +25,16 @@ from ged4py.date import (
     DateValueRange,
     DateValueSimple,
 )
-from ged4py.parser import guess_codec
+from ged4py.parser import CodecError, guess_codec
 from sqlalchemy.orm import Session
 
 from app.models.person import Person
 from app.models.relationship import Relationship
 
+logger = logging.getLogger(__name__)
 
 # ─── Result ──────────────────────────────────────────────────────────────────
+
 
 @dataclass
 class ImportResult:
@@ -45,8 +48,18 @@ class ImportResult:
 # ─── Date parsing ─────────────────────────────────────────────────────────────
 
 _MONTH_MAP = {
-    "JAN": 1, "FEB": 2, "MAR": 3, "APR": 4, "MAY": 5, "JUN": 6,
-    "JUL": 7, "AUG": 8, "SEP": 9, "OCT": 10, "NOV": 11, "DEC": 12,
+    "JAN": 1,
+    "FEB": 2,
+    "MAR": 3,
+    "APR": 4,
+    "MAY": 5,
+    "JUN": 6,
+    "JUL": 7,
+    "AUG": 8,
+    "SEP": 9,
+    "OCT": 10,
+    "NOV": 11,
+    "DEC": 12,
 }
 
 
@@ -69,7 +82,7 @@ def _calendar_to_date(cal) -> date | None:
         raw_d = cal.day
         d = int(raw_d) if raw_d else 0
         return date(y, m or 1, d or 1)
-    except Exception:
+    except (TypeError, ValueError, OverflowError):
         return None
 
 
@@ -150,7 +163,7 @@ def _decode_gedcom(content: bytes) -> str:
         pass
     try:
         codec, _ = guess_codec(io.BytesIO(content), errors="replace", warn=False)
-    except Exception:
+    except (CodecError, UnicodeError):
         codec = "cp1252"
     if codec.lower().startswith("utf"):
         codec = "cp1252"
@@ -172,8 +185,11 @@ def _sanitize_gedcom(content: bytes) -> bytes:
 
 # ─── Main importer ────────────────────────────────────────────────────────────
 
+
 def import_gedcom_streaming(
-    db: Session, tree_id: uuid.UUID, content: bytes,
+    db: Session,
+    tree_id: uuid.UUID,
+    content: bytes,
 ) -> Generator[dict, None, None]:
     """Import a GEDCOM file, yielding progress events."""
     from ged4py.parser import GedcomReader
@@ -199,7 +215,9 @@ def import_gedcom_streaming(
 
                 for i, indi in enumerate(indi_records):
                     try:
-                        person = _build_person(indi, tree_id, marnm_is_maiden=source == "TellingTree")
+                        person = _build_person(
+                            indi, tree_id, marnm_is_maiden=source == "TellingTree"
+                        )
                         xref_key = _normalize_xref(indi.xref_id)
                         existing_id = _match_existing_person(person, known_persons)
                         if existing_id:
@@ -211,11 +229,18 @@ def import_gedcom_streaming(
                         if xref_key:
                             xref_map[xref_key] = existing_id or person.id
                     except Exception as e:
+                        logger.warning(
+                            "Skipped GEDCOM record %s", indi.xref_id, exc_info=True
+                        )
                         result.errors.append(f"INDI {indi.xref_id}: {e}")
                         result.skipped += 1
                     if i % 50 == 0:
                         db.commit()
-                        yield {"phase": "persons", "current": i + 1, "total": total_indi}
+                        yield {
+                            "phase": "persons",
+                            "current": i + 1,
+                            "total": total_indi,
+                        }
                 db.commit()
                 yield {"phase": "persons", "current": total_indi, "total": total_indi}
 
@@ -226,18 +251,28 @@ def import_gedcom_streaming(
                 for i, fam in enumerate(fam_records):
                     try:
                         with db.begin_nested():
-                            _process_family(db, tree_id, fam, xref_map, result, known_rels)
+                            _process_family(
+                                db, tree_id, fam, xref_map, result, known_rels
+                            )
                     except Exception as e:
+                        logger.warning(
+                            "Skipped GEDCOM record %s", fam.xref_id, exc_info=True
+                        )
                         result.errors.append(f"FAM {fam.xref_id}: {e}")
                         result.skipped += 1
                     if i % 50 == 0:
                         db.commit()
-                        yield {"phase": "relationships", "current": i + 1, "total": total_fam}
+                        yield {
+                            "phase": "relationships",
+                            "current": i + 1,
+                            "total": total_fam,
+                        }
                 db.commit()
         finally:
             sys.setrecursionlimit(prev_limit)
 
     except Exception as e:
+        logger.exception("GEDCOM import failed for tree %s", tree_id)
         result.errors.append(f"Fatal parse error: {e}")
     finally:
         os.unlink(tmp_path)
@@ -254,16 +289,24 @@ def import_gedcom_streaming(
 
 # ─── Duplicate detection ─────────────────────────────────────────────────────
 
+
 def _person_key(given: str | None, family: str | None, birth: date | None) -> tuple:
     return ((given or "").strip().lower(), (family or "").strip().lower(), birth)
 
 
-def _build_person_index(db: Session, tree_id: uuid.UUID) -> dict[tuple, list[uuid.UUID]]:
+def _build_person_index(
+    db: Session, tree_id: uuid.UUID
+) -> dict[tuple, list[uuid.UUID]]:
     """Index the persons already in the tree by name and birth date."""
     index: dict[tuple, list[uuid.UUID]] = {}
-    rows = db.query(Person.id, Person.given_name, Person.family_name, Person.birth_date).filter(
-        Person.tree_id == tree_id, Person.deleted_at.is_(None),
-    ).order_by(Person.created_at, Person.id)
+    rows = (
+        db.query(Person.id, Person.given_name, Person.family_name, Person.birth_date)
+        .filter(
+            Person.tree_id == tree_id,
+            Person.deleted_at.is_(None),
+        )
+        .order_by(Person.created_at, Person.id)
+    )
     for pid, given, family, birth in rows:
         index.setdefault(_person_key(given, family, birth), []).append(pid)
     return index
@@ -271,9 +314,15 @@ def _build_person_index(db: Session, tree_id: uuid.UUID) -> dict[tuple, list[uui
 
 def _build_relationship_set(db: Session, tree_id: uuid.UUID) -> set[tuple]:
     """Load existing relationships into an in-memory set for O(1) lookups."""
-    rows = db.query(
-        Relationship.person_a_id, Relationship.person_b_id, Relationship.relationship_type,
-    ).filter(Relationship.tree_id == tree_id).all()
+    rows = (
+        db.query(
+            Relationship.person_a_id,
+            Relationship.person_b_id,
+            Relationship.relationship_type,
+        )
+        .filter(Relationship.tree_id == tree_id)
+        .all()
+    )
     s: set[tuple] = set()
     for a, b, t in rows:
         s.add((a, b, t))
@@ -281,7 +330,9 @@ def _build_relationship_set(db: Session, tree_id: uuid.UUID) -> set[tuple]:
     return s
 
 
-def _match_existing_person(person: Person, index: dict[tuple, list[uuid.UUID]]) -> uuid.UUID | None:
+def _match_existing_person(
+    person: Person, index: dict[tuple, list[uuid.UUID]]
+) -> uuid.UUID | None:
     """Return the existing person this record duplicates.
 
     Each existing person matches one record only, so namesakes in the file are kept.
@@ -324,17 +375,19 @@ def _extract_nickname(given: str | None) -> tuple[str | None, str | None]:
     m = re.search(r'"([^"]+)"', given)
     if m:
         nick = m.group(1).strip()
-        clean = given[:m.start()].strip() + " " + given[m.end():].strip()
+        clean = given[: m.start()].strip() + " " + given[m.end() :].strip()
         return clean.strip() or None, nick or None
-    m = re.search(r'\(([^)]+)\)', given)
+    m = re.search(r"\(([^)]+)\)", given)
     if m:
         nick = m.group(1).strip()
-        clean = given[:m.start()].strip() + " " + given[m.end():].strip()
+        clean = given[: m.start()].strip() + " " + given[m.end() :].strip()
         return clean.strip() or None, nick or None
     return given, None
 
 
-def _surnames(indi, surname: str | None, marnm_is_maiden: bool) -> tuple[str | None, str | None]:
+def _surnames(
+    indi, surname: str | None, marnm_is_maiden: bool
+) -> tuple[str | None, str | None]:
     """Return (family name, maiden name) from the NAME surname and any married or maiden name.
 
     Married names come as _MARNM (MyHeritage and others) or as a NAME of TYPE married, and leave
@@ -342,18 +395,28 @@ def _surnames(indi, surname: str | None, marnm_is_maiden: bool) -> tuple[str | N
     """
     names = indi.sub_tags("NAME")
     tagged = next(
-        (value for rec in (*names, indi) for tag in ("_MARNM", "_MARN") if (value := rec.sub_tag_value(tag))), None
+        (
+            value
+            for rec in (*names, indi)
+            for tag in ("_MARNM", "_MARN")
+            if (value := rec.sub_tag_value(tag))
+        ),
+        None,
     )
     if tagged:
         # Some programs write the full name: "Maria /Rossi/"
         between_slashes = re.search(r"/([^/]*)/", tagged)
-        tagged = (between_slashes.group(1) if between_slashes else tagged).strip() or None
+        tagged = (
+            between_slashes.group(1) if between_slashes else tagged
+        ).strip() or None
     if tagged and marnm_is_maiden:
         return surname, tagged
 
     by_type = {
-        str(rec.sub_tag_value("TYPE")).lower(): rec.sub_tag_value("SURN") or rec.value[1].strip()
-        for rec in names[1:] if rec.sub_tag_value("TYPE")
+        str(rec.sub_tag_value("TYPE")).lower(): rec.sub_tag_value("SURN")
+        or rec.value[1].strip()
+        for rec in names[1:]
+        if rec.sub_tag_value("TYPE")
     }
     married = tagged or by_type.get("married")
     if married and married != surname:
@@ -409,7 +472,10 @@ def _build_person(indi, tree_id: uuid.UUID, marnm_is_maiden: bool = False) -> Pe
     elif indi.sub_tag_value("_LIVING") == "Y":
         is_living = True
     else:
-        too_old = birth.date is not None and date.today().year - birth.date.year > _MAX_LIVING_AGE
+        too_old = (
+            birth.date is not None
+            and date.today().year - birth.date.year > _MAX_LIVING_AGE
+        )
         is_living = None if too_old else True
 
     # Occupation (first occurrence)
@@ -419,9 +485,7 @@ def _build_person(indi, tree_id: uuid.UUID, marnm_is_maiden: bool = False) -> Pe
     education = indi.sub_tag_value("EDUC") or None
 
     # Nationalities (all occurrences)
-    nationalities = [
-        r.value for r in indi.sub_tags("NATI") if r.value
-    ] or None
+    nationalities = [r.value for r in indi.sub_tags("NATI") if r.value] or None
 
     # Bio from NOTE (concatenate multiple notes)
     notes = []
@@ -462,6 +526,7 @@ def _build_person(indi, tree_id: uuid.UUID, marnm_is_maiden: bool = False) -> Pe
 
 # ─── Family import ────────────────────────────────────────────────────────────
 
+
 def _resolve_rec(rec, xref_map: dict[str, uuid.UUID]) -> uuid.UUID | None:
     """Resolve a ged4py record (which may be the linked INDI itself) to a person UUID."""
     if rec is None:
@@ -491,16 +556,18 @@ def _process_family(
             married = _parse_date(_get_date_value(marr))
             div = fam.sub_tag("DIV")
             divorced = _parse_date(_get_date_value(div))
-            db.add(Relationship(
-                tree_id=tree_id,
-                person_a_id=husb_id,
-                person_b_id=wife_id,
-                relationship_type="spouse",
-                start_date=married.date,
-                start_date_precision=married.precision,
-                end_date=divorced.date,
-                end_date_precision=divorced.precision,
-            ))
+            db.add(
+                Relationship(
+                    tree_id=tree_id,
+                    person_a_id=husb_id,
+                    person_b_id=wife_id,
+                    relationship_type="spouse",
+                    start_date=married.date,
+                    start_date_precision=married.precision,
+                    end_date=divorced.date,
+                    end_date_precision=divorced.precision,
+                )
+            )
             known_rels.add(rkey)
             known_rels.add((wife_id, husb_id, "spouse"))
             result.relationships_created += 1
@@ -515,12 +582,14 @@ def _process_family(
             rkey = (parent_id, chil_id, "parent")
             if rkey in known_rels:
                 continue
-            db.add(Relationship(
-                tree_id=tree_id,
-                person_a_id=parent_id,
-                person_b_id=chil_id,
-                relationship_type="parent",
-            ))
+            db.add(
+                Relationship(
+                    tree_id=tree_id,
+                    person_a_id=parent_id,
+                    person_b_id=chil_id,
+                    relationship_type="parent",
+                )
+            )
             known_rels.add(rkey)
             known_rels.add((chil_id, parent_id, "parent"))
             result.relationships_created += 1

@@ -1,7 +1,7 @@
 import uuid
-from datetime import date, datetime, timezone
+from datetime import UTC, date, datetime
 
-from sqlalchemy import String, Date, DateTime, ForeignKey, UniqueConstraint, event
+from sqlalchemy import Date, DateTime, ForeignKey, String, UniqueConstraint, event
 from sqlalchemy.orm import Mapped, mapped_column, relationship
 
 from app.db.base import Base
@@ -23,25 +23,32 @@ class Story(Base):
     )
     deleted_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
     created_at: Mapped[datetime] = mapped_column(
-        DateTime(timezone=True), default=lambda: datetime.now(timezone.utc)
+        DateTime(timezone=True), default=lambda: datetime.now(UTC)
     )
     updated_at: Mapped[datetime] = mapped_column(
         DateTime(timezone=True),
-        default=lambda: datetime.now(timezone.utc),
-        onupdate=lambda: datetime.now(timezone.utc),
+        default=lambda: datetime.now(UTC),
+        onupdate=lambda: datetime.now(UTC),
     )
 
     tree = relationship("Tree", back_populates="stories")
     author = relationship("User")
-    person_links = relationship("StoryPerson", back_populates="story", cascade="all, delete-orphan")
-    media_items = relationship("Media", back_populates="story", cascade="all, delete-orphan")
-    tag_links = relationship("StoryTag", back_populates="story", cascade="all, delete-orphan")
+    person_links = relationship(
+        "StoryPerson", back_populates="story", cascade="all, delete-orphan"
+    )
+    media_items = relationship(
+        "Media", back_populates="story", cascade="all, delete-orphan"
+    )
+    tag_links = relationship(
+        "StoryTag", back_populates="story", cascade="all, delete-orphan"
+    )
 
 
 @event.listens_for(Story, "after_delete")
 def _cleanup_story_file(mapper, connection, target: Story) -> None:
     if target.content_path:
         from app.services.storage import delete_story_content
+
         delete_story_content(target.content_path)
 
 

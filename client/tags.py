@@ -2,12 +2,11 @@ from __future__ import annotations
 
 import uuid
 
-from client._base import BaseClient
 from app.schemas.tag import TagResponse
+from client._base import BaseClient
 
 
 class TagsClient(BaseClient):
-
     def list(self, tree_id: uuid.UUID | str) -> list[TagResponse]:
         resp = self._get(f"/trees/{self._sid(tree_id)}/tags")
         return [TagResponse.model_validate(t) for t in resp.json()]
@@ -41,9 +40,5 @@ class TagsClient(BaseClient):
         )
         return TagResponse.model_validate(resp.json())
 
-    def delete(
-        self, tree_id: uuid.UUID | str, tag_id: uuid.UUID | str
-    ) -> None:
-        self._delete(
-            f"/trees/{self._sid(tree_id)}/tags/{self._sid(tag_id)}"
-        )
+    def delete(self, tree_id: uuid.UUID | str, tag_id: uuid.UUID | str) -> None:
+        self._delete(f"/trees/{self._sid(tree_id)}/tags/{self._sid(tag_id)}")

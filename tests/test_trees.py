@@ -1,8 +1,12 @@
 def test_create_tree(client, auth_headers):
-    response = client.post("/api/v1/trees", headers=auth_headers, json={
-        "name": "My Family Tree",
-        "description": "A tree of memories",
-    })
+    response = client.post(
+        "/api/v1/trees",
+        headers=auth_headers,
+        json={
+            "name": "My Family Tree",
+            "description": "A tree of memories",
+        },
+    )
     assert response.status_code == 201
     data = response.json()
     assert data["name"] == "My Family Tree"
@@ -33,15 +37,21 @@ def test_update_tree(client, auth_headers):
     create = client.post("/api/v1/trees", headers=auth_headers, json={"name": "Old"})
     tree_id = create.json()["id"]
 
-    response = client.put(f"/api/v1/trees/{tree_id}", headers=auth_headers, json={
-        "name": "New Name",
-    })
+    response = client.put(
+        f"/api/v1/trees/{tree_id}",
+        headers=auth_headers,
+        json={
+            "name": "New Name",
+        },
+    )
     assert response.status_code == 200
     assert response.json()["name"] == "New Name"
 
 
 def test_delete_tree(client, auth_headers):
-    create = client.post("/api/v1/trees", headers=auth_headers, json={"name": "Delete Me"})
+    create = client.post(
+        "/api/v1/trees", headers=auth_headers, json={"name": "Delete Me"}
+    )
     tree_id = create.json()["id"]
 
     response = client.delete(f"/api/v1/trees/{tree_id}", headers=auth_headers)

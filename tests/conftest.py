@@ -1,6 +1,8 @@
+from datetime import UTC
+
 import pytest
 from fastapi.testclient import TestClient
-from sqlalchemy import create_engine, StaticPool
+from sqlalchemy import StaticPool, create_engine
 from sqlalchemy.orm import sessionmaker
 
 from app.config import settings
@@ -50,13 +52,17 @@ def client(db):
     app.dependency_overrides.clear()
 
 
-def _make_user_directly(db, *, email, username, password, full_name=None, is_superadmin=False):
+def _make_user_directly(
+    db, *, email, username, password, full_name=None, is_superadmin=False
+):
     """Create an approved User directly via DB, bypassing the invite/approval flow.
     Used by tests that need multiple users without the invite ceremony."""
     from app.core.security import hash_password
     from app.models.user import User
+
     user = User(
-        email=email, username=username,
+        email=email,
+        username=username,
         password_hash=hash_password(password),
         full_name=full_name,
         is_approved=True,
@@ -80,7 +86,8 @@ def make_invite(db):
     """Factory fixture: create a registration invite directly via DB.
     Returns a callable: make_invite(email=None, days=7) -> token string."""
     import secrets
-    from datetime import datetime, timedelta, timezone
+    from datetime import datetime, timedelta
+
     from app.models.registration_invite import RegistrationInvite
 
     def _make(email: str | None = None, days: int = 7) -> str:
@@ -88,7 +95,7 @@ def make_invite(db):
         invite = RegistrationInvite(
             token=token,
             email=email,
-            expires_at=datetime.now(timezone.utc) + timedelta(days=days),
+            expires_at=datetime.now(UTC) + timedelta(days=days),
         )
         db.add(invite)
         db.commit()
@@ -100,20 +107,26 @@ def make_invite(db):
 @pytest.fixture
 def registered_user(client):
     """First user via the API — exercises the bootstrap path (becomes superadmin+approved)."""
-    response = client.post("/api/v1/auth/register", json={
-        "email": "test@example.com",
-        "username": "testuser",
-        "password": "testpassword123",
-        "full_name": "Test User",
-    })
+    response = client.post(
+        "/api/v1/auth/register",
+        json={
+            "email": "test@example.com",
+            "username": "testuser",
+            "password": "testpassword123",
+            "full_name": "Test User",
+        },
+    )
     return response.json()
 
 
 @pytest.fixture
 def auth_headers(client, registered_user):
-    response = client.post("/api/v1/auth/login", json={
-        "username": "testuser",
-        "password": "testpassword123",
-    })
+    response = client.post(
+        "/api/v1/auth/login",
+        json={
+            "username": "testuser",
+            "password": "testpassword123",
+        },
+    )
     token = response.json()["access_token"]
     return {"Authorization": f"Bearer {token}"}

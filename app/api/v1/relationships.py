@@ -5,6 +5,7 @@ from sqlalchemy import or_
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session
 
+from app.api.v1.deps import pagination_params
 from app.core.auth import get_current_user
 from app.core.date_precision import reset_changed_dates
 from app.core.errors import BadRequestError, NotFoundError
@@ -21,7 +22,6 @@ from app.schemas.relationship import (
     ends_before_start,
 )
 from app.services.permission import check_tree_access
-from app.api.v1.deps import pagination_params
 
 router = APIRouter(prefix="/trees/{tree_id}/relationships", tags=["relationships"])
 
@@ -36,11 +36,21 @@ def list_relationship_types() -> list[dict]:
     ]
 
 
-def _validate_persons_in_tree(db: Session, tree_id: uuid.UUID, person_a_id: uuid.UUID, person_b_id: uuid.UUID):
+def _validate_persons_in_tree(
+    db: Session, tree_id: uuid.UUID, person_a_id: uuid.UUID, person_b_id: uuid.UUID
+):
     if person_a_id == person_b_id:
-        raise BadRequestError("Cannot create a relationship between a person and themselves")
+        raise BadRequestError(
+            "Cannot create a relationship between a person and themselves"
+        )
     for pid in (person_a_id, person_b_id):
-        p = db.query(Person).filter(Person.id == pid, Person.tree_id == tree_id, Person.deleted_at.is_(None)).first()
+        p = (
+            db.query(Person)
+            .filter(
+                Person.id == pid, Person.tree_id == tree_id, Person.deleted_at.is_(None)
+            )
+            .first()
+        )
         if p is None:
             raise NotFoundError(f"Person {pid} not found in this tree")
 
@@ -78,11 +88,15 @@ def _check_conflicts(
 
     if relationship_type not in ("parent", "child"):
         return
-    parent_id, child_id = (a_id, b_id) if relationship_type == "parent" else (b_id, a_id)
+    parent_id, child_id = (
+        (a_id, b_id) if relationship_type == "parent" else (b_id, a_id)
+    )
 
     parents_of: dict[uuid.UUID, set[uuid.UUID]] = {}
     lineage = db.query(
-        Relationship.person_a_id, Relationship.person_b_id, Relationship.relationship_type
+        Relationship.person_a_id,
+        Relationship.person_b_id,
+        Relationship.relationship_type,
     ).filter(
         Relationship.tree_id == tree_id,
         Relationship.id.notin_(exclude_ids),
@@ -107,12 +121,16 @@ def _find_inverse(db: Session, rel: Relationship) -> Relationship | None:
     inverse_type = get_inverse(rel.relationship_type)
     if inverse_type is None:
         return None
-    return db.query(Relationship).filter(
-        Relationship.tree_id == rel.tree_id,
-        Relationship.person_a_id == rel.person_b_id,
-        Relationship.person_b_id == rel.person_a_id,
-        Relationship.relationship_type == inverse_type,
-    ).first()
+    return (
+        db.query(Relationship)
+        .filter(
+            Relationship.tree_id == rel.tree_id,
+            Relationship.person_a_id == rel.person_b_id,
+            Relationship.person_b_id == rel.person_a_id,
+            Relationship.relationship_type == inverse_type,
+        )
+        .first()
+    )
 
 
 @router.get("", response_model=PaginatedResponse[RelationshipResponse])
@@ -125,7 +143,12 @@ def list_relationships(
     check_tree_access(db, tree_id, current_user.id, "viewer")
     query = db.query(Relationship).filter(Relationship.tree_id == tree_id)
     total = query.count()
-    items = query.order_by(Relationship.created_at, Relationship.id).offset(pagination["skip"]).limit(pagination["limit"]).all()
+    items = (
+        query.order_by(Relationship.created_at, Relationship.id)
+        .offset(pagination["skip"])
+        .limit(pagination["limit"])
+        .all()
+    )
     return PaginatedResponse(
         items=items, total=total, skip=pagination["skip"], limit=pagination["limit"]
     )
@@ -141,7 +164,9 @@ def create_relationship(
     check_tree_access(db, tree_id, current_user.id, "editor")
     _validate_persons_in_tree(db, tree_id, data.person_a_id, data.person_b_id)
 
-    _check_conflicts(db, tree_id, data.person_a_id, data.person_b_id, data.relationship_type)
+    _check_conflicts(
+        db, tree_id, data.person_a_id, data.person_b_id, data.relationship_type
+    )
 
     rel = Relationship(tree_id=tree_id, **data.model_dump())
     db.add(rel)
@@ -179,9 +204,11 @@ def get_relationship(
     db: Session = Depends(get_db),
 ):
     check_tree_access(db, tree_id, current_user.id, "viewer")
-    rel = db.query(Relationship).filter(
-        Relationship.id == relationship_id, Relationship.tree_id == tree_id
-    ).first()
+    rel = (
+        db.query(Relationship)
+        .filter(Relationship.id == relationship_id, Relationship.tree_id == tree_id)
+        .first()
+    )
     if rel is None:
         raise NotFoundError("Relationship not found")
     return rel
@@ -196,9 +223,11 @@ def update_relationship(
     db: Session = Depends(get_db),
 ):
     check_tree_access(db, tree_id, current_user.id, "editor")
-    rel = db.query(Relationship).filter(
-        Relationship.id == relationship_id, Relationship.tree_id == tree_id
-    ).first()
+    rel = (
+        db.query(Relationship)
+        .filter(Relationship.id == relationship_id, Relationship.tree_id == tree_id)
+        .first()
+    )
     if rel is None:
         raise NotFoundError("Relationship not found")
 
@@ -207,7 +236,9 @@ def update_relationship(
     new_type = update_data.get("relationship_type", rel.relationship_type)
     if new_type != rel.relationship_type:
         exclude_ids = (rel.id, inverse.id) if inverse else (rel.id,)
-        _check_conflicts(db, tree_id, rel.person_a_id, rel.person_b_id, new_type, exclude_ids)
+        _check_conflicts(
+            db, tree_id, rel.person_a_id, rel.person_b_id, new_type, exclude_ids
+        )
 
     reset_changed_dates(rel, update_data, ("start_date", "end_date"))
     for key, value in update_data.items():
@@ -222,7 +253,9 @@ def update_relationship(
     else:
         if inverse is None:
             inverse = Relationship(
-                tree_id=tree_id, person_a_id=rel.person_b_id, person_b_id=rel.person_a_id,
+                tree_id=tree_id,
+                person_a_id=rel.person_b_id,
+                person_b_id=rel.person_a_id,
             )
             db.add(inverse)
         inverse.relationship_type = inverse_type
@@ -249,9 +282,11 @@ def delete_relationship(
     db: Session = Depends(get_db),
 ):
     check_tree_access(db, tree_id, current_user.id, "editor")
-    rel = db.query(Relationship).filter(
-        Relationship.id == relationship_id, Relationship.tree_id == tree_id
-    ).first()
+    rel = (
+        db.query(Relationship)
+        .filter(Relationship.id == relationship_id, Relationship.tree_id == tree_id)
+        .first()
+    )
     if rel is None:
         raise NotFoundError("Relationship not found")
 
@@ -278,17 +313,23 @@ def get_person_relationships(
     db: Session = Depends(get_db),
 ):
     check_tree_access(db, tree_id, current_user.id, "viewer")
-    person = db.query(Person).filter(
-        Person.id == person_id, Person.tree_id == tree_id
-    ).first()
+    person = (
+        db.query(Person)
+        .filter(Person.id == person_id, Person.tree_id == tree_id)
+        .first()
+    )
     if person is None:
         raise NotFoundError("Person not found")
 
-    rels = db.query(Relationship).filter(
-        Relationship.tree_id == tree_id,
-        or_(
-            Relationship.person_a_id == person_id,
-            Relationship.person_b_id == person_id,
-        ),
-    ).all()
+    rels = (
+        db.query(Relationship)
+        .filter(
+            Relationship.tree_id == tree_id,
+            or_(
+                Relationship.person_a_id == person_id,
+                Relationship.person_b_id == person_id,
+            ),
+        )
+        .all()
+    )
     return rels

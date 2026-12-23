@@ -11,7 +11,9 @@ DatePrecision = Literal["day", "month", "year"]
 APPROXIMATE = ("about", "before", "after", "between", "estimated", "calculated")
 
 
-def effective_precision(value: date, qualifier: str | None, precision: str | None) -> str:
+def effective_precision(
+    value: date, qualifier: str | None, precision: str | None
+) -> str:
     """Precision to use for a date, including records that never stored one."""
     if precision:
         return precision

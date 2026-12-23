@@ -1,7 +1,15 @@
 import uuid
-from datetime import datetime, timezone
+from datetime import UTC, datetime
 
-from sqlalchemy import String, BigInteger, DateTime, ForeignKey, Text, CheckConstraint, event
+from sqlalchemy import (
+    BigInteger,
+    CheckConstraint,
+    DateTime,
+    ForeignKey,
+    String,
+    Text,
+    event,
+)
 from sqlalchemy.orm import Mapped, mapped_column, relationship
 
 from app.db.base import Base
@@ -36,18 +44,21 @@ class Media(Base):
     media_type: Mapped[str] = mapped_column(String(20), nullable=False, default="other")
     caption: Mapped[str | None] = mapped_column(Text)
     created_at: Mapped[datetime] = mapped_column(
-        DateTime(timezone=True), default=lambda: datetime.now(timezone.utc)
+        DateTime(timezone=True), default=lambda: datetime.now(UTC)
     )
 
     tree = relationship("Tree", back_populates="media_items")
     story = relationship("Story", back_populates="media_items")
-    person = relationship("Person", back_populates="media_items", foreign_keys=[person_id])
+    person = relationship(
+        "Person", back_populates="media_items", foreign_keys=[person_id]
+    )
     uploader = relationship("User")
 
 
 @event.listens_for(Media, "after_delete")
 def _cleanup_media_file(mapper, connection, target):
     from app.services.storage import resolve_path
+
     path = resolve_path(target.storage_path)
     if path.exists():
         path.unlink(missing_ok=True)

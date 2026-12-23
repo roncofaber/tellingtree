@@ -23,15 +23,17 @@ def notify_tree_members(
     for m in members:
         if m.user_id == actor_id:
             continue
-        db.add(Notification(
-            user_id=m.user_id,
-            tree_id=tree_id,
-            type=notification_type,
-            actor_id=actor_id,
-            entity_type=entity_type,
-            entity_id=entity_id,
-            message=message,
-        ))
+        db.add(
+            Notification(
+                user_id=m.user_id,
+                tree_id=tree_id,
+                type=notification_type,
+                actor_id=actor_id,
+                entity_type=entity_type,
+                entity_id=entity_id,
+                message=message,
+            )
+        )
 
 
 def notify_superadmins(
@@ -47,15 +49,17 @@ def notify_superadmins(
     for admin in superadmins:
         if actor_id and admin.id == actor_id:
             continue
-        db.add(Notification(
-            user_id=admin.id,
-            tree_id=None,
-            type=notification_type,
-            actor_id=actor_id,
-            entity_type=entity_type,
-            entity_id=entity_id,
-            message=message,
-        ))
+        db.add(
+            Notification(
+                user_id=admin.id,
+                tree_id=None,
+                type=notification_type,
+                actor_id=actor_id,
+                entity_type=entity_type,
+                entity_id=entity_id,
+                message=message,
+            )
+        )
 
 
 def notify_user(
@@ -67,12 +71,14 @@ def notify_user(
     message: str,
 ) -> None:
     """Create a notification for a specific user (system-level, no tree)."""
-    db.add(Notification(
-        user_id=user_id,
-        tree_id=None,
-        type=notification_type,
-        actor_id=None,
-        entity_type=entity_type,
-        entity_id=entity_id,
-        message=message,
-    ))
+    db.add(
+        Notification(
+            user_id=user_id,
+            tree_id=None,
+            type=notification_type,
+            actor_id=None,
+            entity_type=entity_type,
+            entity_id=entity_id,
+            message=message,
+        )
+    )

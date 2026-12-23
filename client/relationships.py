@@ -3,13 +3,12 @@ from __future__ import annotations
 import uuid
 from datetime import date
 
-from client._base import BaseClient
 from app.schemas.common import PaginatedResponse
 from app.schemas.relationship import RelationshipResponse
+from client._base import BaseClient
 
 
 class RelationshipsClient(BaseClient):
-
     def list(
         self, tree_id: uuid.UUID | str, skip: int = 0, limit: int = 20
     ) -> PaginatedResponse[RelationshipResponse]:

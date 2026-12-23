@@ -6,7 +6,9 @@ jar before the request whose payload it wants to control via the JSON body.
 
 
 def _login(client, username, password):
-    return client.post("/api/v1/auth/login", json={"username": username, "password": password})
+    return client.post(
+        "/api/v1/auth/login", json={"username": username, "password": password}
+    )
 
 
 def _refresh_via_body(client, token):
@@ -39,7 +41,7 @@ def test_old_refresh_token_after_rotation_is_rejected(client, registered_user):
 
 def test_multi_device_independent_sessions(client, registered_user):
     laptop = _login(client, "testuser", "testpassword123").json()
-    phone  = _login(client, "testuser", "testpassword123").json()
+    phone = _login(client, "testuser", "testpassword123").json()
     assert laptop["refresh_token"] != phone["refresh_token"]
 
     assert _refresh_via_body(client, laptop["refresh_token"]).status_code == 200
@@ -48,7 +50,7 @@ def test_multi_device_independent_sessions(client, registered_user):
 
 def test_logout_kills_only_current_session(client, registered_user):
     laptop = _login(client, "testuser", "testpassword123").json()
-    phone  = _login(client, "testuser", "testpassword123").json()
+    phone = _login(client, "testuser", "testpassword123").json()
 
     # Logout the laptop session by passing its token in the body.
     client.cookies.clear()
@@ -64,10 +66,14 @@ def test_password_change_invalidates_all_sessions(client, registered_user):
     login = _login(client, "testuser", "testpassword123").json()
     headers = {"Authorization": f"Bearer {login['access_token']}"}
 
-    client.put("/api/v1/users/me/password", headers=headers, json={
-        "current_password": "testpassword123",
-        "new_password": "brandnewpassword456",
-    })
+    client.put(
+        "/api/v1/users/me/password",
+        headers=headers,
+        json={
+            "current_password": "testpassword123",
+            "new_password": "brandnewpassword456",
+        },
+    )
 
     # Old refresh token must now fail.
     assert _refresh_via_body(client, login["refresh_token"]).status_code == 401

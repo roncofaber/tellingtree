@@ -3,19 +3,22 @@ from __future__ import annotations
 import uuid
 from datetime import date
 
-from client._base import BaseClient
 from app.schemas.common import PaginatedResponse
 from app.schemas.person import PersonResponse
+from client._base import BaseClient
 
 
 def _person_payload(**kwargs) -> dict:
     """Build a dict of only the explicitly-provided (non-None) person fields."""
     date_fields = {"birth_date", "death_date", "birth_date_2", "death_date_2"}
-    return {k: (str(v) if k in date_fields else v) for k, v in kwargs.items() if v is not None}
+    return {
+        k: (str(v) if k in date_fields else v)
+        for k, v in kwargs.items()
+        if v is not None
+    }
 
 
 class PersonsClient(BaseClient):
-
     def list(
         self,
         tree_id: uuid.UUID | str,
@@ -65,18 +68,32 @@ class PersonsClient(BaseClient):
         resp = self._post(
             f"/trees/{self._sid(tree_id)}/persons",
             json=_person_payload(
-                given_name=given_name, family_name=family_name,
-                maiden_name=maiden_name, nickname=nickname,
-                birth_date=birth_date, birth_date_qualifier=birth_date_qualifier,
-                birth_date_2=birth_date_2, birth_date_original=birth_date_original,
-                birth_date_precision=birth_date_precision, birth_date_2_precision=birth_date_2_precision,
-                death_date=death_date, death_date_qualifier=death_date_qualifier,
-                death_date_2=death_date_2, death_date_original=death_date_original,
-                death_date_precision=death_date_precision, death_date_2_precision=death_date_2_precision,
-                birth_location=birth_location, birth_place_id=birth_place_id,
-                death_location=death_location, death_place_id=death_place_id,
-                gender=gender, is_living=is_living, occupation=occupation,
-                nationalities=nationalities, education=education, bio=bio,
+                given_name=given_name,
+                family_name=family_name,
+                maiden_name=maiden_name,
+                nickname=nickname,
+                birth_date=birth_date,
+                birth_date_qualifier=birth_date_qualifier,
+                birth_date_2=birth_date_2,
+                birth_date_original=birth_date_original,
+                birth_date_precision=birth_date_precision,
+                birth_date_2_precision=birth_date_2_precision,
+                death_date=death_date,
+                death_date_qualifier=death_date_qualifier,
+                death_date_2=death_date_2,
+                death_date_original=death_date_original,
+                death_date_precision=death_date_precision,
+                death_date_2_precision=death_date_2_precision,
+                birth_location=birth_location,
+                birth_place_id=birth_place_id,
+                death_location=death_location,
+                death_place_id=death_place_id,
+                gender=gender,
+                is_living=is_living,
+                occupation=occupation,
+                nationalities=nationalities,
+                education=education,
+                bio=bio,
                 profile_picture_id=profile_picture_id,
             ),
         )
@@ -87,9 +104,7 @@ class PersonsClient(BaseClient):
         tree_id: uuid.UUID | str,
         person_id: uuid.UUID | str,
     ) -> PersonResponse:
-        resp = self._get(
-            f"/trees/{self._sid(tree_id)}/persons/{self._sid(person_id)}"
-        )
+        resp = self._get(f"/trees/{self._sid(tree_id)}/persons/{self._sid(person_id)}")
         return PersonResponse.model_validate(resp.json())
 
     def update(
@@ -128,18 +143,32 @@ class PersonsClient(BaseClient):
         resp = self._put(
             f"/trees/{self._sid(tree_id)}/persons/{self._sid(person_id)}",
             json=_person_payload(
-                given_name=given_name, family_name=family_name,
-                maiden_name=maiden_name, nickname=nickname,
-                birth_date=birth_date, birth_date_qualifier=birth_date_qualifier,
-                birth_date_2=birth_date_2, birth_date_original=birth_date_original,
-                birth_date_precision=birth_date_precision, birth_date_2_precision=birth_date_2_precision,
-                death_date=death_date, death_date_qualifier=death_date_qualifier,
-                death_date_2=death_date_2, death_date_original=death_date_original,
-                death_date_precision=death_date_precision, death_date_2_precision=death_date_2_precision,
-                birth_location=birth_location, birth_place_id=birth_place_id,
-                death_location=death_location, death_place_id=death_place_id,
-                gender=gender, is_living=is_living, occupation=occupation,
-                nationalities=nationalities, education=education, bio=bio,
+                given_name=given_name,
+                family_name=family_name,
+                maiden_name=maiden_name,
+                nickname=nickname,
+                birth_date=birth_date,
+                birth_date_qualifier=birth_date_qualifier,
+                birth_date_2=birth_date_2,
+                birth_date_original=birth_date_original,
+                birth_date_precision=birth_date_precision,
+                birth_date_2_precision=birth_date_2_precision,
+                death_date=death_date,
+                death_date_qualifier=death_date_qualifier,
+                death_date_2=death_date_2,
+                death_date_original=death_date_original,
+                death_date_precision=death_date_precision,
+                death_date_2_precision=death_date_2_precision,
+                birth_location=birth_location,
+                birth_place_id=birth_place_id,
+                death_location=death_location,
+                death_place_id=death_place_id,
+                gender=gender,
+                is_living=is_living,
+                occupation=occupation,
+                nationalities=nationalities,
+                education=education,
+                bio=bio,
                 profile_picture_id=profile_picture_id,
             ),
         )
@@ -150,6 +179,4 @@ class PersonsClient(BaseClient):
         tree_id: uuid.UUID | str,
         person_id: uuid.UUID | str,
     ) -> None:
-        self._delete(
-            f"/trees/{self._sid(tree_id)}/persons/{self._sid(person_id)}"
-        )
+        self._delete(f"/trees/{self._sid(tree_id)}/persons/{self._sid(person_id)}")

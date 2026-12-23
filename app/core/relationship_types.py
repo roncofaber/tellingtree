@@ -1,6 +1,6 @@
 RELATIONSHIP_TYPES: dict[str, dict[str, str]] = {
     "parent": {"label": "Parent", "inverse": "child"},
-    "child":  {"label": "Child",  "inverse": "parent"},
+    "child": {"label": "Child", "inverse": "parent"},
     "spouse": {"label": "Spouse", "inverse": "spouse"},
 }
 

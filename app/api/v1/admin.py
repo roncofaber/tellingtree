@@ -1,6 +1,6 @@
 import secrets
 import uuid
-from datetime import datetime, timedelta, timezone
+from datetime import UTC, datetime, timedelta
 
 from fastapi import APIRouter, Depends
 from pydantic import BaseModel
@@ -63,7 +63,10 @@ class AdminTreeResponse(BaseModel):
 
     model_config = {"from_attributes": True}
 
-router = APIRouter(prefix="/admin", tags=["admin"], dependencies=[Depends(get_admin_user)])
+
+router = APIRouter(
+    prefix="/admin", tags=["admin"], dependencies=[Depends(get_admin_user)]
+)
 
 
 # ── Stats ──────────────────────────────────────────────────────────────────────
@@ -71,12 +74,17 @@ router = APIRouter(prefix="/admin", tags=["admin"], dependencies=[Depends(get_ad
 
 @router.get("/stats", response_model=AdminStats)
 def get_admin_stats(db: Session = Depends(get_db)):
-    now = datetime.now(timezone.utc)
+    now = datetime.now(UTC)
     all_users = db.query(User).all()
     all_trees = db.query(Tree).all()
     all_invites = db.query(RegistrationInvite).all()
-    persons_total = db.query(func.count(Person.id)).filter(Person.deleted_at.is_(None)).scalar() or 0
-    stories_total = db.query(func.count(Story.id)).filter(Story.deleted_at.is_(None)).scalar() or 0
+    persons_total = (
+        db.query(func.count(Person.id)).filter(Person.deleted_at.is_(None)).scalar()
+        or 0
+    )
+    stories_total = (
+        db.query(func.count(Story.id)).filter(Story.deleted_at.is_(None)).scalar() or 0
+    )
     return AdminStats(
         users_total=len(all_users),
         users_pending=sum(1 for u in all_users if not u.is_approved),
@@ -86,7 +94,11 @@ def get_admin_stats(db: Session = Depends(get_db)):
         trees_public=sum(1 for t in all_trees if t.is_public),
         persons_total=persons_total,
         stories_total=stories_total,
-        invites_outstanding=sum(1 for i in all_invites if not i.used_at and i.expires_at.replace(tzinfo=timezone.utc) > now),
+        invites_outstanding=sum(
+            1
+            for i in all_invites
+            if not i.used_at and i.expires_at.replace(tzinfo=UTC) > now
+        ),
         invites_used=sum(1 for i in all_invites if i.used_at),
     )
 
@@ -94,7 +106,9 @@ def get_admin_stats(db: Session = Depends(get_db)):
 # ── Registration invites ────────────────────────────────────────────────────────
 
 
-@router.post("/registration-invites", response_model=RegistrationInviteResponse, status_code=201)
+@router.post(
+    "/registration-invites", response_model=RegistrationInviteResponse, status_code=201
+)
 def create_registration_invite(
     data: RegistrationInviteCreate,
     admin: User = Depends(get_admin_user),
@@ -105,7 +119,7 @@ def create_registration_invite(
         created_by=admin.id,
         email=data.email,
         note=data.note,
-        expires_at=datetime.now(timezone.utc) + timedelta(days=data.expires_in_days),
+        expires_at=datetime.now(UTC) + timedelta(days=data.expires_in_days),
     )
     db.add(invite)
     db.commit()
@@ -165,25 +179,29 @@ def list_all_trees(db: Session = Depends(get_db)):
 
     result = []
     for t in trees:
-        result.append(AdminTreeResponse(
-            id=t.id,
-            name=t.name,
-            slug=t.slug,
-            is_public=t.is_public,
-            owner_id=t.owner_id,
-            owner_username=owner_map.get(t.owner_id),
-            member_count=member_counts.get(t.id, 0),
-            person_count=person_counts.get(t.id, 0),
-            story_count=story_counts.get(t.id, 0),
-            created_at=t.created_at,
-            updated_at=t.updated_at,
-        ))
+        result.append(
+            AdminTreeResponse(
+                id=t.id,
+                name=t.name,
+                slug=t.slug,
+                is_public=t.is_public,
+                owner_id=t.owner_id,
+                owner_username=owner_map.get(t.owner_id),
+                member_count=member_counts.get(t.id, 0),
+                person_count=person_counts.get(t.id, 0),
+                story_count=story_counts.get(t.id, 0),
+                created_at=t.created_at,
+                updated_at=t.updated_at,
+            )
+        )
     return result
 
 
 @router.delete("/registration-invites/{invite_id}", status_code=204)
 def revoke_registration_invite(invite_id: uuid.UUID, db: Session = Depends(get_db)):
-    invite = db.query(RegistrationInvite).filter(RegistrationInvite.id == invite_id).first()
+    invite = (
+        db.query(RegistrationInvite).filter(RegistrationInvite.id == invite_id).first()
+    )
     if invite is None:
         raise NotFoundError("Invite not found")
     if invite.used_at is not None:
@@ -199,9 +217,7 @@ def revoke_registration_invite(invite_id: uuid.UUID, db: Session = Depends(get_d
 def list_users(db: Session = Depends(get_db)):
     users = db.query(User).order_by(User.created_at.desc()).all()
     tree_counts = dict(
-        db.query(Tree.owner_id, func.count(Tree.id))
-        .group_by(Tree.owner_id)
-        .all()
+        db.query(Tree.owner_id, func.count(Tree.id)).group_by(Tree.owner_id).all()
     )
     result = []
     for u in users:
@@ -279,7 +295,7 @@ def demote_user(
         raise NotFoundError("User not found")
     if not user.is_superadmin:
         raise BadRequestError("User is not a superadmin.")
-    superadmin_count = db.query(User).filter(User.is_superadmin == True).count()  # noqa: E712
+    superadmin_count = db.query(User).filter(User.is_superadmin.is_(True)).count()
     if superadmin_count <= 1:
         raise BadRequestError("Cannot demote the last superadmin.")
     user.is_superadmin = False
@@ -305,14 +321,17 @@ def generate_reset_token(
     ).delete()
 
     token = secrets.token_urlsafe(32)
-    db.add(PasswordResetToken(
-        user_id=user.id,
-        token=token,
-        expires_at=datetime.now(timezone.utc) + timedelta(hours=24),
-    ))
+    db.add(
+        PasswordResetToken(
+            user_id=user.id,
+            token=token,
+            expires_at=datetime.now(UTC) + timedelta(hours=24),
+        )
+    )
     db.commit()
 
     from app.config import settings
+
     return PasswordResetUrlResponse(url=f"{settings.app_url}/reset-password/{token}")
 
 
@@ -323,7 +342,9 @@ def delete_user(
     db: Session = Depends(get_db),
 ):
     if user_id == admin.id:
-        raise BadRequestError("Cannot delete your own account from the admin panel. Use Settings.")
+        raise BadRequestError(
+            "Cannot delete your own account from the admin panel. Use Settings."
+        )
     user = db.query(User).filter(User.id == user_id).first()
     if user is None:
         raise NotFoundError("User not found")
@@ -332,7 +353,7 @@ def delete_user(
     owned = db.query(Tree).filter(Tree.owner_id == user.id).first()
     if owned:
         raise BadRequestError(
-            f"User owns tree \"{owned.name}\". Transfer or delete it first."
+            f'User owns tree "{owned.name}". Transfer or delete it first.'
         )
     avatar_path = user.avatar_path
     db.delete(user)

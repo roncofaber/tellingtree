@@ -2,15 +2,16 @@ import uuid
 
 from fastapi import APIRouter, Depends, Query
 from pydantic import BaseModel
-from sqlalchemy import or_, func
+from sqlalchemy import func, or_
 from sqlalchemy.orm import Session
 
+from app.api.v1.deps import pagination_params
 from app.core.auth import get_current_user
 from app.core.errors import BadRequestError, ForbiddenError, NotFoundError
 from app.db.session import get_db
 from app.models.person import Person
 from app.models.story import Story
-from app.models.tree import Tree, TreeMember, slugify
+from app.models.tree import Tree, TreeMember
 from app.models.user import User
 from app.schemas.common import PaginatedResponse
 from app.schemas.tree import (
@@ -23,7 +24,6 @@ from app.schemas.tree import (
     TreeUpdate,
 )
 from app.services.permission import check_tree_access, get_tree_roles, resolve_tree_id
-from app.api.v1.deps import pagination_params
 
 router = APIRouter(prefix="/trees", tags=["trees"])
 
@@ -45,14 +45,24 @@ def list_trees(
         or_(
             Tree.owner_id == current_user.id,
             Tree.id.in_(
-                db.query(TreeMember.tree_id).filter(TreeMember.user_id == current_user.id)
+                db.query(TreeMember.tree_id).filter(
+                    TreeMember.user_id == current_user.id
+                )
             ),
         )
     )
     total = query.count()
-    items = query.order_by(Tree.created_at, Tree.id).offset(pagination["skip"]).limit(pagination["limit"]).all()
+    items = (
+        query.order_by(Tree.created_at, Tree.id)
+        .offset(pagination["skip"])
+        .limit(pagination["limit"])
+        .all()
+    )
     return PaginatedResponse(
-        items=_with_role(db, items, current_user), total=total, skip=pagination["skip"], limit=pagination["limit"]
+        items=_with_role(db, items, current_user),
+        total=total,
+        skip=pagination["skip"],
+        limit=pagination["limit"],
     )
 
 
@@ -63,6 +73,7 @@ def create_tree(
     db: Session = Depends(get_db),
 ):
     from app.services.permission import make_unique_slug
+
     slug = make_unique_slug(db, data.name)
     tree = Tree(owner_id=current_user.id, slug=slug, **data.model_dump())
     db.add(tree)
@@ -92,6 +103,7 @@ def update_tree(
     db: Session = Depends(get_db),
 ):
     from app.services.permission import make_unique_slug
+
     tree = check_tree_access(db, tree_id, current_user.id, "admin")
     update_data = data.model_dump(exclude_unset=True)
 
@@ -299,7 +311,11 @@ def search_tree(
             Person.tree_id == resolved_id,
             Person.deleted_at.is_(None),
             or_(
-                func.concat(func.coalesce(Person.given_name, ""), " ", func.coalesce(Person.family_name, "")).ilike(pattern),
+                func.concat(
+                    func.coalesce(Person.given_name, ""),
+                    " ",
+                    func.coalesce(Person.family_name, ""),
+                ).ilike(pattern),
                 Person.nickname.ilike(pattern),
             ),
         )
@@ -309,7 +325,14 @@ def search_tree(
     for p in persons:
         name = f"{p.given_name or ''} {p.family_name or ''}".strip() or "Unnamed"
         year = str(p.birth_date.year) if p.birth_date else None
-        results.append(SearchResult(type="person", id=p.id, label=name, detail=f"b. {year}" if year else None))
+        results.append(
+            SearchResult(
+                type="person",
+                id=p.id,
+                label=name,
+                detail=f"b. {year}" if year else None,
+            )
+        )
 
     stories = (
         db.query(Story)
@@ -325,6 +348,8 @@ def search_tree(
         .all()
     )
     for s in stories:
-        results.append(SearchResult(type="story", id=s.id, label=s.title, detail=s.event_location))
+        results.append(
+            SearchResult(type="story", id=s.id, label=s.title, detail=s.event_location)
+        )
 
     return results

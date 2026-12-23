@@ -32,9 +32,9 @@ def create_tag(
     db: Session = Depends(get_db),
 ):
     check_tree_access(db, tree_id, current_user.id, "editor")
-    existing = db.query(Tag).filter(
-        Tag.tree_id == tree_id, Tag.name == data.name
-    ).first()
+    existing = (
+        db.query(Tag).filter(Tag.tree_id == tree_id, Tag.name == data.name).first()
+    )
     if existing:
         raise ConflictError("Tag with this name already exists in this tree")
 
@@ -60,9 +60,15 @@ def update_tag(
 
     update_data = data.model_dump(exclude_unset=True)
     if "name" in update_data:
-        existing = db.query(Tag).filter(
-            Tag.tree_id == tree_id, Tag.name == update_data["name"], Tag.id != tag_id
-        ).first()
+        existing = (
+            db.query(Tag)
+            .filter(
+                Tag.tree_id == tree_id,
+                Tag.name == update_data["name"],
+                Tag.id != tag_id,
+            )
+            .first()
+        )
         if existing:
             raise ConflictError("Tag with this name already exists")
 

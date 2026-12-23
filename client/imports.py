@@ -18,7 +18,6 @@ class ImportResult:
 
 
 class ImportsClient(BaseClient):
-
     def gedcom(
         self,
         tree_id: uuid.UUID | str,

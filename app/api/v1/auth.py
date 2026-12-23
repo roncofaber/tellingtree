@@ -1,8 +1,16 @@
 import secrets
 import uuid
-from datetime import datetime, timedelta, timezone
+from datetime import UTC, datetime, timedelta
 
-from fastapi import APIRouter, BackgroundTasks, Depends, HTTPException, Request, Response, status
+from fastapi import (
+    APIRouter,
+    BackgroundTasks,
+    Depends,
+    HTTPException,
+    Request,
+    Response,
+    status,
+)
 from pydantic import BaseModel, ValidationError
 from sqlalchemy.orm import Session
 
@@ -22,9 +30,16 @@ from app.models.refresh_session import RefreshSession
 from app.models.registration_invite import RegistrationInvite
 from app.models.user import User
 from app.schemas.registration_invite import RegistrationInvitePublic
-from app.schemas.user import LoginRequest, PasswordChange, RefreshRequest, Token, UserCreate, UserResponse
+from app.schemas.user import (
+    LoginRequest,
+    PasswordChange,
+    RefreshRequest,
+    Token,
+    UserCreate,
+    UserResponse,
+)
 from app.services.email import send_password_reset
-from app.services.notifications import notify_superadmins, notify_user
+from app.services.notifications import notify_superadmins
 
 
 def _new_session(db: Session, user: User) -> str:
@@ -39,8 +54,12 @@ def _pending_approval_error() -> HTTPException:
     """403 with a structured payload the frontend can detect."""
     return HTTPException(
         status_code=status.HTTP_403_FORBIDDEN,
-        detail={"code": "pending_approval", "message": "Your account is awaiting admin approval."},
+        detail={
+            "code": "pending_approval",
+            "message": "Your account is awaiting admin approval.",
+        },
     )
+
 
 router = APIRouter(prefix="/auth", tags=["auth"])
 
@@ -48,7 +67,7 @@ router = APIRouter(prefix="/auth", tags=["auth"])
 _DUMMY_HASH = hash_password("dummy")
 
 _REFRESH_COOKIE = "refresh_token"
-_COOKIE_PATH    = "/api/v1/auth"  # refresh and logout both need the cookie
+_COOKIE_PATH = "/api/v1/auth"  # refresh and logout both need the cookie
 _OLD_COOKIE_PATH = "/api/v1/auth/refresh"
 _COOKIE_MAX_AGE = 7 * 24 * 60 * 60  # 7 days, same as refresh token lifetime
 
@@ -70,9 +89,13 @@ def _clear_refresh_cookie(response: Response) -> None:
         response.delete_cookie(key=_REFRESH_COOKIE, path=path)
 
 
-@router.get("/registration-invites/{token}/validate", response_model=RegistrationInvitePublic)
+@router.get(
+    "/registration-invites/{token}/validate", response_model=RegistrationInvitePublic
+)
 def validate_registration_invite(token: str, db: Session = Depends(get_db)):
-    invite = db.query(RegistrationInvite).filter(RegistrationInvite.token == token).first()
+    invite = (
+        db.query(RegistrationInvite).filter(RegistrationInvite.token == token).first()
+    )
     if invite is None:
         return RegistrationInvitePublic(valid=False)
     if invite.is_used:
@@ -125,7 +148,7 @@ def register(request: Request, data: UserCreate, db: Session = Depends(get_db)):
 
     if invite is not None:
         invite.used_by = user.id
-        invite.used_at = datetime.now(timezone.utc)
+        invite.used_at = datetime.now(UTC)
 
     if not is_bootstrap:
         notify_superadmins(
@@ -142,7 +165,12 @@ def register(request: Request, data: UserCreate, db: Session = Depends(get_db)):
 
 
 @router.post("/login", response_model=Token)
-def login(request: Request, data: LoginRequest, response: Response, db: Session = Depends(get_db)):
+def login(
+    request: Request,
+    data: LoginRequest,
+    response: Response,
+    db: Session = Depends(get_db),
+):
     auth_rate_limiter.check(request)
     # Account lockout is checked BEFORE looking up the user so that a locked
     # nonexistent username gets the same response — no enumeration help.
@@ -164,7 +192,7 @@ def login(request: Request, data: LoginRequest, response: Response, db: Session 
     account_lockout.record_success(data.username)
 
     jti = _new_session(db, user)
-    access_token  = create_access_token(str(user.id), user.token_version)
+    access_token = create_access_token(str(user.id), user.token_version)
     refresh_token = create_refresh_token(str(user.id), user.token_version, jti=jti)
 
     _set_refresh_cookie(response, refresh_token)
@@ -210,7 +238,8 @@ def refresh(
         db.query(RefreshSession)
         .filter(RefreshSession.jti == presented_jti, RefreshSession.user_id == user.id)
         .first()
-        if presented_jti else None
+        if presented_jti
+        else None
     )
     if session is None:
         # Token unknown: either rotated past, logged out, or an attacker is
@@ -223,10 +252,10 @@ def refresh(
     # Rotate: replace this session's jti with a new one.
     new_jti = secrets.token_urlsafe(32)
     session.jti = new_jti
-    session.last_used_at = datetime.now(timezone.utc)
+    session.last_used_at = datetime.now(UTC)
     db.commit()
 
-    access_token  = create_access_token(str(user.id), user.token_version)
+    access_token = create_access_token(str(user.id), user.token_version)
     refresh_token = create_refresh_token(str(user.id), user.token_version, jti=new_jti)
 
     _set_refresh_cookie(response, refresh_token)
@@ -256,6 +285,7 @@ def logout(
 
 # ── Password reset ─────────────────────────────────────────────────────────────
 
+
 class ForgotPasswordRequest(BaseModel):
     email: str
 
@@ -274,7 +304,11 @@ def forgot_password(
 ):
     auth_rate_limiter.check(request)
     # Always return 204 — never reveal whether the email exists.
-    user = db.query(User).filter(User.email == data.email, User.is_active.is_(True)).first()
+    user = (
+        db.query(User)
+        .filter(User.email == data.email, User.is_active.is_(True))
+        .first()
+    )
     if user and user.is_approved:
         # Invalidate any existing unused tokens for this user
         db.query(PasswordResetToken).filter(
@@ -282,26 +316,36 @@ def forgot_password(
             PasswordResetToken.used_at.is_(None),
         ).delete()
         token = secrets.token_urlsafe(32)
-        db.add(PasswordResetToken(
-            user_id=user.id,
-            token=token,
-            expires_at=datetime.now(timezone.utc) + timedelta(hours=1),
-        ))
+        db.add(
+            PasswordResetToken(
+                user_id=user.id,
+                token=token,
+                expires_at=datetime.now(UTC) + timedelta(hours=1),
+            )
+        )
         db.commit()
         reset_url = f"{settings.app_url}/reset-password/{token}"
         background_tasks.add_task(send_password_reset, user.email, reset_url)
 
 
 @router.post("/reset-password", status_code=204)
-def reset_password(request: Request, data: ResetPasswordRequest, db: Session = Depends(get_db)):
+def reset_password(
+    request: Request, data: ResetPasswordRequest, db: Session = Depends(get_db)
+):
     auth_rate_limiter.check(request)
-    record = db.query(PasswordResetToken).filter(PasswordResetToken.token == data.token).first()
+    record = (
+        db.query(PasswordResetToken)
+        .filter(PasswordResetToken.token == data.token)
+        .first()
+    )
     if record is None or record.is_used or record.is_expired:
         raise BadRequestError("Invalid or expired reset link")
 
     # Validate password strength (reuse the same validator as PasswordChange)
     try:
-        PasswordChange.model_validate({"current_password": "x", "new_password": data.new_password})
+        PasswordChange.model_validate(
+            {"current_password": "x", "new_password": data.new_password}
+        )
     except ValidationError as e:
         raise BadRequestError(e.errors()[0]["msg"].removeprefix("Value error, "))
 
@@ -312,5 +356,5 @@ def reset_password(request: Request, data: ResetPasswordRequest, db: Session = D
     user.password_hash = hash_password(data.new_password)
     user.token_version += 1
     db.query(RefreshSession).filter(RefreshSession.user_id == user.id).delete()
-    record.used_at = datetime.now(timezone.utc)
+    record.used_at = datetime.now(UTC)
     db.commit()

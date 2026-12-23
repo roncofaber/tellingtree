@@ -18,7 +18,9 @@ class TreeUpdate(BaseModel):
     description: str | None = None
     icon: str | None = Field(None, max_length=100)
     is_public: bool | None = None
-    slug: str | None = Field(None, min_length=1, max_length=280, pattern=r"^[a-z0-9]+(?:-[a-z0-9]+)*$")
+    slug: str | None = Field(
+        None, min_length=1, max_length=280, pattern=r"^[a-z0-9]+(?:-[a-z0-9]+)*$"
+    )
 
     @field_validator("name", "is_public")
     @classmethod

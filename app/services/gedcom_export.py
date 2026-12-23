@@ -14,14 +14,29 @@ from app.models.story import Story, StoryPerson
 from app.models.tree import Tree
 from app.services.storage import read_story_content
 
-
 _MONTH_NAMES = {
-    1: "JAN", 2: "FEB", 3: "MAR", 4: "APR", 5: "MAY", 6: "JUN",
-    7: "JUL", 8: "AUG", 9: "SEP", 10: "OCT", 11: "NOV", 12: "DEC",
+    1: "JAN",
+    2: "FEB",
+    3: "MAR",
+    4: "APR",
+    5: "MAY",
+    6: "JUN",
+    7: "JUL",
+    8: "AUG",
+    9: "SEP",
+    10: "OCT",
+    11: "NOV",
+    12: "DEC",
 }
 
 
-_PREFIXES = {"about": "ABT ", "before": "BEF ", "after": "AFT ", "estimated": "EST ", "calculated": "CAL "}
+_PREFIXES = {
+    "about": "ABT ",
+    "before": "BEF ",
+    "after": "AFT ",
+    "estimated": "EST ",
+    "calculated": "CAL ",
+}
 
 
 def _format_day(value: date, precision: str) -> str:
@@ -56,7 +71,7 @@ def _lexical_to_text(content_json: str | None) -> str:
         return ""
     try:
         node = json.loads(content_json)
-    except Exception:
+    except json.JSONDecodeError:
         return content_json
     parts: list[str] = []
 
@@ -90,15 +105,17 @@ def _expand_multiline(line: str) -> list[str]:
 
 def export_gedcom(db: Session, tree_id: uuid.UUID) -> str:
     tree = db.query(Tree).filter(Tree.id == tree_id).first()
-    persons = db.query(Person).filter(
-        Person.tree_id == tree_id, Person.deleted_at.is_(None)
-    ).all()
-    relationships = db.query(Relationship).filter(
-        Relationship.tree_id == tree_id
-    ).all()
-    stories = db.query(Story).filter(
-        Story.tree_id == tree_id, Story.deleted_at.is_(None)
-    ).all()
+    persons = (
+        db.query(Person)
+        .filter(Person.tree_id == tree_id, Person.deleted_at.is_(None))
+        .all()
+    )
+    relationships = db.query(Relationship).filter(Relationship.tree_id == tree_id).all()
+    stories = (
+        db.query(Story)
+        .filter(Story.tree_id == tree_id, Story.deleted_at.is_(None))
+        .all()
+    )
     media_items = db.query(Media).filter(Media.tree_id == tree_id).all()
 
     person_ids = {p.id for p in persons}
@@ -119,7 +136,9 @@ def export_gedcom(db: Session, tree_id: uuid.UUID) -> str:
             story_persons.setdefault(sp.story_id, []).append(sp.person_id)
 
     linked_stories = [s for s in stories if s.id in story_persons]
-    note_xref_map: dict[uuid.UUID, str] = {s.id: f"@N{i}@" for i, s in enumerate(linked_stories, 1)}
+    note_xref_map: dict[uuid.UUID, str] = {
+        s.id: f"@N{i}@" for i, s in enumerate(linked_stories, 1)
+    }
 
     # person_id → note xrefs
     person_note_xrefs: dict[uuid.UUID, list[str]] = {}
@@ -128,7 +147,9 @@ def export_gedcom(db: Session, tree_id: uuid.UUID) -> str:
             person_note_xrefs.setdefault(pid, []).append(note_xref_map[s.id])
 
     # OBJE xrefs for all media
-    obje_xref_map: dict[uuid.UUID, str] = {m.id: f"@M{i}@" for i, m in enumerate(media_items, 1)}
+    obje_xref_map: dict[uuid.UUID, str] = {
+        m.id: f"@M{i}@" for i, m in enumerate(media_items, 1)
+    }
 
     # ── Build families ────────────────────────────────────────────────────────
 
@@ -153,29 +174,42 @@ def export_gedcom(db: Session, tree_id: uuid.UUID) -> str:
         parents_of.setdefault(child_id, set()).add(parent_id)
         children_of.setdefault(parent_id, set()).add(child_id)
 
-    def add_family(parents: tuple[uuid.UUID, ...], children: set[uuid.UUID], couple: Relationship | None = None) -> None:
+    def add_family(
+        parents: tuple[uuid.UUID, ...],
+        children: set[uuid.UUID],
+        couple: Relationship | None = None,
+    ) -> None:
         nonlocal fam_idx
         fam_xref = f"@F{fam_idx}@"
         fam_idx += 1
         # HUSB/WIFE are positional in GEDCOM 5.5.1; a parent of unknown or same gender takes the free slot
-        ordered = sorted(parents, key=lambda pid: {"male": 0, "female": 2}.get(person_by_id[pid].gender or "", 1))
+        ordered = sorted(
+            parents,
+            key=lambda pid: {"male": 0, "female": 2}.get(
+                person_by_id[pid].gender or "", 1
+            ),
+        )
         if len(ordered) == 2:
             husb_id, wife_id = ordered
         elif person_by_id[ordered[0]].gender == "male":
             husb_id, wife_id = ordered[0], None
         else:
             husb_id, wife_id = None, ordered[0]
-        families.append({
-            "xref": fam_xref,
-            "husb": husb_id,
-            "wife": wife_id,
-            "children": sorted(children, key=lambda c: person_by_id[c].birth_date or date.min),
-            "start_date": couple.start_date if couple else None,
-            "start_date_precision": couple.start_date_precision if couple else None,
-            "end_date": couple.end_date if couple else None,
-            "end_date_precision": couple.end_date_precision if couple else None,
-            "notes": couple.notes if couple else None,
-        })
+        families.append(
+            {
+                "xref": fam_xref,
+                "husb": husb_id,
+                "wife": wife_id,
+                "children": sorted(
+                    children, key=lambda c: person_by_id[c].birth_date or date.min
+                ),
+                "start_date": couple.start_date if couple else None,
+                "start_date_precision": couple.start_date_precision if couple else None,
+                "end_date": couple.end_date if couple else None,
+                "end_date_precision": couple.end_date_precision if couple else None,
+                "notes": couple.notes if couple else None,
+            }
+        )
         for parent_id in parents:
             person_fam_s.setdefault(parent_id, []).append(fam_xref)
         for child_id in children:
@@ -201,7 +235,11 @@ def export_gedcom(db: Session, tree_id: uuid.UUID) -> str:
     # Remaining parents: an unmarried pair forms one family, anyone else a single-parent one
     other_families: dict[tuple[uuid.UUID, ...], set[uuid.UUID]] = {}
     for child_id, parents in uncovered.items():
-        groups = [tuple(sorted(parents))] if len(parents) == 2 else [(pid,) for pid in parents]
+        groups = (
+            [tuple(sorted(parents))]
+            if len(parents) == 2
+            else [(pid,) for pid in parents]
+        )
         for group in groups:
             if group:
                 other_families.setdefault(group, set()).add(child_id)
@@ -261,8 +299,12 @@ def export_gedcom(db: Session, tree_id: uuid.UUID) -> str:
         if p.birth_date or p.birth_date_original or p.birth_location:
             lines.append("1 BIRT")
             bd = _format_date(
-                p.birth_date, p.birth_date_qualifier, p.birth_date_precision,
-                p.birth_date_2, p.birth_date_2_precision, p.birth_date_original,
+                p.birth_date,
+                p.birth_date_qualifier,
+                p.birth_date_precision,
+                p.birth_date_2,
+                p.birth_date_2_precision,
+                p.birth_date_original,
             )
             if bd:
                 lines.append(f"2 DATE {bd}")
@@ -270,11 +312,20 @@ def export_gedcom(db: Session, tree_id: uuid.UUID) -> str:
                 lines.append(f"2 PLAC {p.birth_location}")
 
         # DEAT
-        if p.death_date or p.death_date_original or p.death_location or p.is_living is False:
+        if (
+            p.death_date
+            or p.death_date_original
+            or p.death_location
+            or p.is_living is False
+        ):
             lines.append("1 DEAT")
             dd = _format_date(
-                p.death_date, p.death_date_qualifier, p.death_date_precision,
-                p.death_date_2, p.death_date_2_precision, p.death_date_original,
+                p.death_date,
+                p.death_date_qualifier,
+                p.death_date_precision,
+                p.death_date_2,
+                p.death_date_2_precision,
+                p.death_date_original,
             )
             if dd:
                 lines.append(f"2 DATE {dd}")
@@ -305,7 +356,11 @@ def export_gedcom(db: Session, tree_id: uuid.UUID) -> str:
         # Profile picture OBJE
         if p.profile_picture_id and p.profile_picture_id in media_by_id:
             m = media_by_id[p.profile_picture_id]
-            ext = m.original_filename.rsplit(".", 1)[-1].upper() if "." in m.original_filename else ""
+            ext = (
+                m.original_filename.rsplit(".", 1)[-1].upper()
+                if "." in m.original_filename
+                else ""
+            )
             lines.append("1 OBJE")
             lines.append(f"2 FILE {m.original_filename}")
             if ext:
@@ -363,7 +418,11 @@ def export_gedcom(db: Session, tree_id: uuid.UUID) -> str:
     # Level-0 OBJE records (all tree media)
     for m in media_items:
         oxref = obje_xref_map[m.id]
-        ext = m.original_filename.rsplit(".", 1)[-1].upper() if "." in m.original_filename else ""
+        ext = (
+            m.original_filename.rsplit(".", 1)[-1].upper()
+            if "." in m.original_filename
+            else ""
+        )
         lines.append(f"0 {oxref} OBJE")
         lines.append(f"1 FILE {m.original_filename}")
         if ext:

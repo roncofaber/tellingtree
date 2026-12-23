@@ -75,7 +75,8 @@ class AccountLockout:
                 remaining_min = max(1, int((until - now) / 60))
                 raise BadRequestError(
                     f"Too many failed attempts. Try again in {remaining_min} minute"
-                    + ("s" if remaining_min != 1 else "") + "."
+                    + ("s" if remaining_min != 1 else "")
+                    + "."
                 )
             # Lockout has elapsed — clear it so the user can try again.
             del self._locked_until[key]
@@ -107,5 +108,7 @@ avatar_rate_limiter = RateLimiter(max_requests=120, window_seconds=60)
 # for 15 minutes. Defends against credential-stuffing across multiple IPs that
 # bypasses the IP-based rate limit.
 account_lockout = AccountLockout(
-    max_failures=8, window_seconds=15 * 60, lockout_seconds=15 * 60,
+    max_failures=8,
+    window_seconds=15 * 60,
+    lockout_seconds=15 * 60,
 )

@@ -6,7 +6,7 @@ from pydantic import BaseModel, EmailStr, Field, field_validator
 
 from app.core.security import BCRYPT_MAX_BYTES
 
-_PASSWORD_RE = re.compile(r'^(?=.*[A-Z]|.*[0-9]|.*[^A-Za-z0-9]).{8,}$')
+_PASSWORD_RE = re.compile(r"^(?=.*[A-Z]|.*[0-9]|.*[^A-Za-z0-9]).{8,}$")
 
 
 def _validate_password(v: str) -> str:
@@ -22,7 +22,9 @@ def _validate_password(v: str) -> str:
 
 class UserCreate(BaseModel):
     email: EmailStr
-    username: str = Field(..., min_length=3, max_length=100, pattern=r"^[a-zA-Z0-9_-]+$")
+    username: str = Field(
+        ..., min_length=3, max_length=100, pattern=r"^[a-zA-Z0-9_-]+$"
+    )
     password: str = Field(..., min_length=8, max_length=128)
     full_name: str | None = Field(None, max_length=255)
     invite_token: str | None = Field(None, max_length=64)

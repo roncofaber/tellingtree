@@ -1,7 +1,7 @@
 import uuid
-from datetime import date, datetime, timezone
+from datetime import UTC, date, datetime
 
-from sqlalchemy import Boolean, Date, DateTime, ForeignKey, JSON, String, Text
+from sqlalchemy import JSON, Boolean, Date, DateTime, ForeignKey, String, Text
 from sqlalchemy.orm import Mapped, mapped_column, relationship
 
 from app.db.base import Base
@@ -44,20 +44,31 @@ class Person(Base):
     education: Mapped[str | None] = mapped_column(Text)
     bio: Mapped[str | None] = mapped_column(Text)
     profile_picture_id: Mapped[uuid.UUID | None] = mapped_column(
-        ForeignKey("media.id", ondelete="SET NULL", use_alter=True,
-                   name="fk_persons_profile_picture_id_media"),
+        ForeignKey(
+            "media.id",
+            ondelete="SET NULL",
+            use_alter=True,
+            name="fk_persons_profile_picture_id_media",
+        ),
         index=True,
     )
     deleted_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
     created_at: Mapped[datetime] = mapped_column(
-        DateTime(timezone=True), default=lambda: datetime.now(timezone.utc)
+        DateTime(timezone=True), default=lambda: datetime.now(UTC)
     )
     updated_at: Mapped[datetime] = mapped_column(
         DateTime(timezone=True),
-        default=lambda: datetime.now(timezone.utc),
-        onupdate=lambda: datetime.now(timezone.utc),
+        default=lambda: datetime.now(UTC),
+        onupdate=lambda: datetime.now(UTC),
     )
 
     tree = relationship("Tree", back_populates="persons")
-    story_links = relationship("StoryPerson", back_populates="person", cascade="all, delete-orphan")
-    media_items = relationship("Media", back_populates="person", cascade="all, delete-orphan", foreign_keys="[Media.person_id]")
+    story_links = relationship(
+        "StoryPerson", back_populates="person", cascade="all, delete-orphan"
+    )
+    media_items = relationship(
+        "Media",
+        back_populates="person",
+        cascade="all, delete-orphan",
+        foreign_keys="[Media.person_id]",
+    )

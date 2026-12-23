@@ -7,8 +7,8 @@ from datetime import date
 
 from fastapi import APIRouter, Depends, File, Form, Request, UploadFile
 from fastapi.responses import FileResponse, StreamingResponse
-from starlette.background import BackgroundTask
 from sqlalchemy.orm import Session
+from starlette.background import BackgroundTask
 
 from app.config import settings
 from app.core.auth import get_current_user
@@ -16,11 +16,11 @@ from app.core.errors import BadRequestError
 from app.db.session import get_db, get_session_factory
 from app.models.tree import Tree
 from app.models.user import User
+from app.services import zip_export as zip_export_svc
+from app.services import zip_import as zip_import_svc
 from app.services.gedcom import import_gedcom_streaming
 from app.services.gedcom_export import export_gedcom
 from app.services.permission import check_tree_access
-from app.services import zip_export as zip_export_svc
-from app.services import zip_import as zip_import_svc
 
 router = APIRouter(prefix="/trees/{tree_id}/import", tags=["import"])
 export_router = APIRouter(prefix="/trees/{tree_id}/export", tags=["export"])
@@ -38,9 +38,15 @@ async def import_gedcom_endpoint(
     check_tree_access(db, tree_id, current_user.id, "editor")
     content = await file.read(settings.max_gedcom_size_bytes + 1)
     if len(content) > settings.max_gedcom_size_bytes:
-        raise BadRequestError(f"File too large. Maximum is {settings.max_gedcom_size_bytes // (1024*1024)}MB.")
+        raise BadRequestError(
+            f"File too large. Maximum is {settings.max_gedcom_size_bytes // (1024 * 1024)}MB."
+        )
 
-    db_factory = request.app.state.db_factory if hasattr(request.app.state, "db_factory") else get_session_factory()
+    db_factory = (
+        request.app.state.db_factory
+        if hasattr(request.app.state, "db_factory")
+        else get_session_factory()
+    )
 
     def generate():
         own_db = db_factory()
@@ -82,7 +88,9 @@ def export_zip_endpoint(
 ):
     check_tree_access(db, tree_id, current_user.id, "viewer")
     tree = db.query(Tree).filter(Tree.id == tree_id).first()
-    filename = f"{_safe_name(tree.name if tree else 'tree')}-{date.today().isoformat()}.zip"
+    filename = (
+        f"{_safe_name(tree.name if tree else 'tree')}-{date.today().isoformat()}.zip"
+    )
     fd, path = tempfile.mkstemp(suffix=".zip")
     os.close(fd)
     try:
