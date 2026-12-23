@@ -38,9 +38,10 @@ function EditRelDialog({ rel, treeId, onClose }: { rel: Relationship | null; tre
   const [start,    setStart]    = useState(rel?.start_date ?? "");
   const [end,      setEnd]      = useState(rel?.end_date ?? "");
   const mut = useMutation({
-    mutationFn: () => updateRelationship(treeId, rel!.id, { relationship_type: relType||undefined, start_date: start||undefined, end_date: end||undefined }),
+    mutationFn: () => updateRelationship(treeId, rel!.id, { relationship_type: relType||undefined, start_date: start||null, end_date: end||null }),
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: queryKeys.relationships.all(treeId) });
+      queryClient.invalidateQueries({ queryKey: queryKeys.persons.all(treeId) });
       toast.success("Relationship updated");
       onClose();
     },
@@ -379,7 +380,7 @@ export function RelationshipsTab({ treeId }: Props) {
         confirmLabel="Delete"
         isPending={deleteMut.isPending}
       />
-      <EditRelDialog rel={editing} treeId={treeId} onClose={() => setEditing(null)} />
+      <EditRelDialog key={editing?.id} rel={editing} treeId={treeId} onClose={() => setEditing(null)} />
     </div>
   );
 }

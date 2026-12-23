@@ -3,7 +3,7 @@ export interface Media {
   tree_id: string;
   story_id: string | null;
   person_id: string | null;
-  uploaded_by_id: string;
+  uploaded_by_id: string | null;
   filename: string;
   original_filename: string;
   mime_type: string;

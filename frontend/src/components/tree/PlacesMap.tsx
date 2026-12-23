@@ -220,15 +220,16 @@ function MapClickHandler({ onPick }: { onPick: (lat: number, lon: number) => voi
 }
 
 export function PickerMap({ lat, lon, onPick }: { lat: number | null; lon: number | null; onPick: (lat: number, lon: number) => void }) {
-  const center: [number, number] = lat != null && lon != null ? [lat, lon] : [46.8, 8.2];
+  const valid = lat != null && lon != null && Number.isFinite(lat) && Number.isFinite(lon);
+  const center: [number, number] = valid ? [lat, lon] : [46.8, 8.2];
   return (
-    <MapContainer center={center} zoom={lat != null ? 12 : 5} className="h-[200px] w-full" scrollWheelZoom>
+    <MapContainer center={center} zoom={valid ? 12 : 5} className="h-[200px] w-full" scrollWheelZoom>
       <TileLayer
         attribution='&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a>'
         url="https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png"
       />
       <MapClickHandler onPick={onPick} />
-      {lat != null && lon != null && (
+      {valid && (
         <Marker position={[lat, lon]} icon={defaultIcon} />
       )}
     </MapContainer>

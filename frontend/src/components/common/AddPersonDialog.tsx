@@ -1,7 +1,7 @@
 import { useMemo, useState } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { toast } from "sonner";
-import { createPerson, listPersons } from "@/api/persons";
+import { createPerson, listPersons, deletePerson } from "@/api/persons";
 import { createRelationship, listPersonRelationships } from "@/api/relationships";
 import { queryKeys } from "@/lib/queryKeys";
 import { X } from "lucide-react";
@@ -81,6 +81,9 @@ export function AddPersonDialog({ open, onClose, treeId, relationship }: Props) 
     enabled: open && (relationship?.relation === "sibling" || relationship?.relation === "child") && !!relationship?.anchorId,
   });
 
+  // Relationships can point to people in the trash, who are not in this list
+  const activeIds = useMemo(() => new Set(personsData?.items.map(p => p.id)), [personsData]);
+
   const anchorParents = useMemo(() => {
     if (!anchorRels || !relationship?.anchorId) return [];
     const seen = new Set<string>();
@@ -89,10 +92,10 @@ export function AddPersonDialog({ open, onClose, treeId, relationship }: Props) 
       let parentId: string | null = null;
       if (r.relationship_type === "parent" && r.person_b_id === relationship.anchorId) parentId = r.person_a_id;
       else if (r.relationship_type === "child" && r.person_a_id === relationship.anchorId) parentId = r.person_b_id;
-      if (parentId && !seen.has(parentId)) { seen.add(parentId); result.push(parentId); }
+      if (parentId && activeIds.has(parentId) && !seen.has(parentId)) { seen.add(parentId); result.push(parentId); }
     }
     return result;
-  }, [anchorRels, relationship]);
+  }, [anchorRels, relationship, activeIds]);
 
   const anchorSpouses = useMemo(() => {
     if (!anchorRels || !relationship?.anchorId) return [];
@@ -101,10 +104,10 @@ export function AddPersonDialog({ open, onClose, treeId, relationship }: Props) 
     for (const r of anchorRels) {
       if (r.relationship_type !== "spouse" && r.relationship_type !== "partner") continue;
       const otherId = r.person_a_id === relationship.anchorId ? r.person_b_id : r.person_a_id;
-      if (!seen.has(otherId)) { seen.add(otherId); result.push(otherId); }
+      if (activeIds.has(otherId) && !seen.has(otherId)) { seen.add(otherId); result.push(otherId); }
     }
     return result;
-  }, [anchorRels, relationship]);
+  }, [anchorRels, relationship, activeIds]);
 
   // Auto-select shared parents (sibling) or co-parents (child) when they load
   const [parentsInitialized, setParentsInitialized] = useState(false);
@@ -216,7 +219,7 @@ export function AddPersonDialog({ open, onClose, treeId, relationship }: Props) 
         nationalities: nationalities ? nationalities.split(",").map(s => s.trim()).filter(Boolean) : undefined,
       });
 
-      if (relationship?.anchorId) {
+      if (relationship?.anchorId) try {
         if (relationship.relation === "sibling") {
           for (const pid of siblingParentIds) {
             await createRelationship(treeId, { person_a_id: pid, person_b_id: p.id, relationship_type: "parent" });
@@ -234,6 +237,10 @@ export function AddPersonDialog({ open, onClose, treeId, relationship }: Props) 
             }
           }
         }
+      } catch (e) {
+        // Do not leave an unconnected person behind, or a retry would create a duplicate
+        await deletePerson(treeId, p.id).catch(() => undefined);
+        throw e;
       }
     },
     onSuccess: () => {
@@ -250,6 +257,10 @@ export function AddPersonDialog({ open, onClose, treeId, relationship }: Props) 
     setSubmitted(true);
     if (mode === "create" && !hasName) return;
     if (mode === "link" && !linkPersonId) return;
+    if (relationship?.relation === "sibling" && siblingParentIds.length === 0) {
+      toast.error("Siblings are linked through a shared parent: add or select a parent first");
+      return;
+    }
     mut.mutate();
   };
 

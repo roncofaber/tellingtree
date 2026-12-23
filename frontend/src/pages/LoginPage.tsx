@@ -1,15 +1,16 @@
 import { useState, type FormEvent } from "react";
-import { Link, useNavigate } from "react-router-dom";
+import { Link, Navigate, useLocation } from "react-router-dom";
 import { useAuth } from "@/hooks/useAuth";
 import { ApiRequestError } from "@/api/client";
+import { LoadingSpinner } from "@/components/common/LoadingSpinner";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 
 export function LoginPage() {
-  const { login } = useAuth();
-  const navigate = useNavigate();
+  const { login, isAuthenticated, isLoading } = useAuth();
+  const from = (useLocation().state as { from?: { pathname: string; search: string } } | null)?.from;
   const [username, setUsername] = useState("");
   const [password, setPassword] = useState("");
   const [error, setError] = useState("");
@@ -23,7 +24,6 @@ export function LoginPage() {
     setLoading(true);
     try {
       await login(username, password);
-      navigate("/dashboard");
     } catch (err) {
       if (err instanceof ApiRequestError && err.status === 403) {
         const code = (err.payload as { code?: string } | undefined)?.code;
@@ -37,6 +37,9 @@ export function LoginPage() {
       setLoading(false);
     }
   };
+
+  if (isLoading) return <LoadingSpinner />;
+  if (isAuthenticated) return <Navigate to={from ? from.pathname + from.search : "/dashboard"} replace />;
 
   if (pendingApproval) {
     return (

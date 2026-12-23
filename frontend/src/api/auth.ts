@@ -1,5 +1,4 @@
-import { apiClient } from "./client";
-import { API_PREFIX } from "@/lib/constants";
+import { apiClient, authFetch } from "./client";
 import type { Token, User } from "@/types/api";
 
 export function register(data: {
@@ -65,12 +64,7 @@ export function updatePreferences(data: Record<string, unknown>) {
 }
 
 export async function fetchAvatarBlob(userId: string): Promise<string> {
-  const { getAccessToken } = await import("./client");
-  const token = getAccessToken();
-  const resp = await fetch(`${API_PREFIX}/users/${userId}/avatar`, {
-    headers: token ? { Authorization: `Bearer ${token}` } : {},
-    credentials: "include",
-  });
+  const resp = await authFetch(`/users/${userId}/avatar`);
   if (!resp.ok) throw new Error("Failed to fetch avatar");
   const blob = await resp.blob();
   return URL.createObjectURL(blob);

@@ -11,7 +11,7 @@ import {
   arrayMove, rectSortingStrategy, verticalListSortingStrategy,
 } from "@dnd-kit/sortable";
 import { CSS } from "@dnd-kit/utilities";
-import { listTrees, createTree } from "@/api/trees";
+import { listTrees, createTree, deleteTree } from "@/api/trees";
 import { importGedcomStreaming, importZipStreaming, type ImportProgress } from "@/api/imports";
 import { queryKeys } from "@/lib/queryKeys";
 import { TreePine, Globe, Lock, Pin, LayoutGrid, LayoutList, GripVertical } from "lucide-react";
@@ -156,7 +156,7 @@ export function DashboardPage() {
 
   const { data: trees, isLoading, error } = useQuery({
     queryKey: queryKeys.trees.all(),
-    queryFn: () => listTrees(0, 100),
+    queryFn: () => listTrees(),
   });
 
   const sensors = useSensors(
@@ -183,7 +183,12 @@ export function DashboardPage() {
       } else {
         const tree = await createTree({ name: newTreeName, description: newTreeDescription || undefined, icon: newTreeIcon });
         if (startFrom === "gedcom" && gedcomFile) {
-          await importGedcomStreaming(tree.id, gedcomFile, (e) => setImportProgress(e));
+          try {
+            await importGedcomStreaming(tree.id, gedcomFile, (e) => setImportProgress(e));
+          } catch (e) {
+            await deleteTree(tree.id).catch(() => undefined);
+            throw e;
+          }
         }
         queryClient.invalidateQueries({ queryKey: queryKeys.trees.all() });
         setDialogOpen(false); resetDialog();

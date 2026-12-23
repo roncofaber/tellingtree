@@ -177,6 +177,7 @@ export function TreeHealthTab({ treeId }: { treeId: string }) {
             <button onClick={() => setCompareIds(null)} className="text-xs text-muted-foreground hover:text-foreground">Close</button>
           </div>
           <PersonCompare
+            key={compareIds.join(":")}
             treeId={treeId}
             personAId={compareIds[0] || undefined}
             personBId={compareIds[1] || undefined}

@@ -34,6 +34,7 @@ export const queryKeys = {
   stories: {
     all:      (treeId: string) => ["trees", treeId, "stories"] as const,
     stat:     (treeId: string) => ["trees", treeId, "stories", "stat"] as const,
+    recent:   (treeId: string) => ["trees", treeId, "stories", "recent"] as const,
     detail:   (treeId: string, id: string) => ["trees", treeId, "stories", id] as const,
     byPerson: (treeId: string, personId: string) =>
       ["trees", treeId, "stories", "by-person", personId] as const,

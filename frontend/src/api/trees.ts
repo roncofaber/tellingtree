@@ -2,7 +2,7 @@ import { apiClient } from "./client";
 import type { PaginatedResponse } from "@/types/api";
 import type { Tree, TreeMember } from "@/types/tree";
 
-export function listTrees(skip = 0, limit = 20) {
+export function listTrees(skip = 0, limit = 1000) {
   return apiClient.get<PaginatedResponse<Tree>>("/trees", {
     skip: String(skip),
     limit: String(limit),
@@ -24,7 +24,7 @@ export function getTree(treeId: string) {
 
 export function updateTree(
   treeId: string,
-  data: { name?: string; description?: string; icon?: string | null; is_public?: boolean; slug?: string }
+  data: { name?: string; description?: string | null; icon?: string | null; is_public?: boolean; slug?: string }
 ) {
   return apiClient.put<Tree>(`/trees/${treeId}`, data);
 }

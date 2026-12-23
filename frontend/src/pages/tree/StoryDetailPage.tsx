@@ -335,18 +335,24 @@ export function StoryDetailPage() {
 
   const updateMut = useMutation({
     mutationFn: () => {
-      const personIds = editorContent ? extractMentionPersonIds(editorContent) : [];
+      // Only follow mentions added or removed in this edit: people can also be linked without a mention
+      const before = new Set(extractMentionPersonIds(story?.content ?? ""));
+      const after = new Set(extractMentionPersonIds(editorContent ?? ""));
+      const personIds = [...new Set([
+        ...(story?.person_ids ?? []).filter(id => !before.has(id) || after.has(id)),
+        ...[...after].filter(id => !before.has(id) && persons.some(p => p.id === id)),
+      ])];
       return updateStory(treeId!, storyId!, {
         title: form.title,
-        content: editorContent || undefined,
-        event_date: form.event_date || undefined,
-        event_end_date: form.event_end_date || undefined,
-        event_location: form.event_location || undefined,
+        content: editorContent || null,
+        event_date: form.event_date || null,
+        event_end_date: form.event_end_date || null,
+        event_location: form.event_location || null,
         person_ids: personIds,
       });
     },
-    onSuccess: () => {
-      queryClient.invalidateQueries({ queryKey: queryKeys.stories.detail(treeId!, storyId!) });
+    onSuccess: (updated) => {
+      queryClient.setQueryData(queryKeys.stories.detail(treeId!, storyId!), updated);
       queryClient.invalidateQueries({ queryKey: queryKeys.stories.all(treeId!) });
       setEditing(false);
       toast.success("Story saved");
@@ -476,7 +482,7 @@ export function StoryDetailPage() {
 
           {/* Body */}
           <div className="prose prose-sm max-w-none py-2">
-            <StoryRenderer content={story.content} persons={persons} places={placesData ?? undefined} treeSlug={treeSlug!} />
+            <StoryRenderer key={story.updated_at} content={story.content} persons={persons} places={placesData ?? undefined} treeSlug={treeSlug!} />
           </div>
 
           {/* Attachments */}

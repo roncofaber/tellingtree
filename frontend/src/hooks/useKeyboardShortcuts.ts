@@ -39,6 +39,7 @@ export function useKeyboardShortcuts() {
 export function useTreeTabShortcuts(navigate: (path: string) => void, base: string) {
   useEffect(() => {
     function handler(e: KeyboardEvent) {
+      if (document.querySelector('[role="dialog"], [role="alertdialog"], [role="listbox"], [role="menu"]')) return;
       if (isTyping() || e.metaKey || e.ctrlKey || e.altKey) return;
       switch (e.key) {
         case "g": navigate(`${base}/graph`); break;

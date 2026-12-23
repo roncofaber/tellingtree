@@ -38,7 +38,7 @@ export function Sidebar({ collapsed, onToggle }: Props) {
 
   const { data: trees } = useQuery({
     queryKey: queryKeys.trees.all(),
-    queryFn: () => listTrees(0, 100),
+    queryFn: () => listTrees(),
   });
 
   const { data: countData } = useQuery({

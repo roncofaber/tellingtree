@@ -6,8 +6,7 @@ import {
   type ReactNode,
 } from "react";
 import { useQueryClient } from "@tanstack/react-query";
-import { API_PREFIX } from "@/lib/constants";
-import { setTokens, clearTokens, setOnAuthFailure } from "@/api/client";
+import { setTokens, clearTokens, setOnAuthFailure, refreshAccessToken } from "@/api/client";
 import * as authApi from "@/api/auth";
 import { setTheme } from "@/lib/theme";
 import type { User, UserPreferences } from "@/types/api";
@@ -48,21 +47,15 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   }, [queryClient]);
 
   useEffect(() => {
-    setOnAuthFailure(() => { clearTokens(); setUser(null); });
-  }, [logout]);
+    setOnAuthFailure(() => { clearTokens(); setUser(null); queryClient.clear(); });
+  }, [queryClient]);
 
   // On mount: attempt silent refresh using the HttpOnly cookie.
   // If successful the user stays logged in across F5 / tab reopen.
   useEffect(() => {
     const tryRestore = async () => {
       try {
-        const resp = await fetch(`${API_PREFIX}/auth/refresh`, {
-          method: "POST",
-          credentials: "include",
-        });
-        if (resp.ok) {
-          const data = await resp.json();
-          setTokens(data.access_token);
+        if (await refreshAccessToken() === "ok") {
           const me = await authApi.getMe();
           applyPreferences(me.preferences);
           setUser(me);

@@ -1,3 +1,4 @@
+import { authFetch } from "@/api/client";
 import { useEffect, useRef, useState } from "react";
 import { Globe, Lock } from "lucide-react";
 import { useParams, useNavigate } from "react-router-dom";
@@ -108,11 +109,7 @@ function rgbToHex(color: string): string {
 }
 
 async function downloadTreeFile(treeId: string, path: string, filename: string): Promise<void> {
-  const { getAccessToken } = await import("@/api/client");
-  const { API_PREFIX } = await import("@/lib/constants");
-  const token = getAccessToken();
-  const headers: Record<string, string> = token ? { Authorization: `Bearer ${token}` } : {};
-  const resp = await fetch(`${API_PREFIX}/trees/${treeId}/${path}`, { headers, credentials: "include" });
+  const resp = await authFetch(`/trees/${treeId}/${path}`);
   if (!resp.ok) throw new Error("Export failed");
   const blob = await resp.blob();
   const url = URL.createObjectURL(blob);
@@ -181,8 +178,8 @@ export function TreeManagePage() {
 
   const updateMut = useMutation({
     mutationFn: () => {
-      const payload: { name: string; description?: string; icon?: string; slug?: string } = {
-        name, description: desc || undefined, icon,
+      const payload: { name: string; description: string | null; icon?: string; slug?: string } = {
+        name, description: desc || null, icon,
       };
       if (slug && slug !== tree?.slug) payload.slug = slug;
       return updateTree(treeId!, payload);
@@ -839,7 +836,7 @@ export function TreeManagePage() {
                 <span className="text-sm text-muted-foreground truncate">{selectedFile?.name ?? "No file selected"}</span>
               </div>
               {importError && <p className="text-sm text-destructive">{importError}</p>}
-              <Button className="w-full" onClick={handleImport} disabled={!selectedFile}>Import</Button>
+              <Button className="w-full" onClick={handleImport} disabled={!selectedFile || importing}>{importing ? "Uploading…" : "Import"}</Button>
             </div>
           )}
         </DialogContent>

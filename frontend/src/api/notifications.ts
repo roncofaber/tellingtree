@@ -2,7 +2,7 @@ import { apiClient } from "./client";
 
 export interface Notification {
   id: string;
-  tree_id: string;
+  tree_id: string | null;
   type: string;
   actor_id: string | null;
   entity_type: string;

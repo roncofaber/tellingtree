@@ -1,5 +1,4 @@
-import { API_PREFIX } from "@/lib/constants";
-import { getAccessToken } from "./client";
+import { authFetch } from "./client";
 
 export interface ImportResult {
   persons_created: number;
@@ -11,7 +10,8 @@ export interface ImportResult {
 
 export interface ImportProgress {
   phase: "parsing" | "persons" | "relationships" | "done"
-    | "validating" | "tags" | "stories" | "media";
+    | "validating" | "tags" | "stories" | "media" | "error";
+  detail?: string;
   current?: number;
   total?: number;
   persons_created?: number;
@@ -48,16 +48,7 @@ export async function importGedcomStreaming(
   const form = new FormData();
   form.append("file", file);
 
-  const headers: Record<string, string> = {};
-  const token = getAccessToken();
-  if (token) headers["Authorization"] = `Bearer ${token}`;
-
-  const resp = await fetch(`${API_PREFIX}/trees/${treeId}/import/gedcom`, {
-    method: "POST",
-    body: form,
-    headers,
-    credentials: "include",
-  });
+  const resp = await authFetch(`/trees/${treeId}/import/gedcom`, { method: "POST", body: form });
 
   if (!resp.ok) {
     let detail = "Import failed";
@@ -79,6 +70,7 @@ export async function importGedcomStreaming(
     for (const line of lines) {
       if (!line.trim()) continue;
       const event: ImportProgress = JSON.parse(line);
+      if (event.phase === "error") throw new Error(event.detail ?? "Import failed");
       onProgress(event);
       if (event.phase === "done") {
         finalResult = {
@@ -109,16 +101,7 @@ export async function importZipStreaming(
   form.append("file", file);
   if (treeName?.trim()) form.append("tree_name", treeName.trim());
 
-  const headers: Record<string, string> = {};
-  const token = getAccessToken();
-  if (token) headers["Authorization"] = `Bearer ${token}`;
-
-  const resp = await fetch(`${API_PREFIX}/import/zip`, {
-    method: "POST",
-    body: form,
-    headers,
-    credentials: "include",
-  });
+  const resp = await authFetch("/import/zip", { method: "POST", body: form });
 
   if (!resp.ok) {
     let detail = "Restore failed";
@@ -140,6 +123,7 @@ export async function importZipStreaming(
     for (const line of lines) {
       if (!line.trim()) continue;
       const event: ImportProgress = JSON.parse(line);
+      if (event.phase === "error") throw new Error(event.detail ?? "Import failed");
       onProgress(event);
       if (event.phase === "done" && event.tree_slug) {
         finalResult = {

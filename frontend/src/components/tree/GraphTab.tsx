@@ -22,6 +22,31 @@ import { loadGraphSettings, saveGraphSettings, getResolvedStyle, getResolvedLayo
 
 // ─── Data transformer ────────────────────────────────────────────────────────
 
+/** family-chart never terminates if someone is their own ancestor, so drop the links that close a loop. */
+function breakParentCycles(parentOf: Map<string, Set<string>>, childOf: Map<string, Set<string>>) {
+  const done = new Set<string>();
+  for (const start of [...parentOf.keys()]) {
+    if (done.has(start)) continue;
+    const path = new Set([start]);
+    const stack = [{ id: start, parents: [...(parentOf.get(start) ?? [])] }];
+    while (stack.length > 0) {
+      const { id, parents } = stack[stack.length - 1];
+      const parent = parents.pop();
+      if (parent === undefined) {
+        stack.pop();
+        path.delete(id);
+        done.add(id);
+      } else if (path.has(parent)) {
+        parentOf.get(id)?.delete(parent);
+        childOf.get(parent)?.delete(id);
+      } else if (!done.has(parent)) {
+        path.add(parent);
+        stack.push({ id: parent, parents: [...(parentOf.get(parent) ?? [])] });
+      }
+    }
+  }
+}
+
 function indexRelationships(relationships: Relationship[]) {
   const parentOf = new Map<string, Set<string>>();
   const childOf = new Map<string, Set<string>>();
@@ -48,6 +73,7 @@ function indexRelationships(relationships: Relationship[]) {
     }
   }
 
+  breakParentCycles(parentOf, childOf);
   return { parentOf, childOf, spouseOf };
 }
 

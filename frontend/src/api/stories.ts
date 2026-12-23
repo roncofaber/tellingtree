@@ -47,10 +47,10 @@ export function updateStory(
   storyId: string,
   data: {
     title?: string;
-    content?: string;
-    event_date?: string;
-    event_end_date?: string;
-    event_location?: string;
+    content?: string | null;
+    event_date?: string | null;
+    event_end_date?: string | null;
+    event_location?: string | null;
     person_ids?: string[];
   }
 ) {

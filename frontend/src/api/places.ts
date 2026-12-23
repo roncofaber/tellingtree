@@ -1,4 +1,4 @@
-import { apiClient } from "./client";
+import { apiClient, authFetch } from "./client";
 import type { Place } from "@/types/place";
 
 export function searchPlaces(q: string): Promise<Place[]> {
@@ -58,17 +58,7 @@ export async function batchGeocode(
   treeId: string,
   onProgress: (event: BatchGeocodeEvent) => void,
 ): Promise<void> {
-  const { getAccessToken } = await import("./client");
-  const { API_PREFIX } = await import("@/lib/constants");
-  const headers: Record<string, string> = {};
-  const token = getAccessToken();
-  if (token) headers["Authorization"] = `Bearer ${token}`;
-
-  const resp = await fetch(`${API_PREFIX}/trees/${treeId}/places/geocode-all`, {
-    method: "POST",
-    headers,
-    credentials: "include",
-  });
+  const resp = await authFetch(`/trees/${treeId}/places/geocode-all`, { method: "POST" });
 
   if (!resp.ok) throw new Error("Batch geocode failed");
 

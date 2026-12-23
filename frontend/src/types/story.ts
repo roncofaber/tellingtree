@@ -6,7 +6,7 @@ export interface Story {
   event_date: string | null;
   event_end_date: string | null;
   event_location: string | null;
-  author_id: string;
+  author_id: string | null;
   deleted_at: string | null;
   created_at: string;
   updated_at: string;

@@ -12,11 +12,16 @@ export function AuthImage({ treeId, mediaId, alt, className }: Props) {
   const [src, setSrc] = useState<string | null>(null);
 
   useEffect(() => {
+    let cancelled = false;
     let url: string | null = null;
     fetchMediaBlob(treeId, mediaId)
-      .then(u => { url = u; setSrc(u); })
-      .catch(() => setSrc(null));
-    return () => { if (url) URL.revokeObjectURL(url); };
+      .then(u => {
+        if (cancelled) { URL.revokeObjectURL(u); return; }
+        url = u;
+        setSrc(u);
+      })
+      .catch(() => { if (!cancelled) setSrc(null); });
+    return () => { cancelled = true; if (url) URL.revokeObjectURL(url); };
   }, [treeId, mediaId]);
 
   if (!src) return <div className={className} />;

@@ -34,5 +34,5 @@ export interface PaginatedResponse<T> {
 }
 
 export interface ApiError {
-  detail: string | { code?: string; message?: string };
+  detail: string | { code?: string; message?: string } | { msg: string }[];
 }

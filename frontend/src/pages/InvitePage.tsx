@@ -1,8 +1,9 @@
 import { useState } from "react";
 import { useParams, useNavigate } from "react-router-dom";
-import { useQuery } from "@tanstack/react-query";
+import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { toast } from "sonner";
 import { getInviteInfo, acceptInvite } from "@/api/invites";
+import { queryKeys } from "@/lib/queryKeys";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
@@ -11,6 +12,7 @@ import { LoadingSpinner } from "@/components/common/LoadingSpinner";
 export function InvitePage() {
   const { token } = useParams<{ token: string }>();
   const navigate = useNavigate();
+  const queryClient = useQueryClient();
   const [accepting, setAccepting] = useState(false);
 
   const { data: info, isLoading, error } = useQuery({
@@ -36,6 +38,7 @@ export function InvitePage() {
     setAccepting(true);
     try {
       await acceptInvite(token!);
+      queryClient.invalidateQueries({ queryKey: queryKeys.trees.all() });
       toast.success(`Joined "${info.tree_name}" as ${info.role}`);
       navigate("/dashboard");
     } catch (e) {

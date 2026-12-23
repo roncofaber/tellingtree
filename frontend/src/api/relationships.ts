@@ -34,8 +34,8 @@ export function updateRelationship(
   relId: string,
   data: {
     relationship_type?: string;
-    start_date?: string;
-    end_date?: string;
+    start_date?: string | null;
+    end_date?: string | null;
     notes?: string;
   }
 ) {

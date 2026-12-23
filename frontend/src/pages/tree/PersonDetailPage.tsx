@@ -196,7 +196,7 @@ export function PersonDetailPage() {
 
   const { data: stories } = useQuery({
     queryKey: [...queryKeys.stories.all(treeId!), "person", personId],
-    queryFn:  () => listStories(treeId!, { person_id: personId }),
+    queryFn:  () => listStories(treeId!, { person_id: personId, limit: 10000 }),
     enabled:  !!treeId && !!personId,
   });
 
@@ -247,13 +247,14 @@ export function PersonDetailPage() {
   };
 
   const updateRelMut = useMutation({
-    mutationFn: () => updateRelationship(treeId!, editingRel!.id, { relationship_type: relType, start_date: relStart||undefined, end_date: relEnd||undefined }),
+    mutationFn: () => updateRelationship(treeId!, editingRel!.id, { relationship_type: relType, start_date: relStart||null, end_date: relEnd||null }),
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: queryKeys.relationships.forPerson(treeId!, personId!) });
       queryClient.invalidateQueries({ queryKey: queryKeys.relationships.all(treeId!) });
       toast.success("Relationship updated");
       setEditingRel(null);
     },
+    onError: (e) => { toast.error(e instanceof Error ? e.message : "Failed to update relationship"); },
   });
 
   const deleteRelMut = useMutation({
@@ -263,6 +264,7 @@ export function PersonDetailPage() {
       queryClient.invalidateQueries({ queryKey: queryKeys.relationships.all(treeId!) });
       toast.success("Relationship deleted");
     },
+    onError: (e) => { toast.error(e instanceof Error ? e.message : "Failed to delete relationship"); },
   });
 
   const updateMut = useMutation({
@@ -293,6 +295,7 @@ export function PersonDetailPage() {
       toast.success("Person deleted");
       navigate(base);
     },
+    onError: (e) => { toast.error(e instanceof Error ? e.message : "Failed to delete person"); },
   });
 
   const mergeMut = useMutation({
@@ -331,12 +334,14 @@ export function PersonDetailPage() {
   const [profilePicUrl, setProfilePicUrl] = useState<string | null>(null);
   useEffect(() => {
     if (!person?.profile_picture_id || !treeId) { setProfilePicUrl(null); return; }
+    let cancelled = false;
     let revoke: string | null = null;
     fetchMediaBlob(treeId, person.profile_picture_id).then(url => {
+      if (cancelled) { URL.revokeObjectURL(url); return; }
       revoke = url;
       setProfilePicUrl(url);
-    }).catch(() => setProfilePicUrl(null));
-    return () => { if (revoke) URL.revokeObjectURL(revoke); };
+    }).catch(() => { if (!cancelled) setProfilePicUrl(null); });
+    return () => { cancelled = true; if (revoke) URL.revokeObjectURL(revoke); };
   }, [person?.profile_picture_id, treeId]);
 
   if (isLoading) return <LoadingSpinner />;

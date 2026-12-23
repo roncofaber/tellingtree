@@ -1,4 +1,4 @@
-import { BrowserRouter, Routes, Route, Navigate } from "react-router-dom";
+import { BrowserRouter, Routes, Route, Navigate, useParams } from "react-router-dom";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { AuthProvider } from "@/contexts/AuthContext";
 import { ErrorBoundary } from "@/components/common/ErrorBoundary";
@@ -21,6 +21,22 @@ import { NotificationsPage } from "@/pages/NotificationsPage";
 const queryClient = new QueryClient({
   defaultOptions: { queries: { staleTime: 5 * 60 * 1000, retry: 1 } },
 });
+
+// Keyed by record, so edit state never carries over from one record to the next
+function PersonRoute() {
+  const { personId } = useParams();
+  return <PersonDetailPage key={personId} />;
+}
+
+function StoryRoute() {
+  const { storyId } = useParams();
+  return <StoryDetailPage key={storyId} />;
+}
+
+function TreeManageRoute() {
+  const { treeSlug } = useParams();
+  return <TreeManagePage key={treeSlug} />;
+}
 
 function App() {
   return (
@@ -48,11 +64,11 @@ function App() {
               <Route path="/trees/:treeSlug/media" element={<TreeDetailPage />} />
 
               {/* Tree settings / management */}
-              <Route path="/trees/:treeSlug/manage" element={<TreeManagePage />} />
+              <Route path="/trees/:treeSlug/manage" element={<TreeManageRoute />} />
 
               {/* Detail pages */}
-              <Route path="/trees/:treeSlug/people/:personId" element={<PersonDetailPage />} />
-              <Route path="/trees/:treeSlug/stories/:storyId"  element={<StoryDetailPage />} />
+              <Route path="/trees/:treeSlug/people/:personId" element={<PersonRoute />} />
+              <Route path="/trees/:treeSlug/stories/:storyId"  element={<StoryRoute />} />
 
               <Route path="/settings"       element={<SettingsPage />} />
               <Route path="/admin"          element={<AdminPage />} />

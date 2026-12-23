@@ -20,12 +20,17 @@ export function UserAvatar({
 
   useEffect(() => {
     if (!hasAvatar) { setSrc(null); setFailed(false); return; }
+    let cancelled = false;
     let url: string | null = null;
     setFailed(false);
     fetchAvatarBlob(userId)
-      .then(u => { url = u; setSrc(u); })
-      .catch(() => { setSrc(null); setFailed(true); });
-    return () => { if (url) URL.revokeObjectURL(url); };
+      .then(u => {
+        if (cancelled) { URL.revokeObjectURL(u); return; }
+        url = u;
+        setSrc(u);
+      })
+      .catch(() => { if (!cancelled) { setSrc(null); setFailed(true); } });
+    return () => { cancelled = true; if (url) URL.revokeObjectURL(url); };
   }, [userId, hasAvatar, cacheBust]);
 
   const dimensions = { width: size, height: size };
