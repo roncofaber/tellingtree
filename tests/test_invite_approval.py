@@ -165,14 +165,18 @@ def test_validate_invite_endpoint(client, registered_user, make_invite, db):
     from app.models.registration_invite import RegistrationInvite
 
     valid_token = make_invite(email="x@example.com")
-    response = client.get(f"/api/v1/auth/registration-invites/{valid_token}/validate")
+    response = client.post(
+        "/api/v1/auth/registration-invites/validate", json={"token": valid_token}
+    )
     assert response.status_code == 200
     body = response.json()
     assert body["valid"] is True
     assert body["email"] == "x@example.com"
 
     # Unknown token
-    response = client.get("/api/v1/auth/registration-invites/nope/validate")
+    response = client.post(
+        "/api/v1/auth/registration-invites/validate", json={"token": "nope"}
+    )
     assert response.json() == {
         "valid": False,
         "email": None,
@@ -189,7 +193,9 @@ def test_validate_invite_endpoint(client, registered_user, make_invite, db):
     )
     invite.expires_at = datetime.now(UTC) - timedelta(hours=1)
     db.commit()
-    response = client.get(f"/api/v1/auth/registration-invites/{expired_token}/validate")
+    response = client.post(
+        "/api/v1/auth/registration-invites/validate", json={"token": expired_token}
+    )
     body = response.json()
     assert body["valid"] is False
     assert body["expired"] is True

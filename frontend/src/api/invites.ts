@@ -18,9 +18,9 @@ export function revokeInvite(treeId: string, inviteId: string): Promise<void> {
 }
 
 export function getInviteInfo(token: string): Promise<InviteInfo> {
-  return apiClient.get<InviteInfo>(`/invite/${token}`);
+  return apiClient.post<InviteInfo>("/invite/info", { token });
 }
 
 export function acceptInvite(token: string): Promise<void> {
-  return apiClient.post<void>(`/invite/${token}/accept`);
+  return apiClient.post<void>("/invite/accept", { token });
 }

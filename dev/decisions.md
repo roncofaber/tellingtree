@@ -314,6 +314,18 @@ This document tracks key design decisions and user suggestions for the project.
 **Decision**: Pages use `Page` in one of two widths with a `PageTitle`; cards with a title use `SectionCard`; edit forms use `EditBar`, with Cancel and Save at the top; empty lists and texts use `EmptyState`. Buttons have the default height on pages and in forms, and `sm` inside cards and tables. Groups inside a card use the `group-heading` class.
 **Rationale**: Each screen had its own sizes, spacing and wording for these. Cards draw a border instead of a ring, which scrolling containers cut off at the sides.
 
+### Known devices are not locked out by others
+**Decision**: A successful login sets a signed `known_device` cookie for 180 days. Failed logins with that cookie are counted for the device, all others for the username. The cookie gives no access.
+**Rationale**: Anyone could lock an account by entering wrong passwords for its username. Counting per address instead would let a distributed attack through. This follows the device cookies described by OWASP.
+
+### Tokens are sent in the body, not in the URL
+**Decision**: The endpoints that check or accept an invite are `POST` with the token in the body. Page links still contain it.
+**Rationale**: The API logs the address of every request, and Caddy that of failed ones, so invite tokens ended up in log files.
+
+### Expired sessions are deleted at login
+**Decision**: Each login deletes the refresh sessions that were last used longer ago than the lifetime of a refresh token.
+**Rationale**: Their tokens no longer work, and this needs no scheduled job.
+
 ## User Suggestions
 
 - (2026-12-23) Tackle performance, shared UI, consistency and industry standards together. Breaking changes are fine at this stage.

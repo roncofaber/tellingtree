@@ -21,17 +21,17 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
-    "/api/v1/auth/registration-invites/{token}/validate": {
+    "/api/v1/auth/registration-invites/validate": {
         parameters: {
             query?: never;
             header?: never;
             path?: never;
             cookie?: never;
         };
-        /** Validate Registration Invite */
-        get: operations["validate_registration_invite_api_v1_auth_registration_invites__token__validate_get"];
+        get?: never;
         put?: never;
-        post?: never;
+        /** Validate Registration Invite */
+        post: operations["validate_registration_invite_api_v1_auth_registration_invites_validate_post"];
         delete?: never;
         options?: never;
         head?: never;
@@ -1009,24 +1009,24 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
-    "/api/v1/invite/{token}": {
+    "/api/v1/invite/info": {
         parameters: {
             query?: never;
             header?: never;
             path?: never;
             cookie?: never;
         };
-        /** Get Invite Info */
-        get: operations["get_invite_info_api_v1_invite__token__get"];
+        get?: never;
         put?: never;
-        post?: never;
+        /** Get Invite Info */
+        post: operations["get_invite_info_api_v1_invite_info_post"];
         delete?: never;
         options?: never;
         head?: never;
         patch?: never;
         trace?: never;
     };
-    "/api/v1/invite/{token}/accept": {
+    "/api/v1/invite/accept": {
         parameters: {
             query?: never;
             header?: never;
@@ -1036,7 +1036,7 @@ export interface paths {
         get?: never;
         put?: never;
         /** Accept Invite */
-        post: operations["accept_invite_api_v1_invite__token__accept_post"];
+        post: operations["accept_invite_api_v1_invite_accept_post"];
         delete?: never;
         options?: never;
         head?: never;
@@ -1617,6 +1617,14 @@ export interface components {
              * Format: date-time
              */
             created_at: string;
+        };
+        /**
+         * InviteToken
+         * @description Sent in the body, because servers and proxies log URLs.
+         */
+        InviteToken: {
+            /** Token */
+            token: string;
         };
         /** LoginRequest */
         LoginRequest: {
@@ -2698,16 +2706,18 @@ export interface operations {
             };
         };
     };
-    validate_registration_invite_api_v1_auth_registration_invites__token__validate_get: {
+    validate_registration_invite_api_v1_auth_registration_invites_validate_post: {
         parameters: {
             query?: never;
             header?: never;
-            path: {
-                token: string;
-            };
+            path?: never;
             cookie?: never;
         };
-        requestBody?: never;
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["InviteToken"];
+            };
+        };
         responses: {
             /** @description Successful Response */
             200: {
@@ -5278,16 +5288,18 @@ export interface operations {
             };
         };
     };
-    get_invite_info_api_v1_invite__token__get: {
+    get_invite_info_api_v1_invite_info_post: {
         parameters: {
             query?: never;
             header?: never;
-            path: {
-                token: string;
-            };
+            path?: never;
             cookie?: never;
         };
-        requestBody?: never;
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["InviteToken"];
+            };
+        };
         responses: {
             /** @description Successful Response */
             200: {
@@ -5309,16 +5321,18 @@ export interface operations {
             };
         };
     };
-    accept_invite_api_v1_invite__token__accept_post: {
+    accept_invite_api_v1_invite_accept_post: {
         parameters: {
             query?: never;
             header?: never;
-            path: {
-                token: string;
-            };
+            path?: never;
             cookie?: never;
         };
-        requestBody?: never;
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["InviteToken"];
+            };
+        };
         responses: {
             /** @description Successful Response */
             204: {

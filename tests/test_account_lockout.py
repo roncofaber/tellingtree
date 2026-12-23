@@ -1,6 +1,6 @@
 """Per-account lockout after repeated failed logins."""
 
-from app.core.rate_limit import account_lockout
+from app.core.rate_limit import account_lockout, auth_rate_limiter
 
 
 def _login(client, username, password):
@@ -55,3 +55,27 @@ def test_username_normalization(client, registered_user):
     # Same account, lowercase — should be locked.
     resp = _login(client, "testuser", "testpassword123")
     assert resp.status_code == 400
+
+
+def test_known_device_is_not_locked_out_by_others(client, registered_user):
+    assert _login(client, "testuser", "testpassword123").status_code == 200
+    device = client.cookies.get("known_device")
+    client.cookies.clear()
+    auth_rate_limiter._requests.clear()
+
+    for _ in range(account_lockout._max_failures):
+        _login(client, "testuser", "wrong")
+    assert _login(client, "testuser", "testpassword123").status_code == 400
+
+    client.cookies.set("known_device", device)
+    assert _login(client, "testuser", "testpassword123").status_code == 200
+
+
+def test_known_device_has_its_own_limit_for_its_own_user(client, registered_user):
+    assert _login(client, "testuser", "testpassword123").status_code == 200
+
+    for username in ("testuser", "someone-else"):
+        auth_rate_limiter._requests.clear()
+        for _ in range(account_lockout._max_failures):
+            assert _login(client, username, "wrong").status_code == 401
+        assert _login(client, username, "wrong").status_code == 400

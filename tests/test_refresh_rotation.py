@@ -4,6 +4,11 @@ The test client persists cookies across requests, so each test clears the cookie
 jar before the request whose payload it wants to control via the JSON body.
 """
 
+from datetime import UTC, datetime, timedelta
+
+from app.config import settings
+from app.models.refresh_session import RefreshSession
+
 
 def _login(client, username, password):
     return client.post(
@@ -77,3 +82,16 @@ def test_password_change_invalidates_all_sessions(client, registered_user):
 
     # Old refresh token must now fail.
     assert _refresh_via_body(client, login["refresh_token"]).status_code == 401
+
+
+def test_login_removes_expired_sessions(client, db, registered_user):
+    _login(client, "testuser", "testpassword123")
+    lifetime = timedelta(minutes=settings.jwt_refresh_token_expire_minutes)
+    db.query(RefreshSession).update(
+        {"last_used_at": datetime.now(UTC) - lifetime - timedelta(minutes=1)}
+    )
+    db.commit()
+
+    _login(client, "testuser", "testpassword123")
+    _login(client, "testuser", "testpassword123")
+    assert db.query(RefreshSession).count() == 2

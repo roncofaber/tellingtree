@@ -89,6 +89,7 @@ The graph tab accepts `?root=<personId>` to center on a specific person.
 
 - **CORS**: Configurable allowed origins via `CORS_ORIGINS` env var
 - **Rate limiting**: 10 req/min per IP on auth endpoints (in-memory, `app/core/rate_limit.py`)
+- **Account lockout**: 8 failed logins in 15 minutes lock a username for 15 minutes; browsers that signed in before are counted apart (`known_device` cookie)
 - **JWT tokens**: 30min access + 7-day refresh; production startup rejects default secrets
 - **Password hashing**: bcrypt with timing-safe login (dummy hash on unknown users)
 - **RBAC**: Tree-level roles (viewer/editor/admin) enforced on every mutation endpoint

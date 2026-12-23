@@ -19,6 +19,7 @@ from app.core.errors import BadRequestError, ConflictError, UnauthorizedError
 from app.core.rate_limit import account_lockout, auth_rate_limiter
 from app.core.security import (
     create_access_token,
+    create_device_token,
     create_refresh_token,
     decode_token,
     hash_password,
@@ -29,7 +30,7 @@ from app.models.password_reset import PasswordResetToken
 from app.models.refresh_session import RefreshSession
 from app.models.registration_invite import RegistrationInvite
 from app.models.user import User
-from app.schemas.registration_invite import RegistrationInvitePublic
+from app.schemas.registration_invite import InviteToken, RegistrationInvitePublic
 from app.schemas.user import (
     LoginRequest,
     PasswordChange,
@@ -44,6 +45,10 @@ from app.services.notifications import notify_superadmins
 
 def _new_session(db: Session, user: User) -> str:
     """Create a new refresh session for the user; returns its jti."""
+    lifetime = timedelta(minutes=settings.jwt_refresh_token_expire_minutes)
+    db.query(RefreshSession).filter(
+        RefreshSession.last_used_at < datetime.now(UTC) - lifetime
+    ).delete()
     jti = secrets.token_urlsafe(32)
     db.add(RefreshSession(user_id=user.id, jti=jti))
     db.commit()
@@ -72,16 +77,36 @@ _OLD_COOKIE_PATH = "/api/v1/auth/refresh"
 _COOKIE_MAX_AGE = 7 * 24 * 60 * 60  # 7 days, same as refresh token lifetime
 
 
-def _set_refresh_cookie(response: Response, refresh_token: str) -> None:
+_DEVICE_COOKIE = "known_device"
+_DEVICE_MAX_AGE = 180 * 24 * 60 * 60
+
+
+def _set_cookie(response: Response, key: str, value: str, max_age: int) -> None:
     response.set_cookie(
-        key=_REFRESH_COOKIE,
-        value=refresh_token,
+        key=key,
+        value=value,
         httponly=True,
         secure=settings.environment == "production",
         samesite="lax",
-        max_age=_COOKIE_MAX_AGE,
+        max_age=max_age,
         path=_COOKIE_PATH,
     )
+
+
+def _set_refresh_cookie(response: Response, refresh_token: str) -> None:
+    _set_cookie(response, _REFRESH_COOKIE, refresh_token, _COOKIE_MAX_AGE)
+
+
+def _lockout_key(request: Request, username: str) -> str:
+    """Known devices have their own count, so that failed logins elsewhere do not lock them out."""
+    payload = decode_token(request.cookies.get(_DEVICE_COOKIE, ""))
+    if (
+        payload
+        and payload.get("type") == "device"
+        and payload["sub"] == username.strip().lower()
+    ):
+        return f"device:{payload['jti']}"
+    return username
 
 
 def _clear_refresh_cookie(response: Response) -> None:
@@ -89,12 +114,12 @@ def _clear_refresh_cookie(response: Response) -> None:
         response.delete_cookie(key=_REFRESH_COOKIE, path=path)
 
 
-@router.get(
-    "/registration-invites/{token}/validate", response_model=RegistrationInvitePublic
-)
-def validate_registration_invite(token: str, db: Session = Depends(get_db)):
+@router.post("/registration-invites/validate", response_model=RegistrationInvitePublic)
+def validate_registration_invite(data: InviteToken, db: Session = Depends(get_db)):
     invite = (
-        db.query(RegistrationInvite).filter(RegistrationInvite.token == token).first()
+        db.query(RegistrationInvite)
+        .filter(RegistrationInvite.token == data.token)
+        .first()
     )
     if invite is None:
         return RegistrationInvitePublic(valid=False)
@@ -174,28 +199,33 @@ def login(
     auth_rate_limiter.check(request)
     # Account lockout is checked BEFORE looking up the user so that a locked
     # nonexistent username gets the same response — no enumeration help.
-    account_lockout.check_locked(data.username)
+    lockout_key = _lockout_key(request, data.username)
+    account_lockout.check_locked(lockout_key)
 
     user = db.query(User).filter(User.username == data.username).first()
     if user is None:
         verify_password(data.password, _DUMMY_HASH)
-        account_lockout.record_failure(data.username)
+        account_lockout.record_failure(lockout_key)
         raise UnauthorizedError("Invalid username or password")
     if not verify_password(data.password, user.password_hash):
-        account_lockout.record_failure(data.username)
+        account_lockout.record_failure(lockout_key)
         raise UnauthorizedError("Invalid username or password")
     if not user.is_active:
         raise UnauthorizedError("Account is deactivated")
     if not user.is_approved:
         raise _pending_approval_error()
 
-    account_lockout.record_success(data.username)
+    account_lockout.record_success(lockout_key)
 
     jti = _new_session(db, user)
     access_token = create_access_token(str(user.id), user.token_version)
     refresh_token = create_refresh_token(str(user.id), user.token_version, jti=jti)
 
     _set_refresh_cookie(response, refresh_token)
+    device_token = create_device_token(
+        user.username.lower(), secrets.token_urlsafe(16), _DEVICE_MAX_AGE
+    )
+    _set_cookie(response, _DEVICE_COOKIE, device_token, _DEVICE_MAX_AGE)
 
     return Token(access_token=access_token, refresh_token=refresh_token)
 

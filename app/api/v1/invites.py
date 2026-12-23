@@ -13,6 +13,7 @@ from app.models.invite import TreeInvite
 from app.models.tree import TreeMember
 from app.models.user import User
 from app.schemas.common import ResponseModel
+from app.schemas.registration_invite import InviteToken
 from app.schemas.tree import MemberRole
 from app.services.permission import check_tree_access
 
@@ -102,13 +103,13 @@ def revoke_invite(
     db.commit()
 
 
-@router.get("/invite/{token}", response_model=InviteInfo)
+@router.post("/invite/info", response_model=InviteInfo)
 def get_invite_info(
-    token: str,
+    data: InviteToken,
     current_user: User = Depends(get_current_user),
     db: Session = Depends(get_db),
 ):
-    invite = db.query(TreeInvite).filter(TreeInvite.token == token).first()
+    invite = db.query(TreeInvite).filter(TreeInvite.token == data.token).first()
     if not invite:
         raise NotFoundError("Invite not found or expired")
     if invite.used_at is not None:
@@ -133,13 +134,13 @@ def get_invite_info(
     )
 
 
-@router.post("/invite/{token}/accept", status_code=204)
+@router.post("/invite/accept", status_code=204)
 def accept_invite(
-    token: str,
+    data: InviteToken,
     current_user: User = Depends(get_current_user),
     db: Session = Depends(get_db),
 ):
-    invite = db.query(TreeInvite).filter(TreeInvite.token == token).first()
+    invite = db.query(TreeInvite).filter(TreeInvite.token == data.token).first()
     if not invite:
         raise NotFoundError("Invite not found or expired")
     if invite.used_at is not None:

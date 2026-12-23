@@ -44,6 +44,15 @@ def create_refresh_token(subject: str, token_version: int = 0, jti: str = "") ->
     )
 
 
+def create_device_token(username: str, jti: str, max_age: int) -> str:
+    """Marks a browser on which this username has signed in. It gives no access."""
+    expire = datetime.now(UTC) + timedelta(seconds=max_age)
+    payload = {"sub": username, "exp": expire, "type": "device", "jti": jti}
+    return jwt.encode(
+        payload, settings.jwt_secret_key, algorithm=settings.jwt_algorithm
+    )
+
+
 def decode_token(token: str) -> dict | None:
     try:
         payload = jwt.decode(

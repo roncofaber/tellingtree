@@ -34,6 +34,19 @@ docker compose up
   docker compose exec app alembic upgrade head
   ```
 
+### Production with Docker
+
+`docker-compose.prod.yml` runs PostgreSQL, the API, Caddy with the built web app, and a Cloudflare tunnel that provides HTTPS.
+
+```bash
+cp .env.production.example .env.production
+# Set the passwords, your domain and the tunnel token
+
+docker compose --env-file .env.production -f docker-compose.prod.yml up -d --build
+```
+
+Migrations run when the API starts. Sign-in needs HTTPS, because the session cookie is only sent over a secure connection.
+
 ### Option B: Manual setup
 
 **Prerequisites:** Python 3.11+, Node.js 20+, PostgreSQL 16
