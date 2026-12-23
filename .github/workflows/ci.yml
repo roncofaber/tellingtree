@@ -83,3 +83,19 @@ jobs:
           name: playwright-traces
           path: frontend/node_modules/.e2e/results
           include-hidden-files: true
+
+  production-stack:
+    runs-on: ubuntu-latest
+    env:
+      COMPOSE_FILE: docker-compose.prod.yml
+      COMPOSE_ENV_FILES: .env.production
+    steps:
+      - uses: actions/checkout@v7
+      - run: sed "s/CHANGE_ME/$(openssl rand -hex 32)/" .env.production.example > .env.production
+      - run: docker compose up -d --build db app proxy
+      - name: The web app and the API answer
+        run: |
+          curl --fail --silent --show-error --retry 20 --retry-delay 2 --retry-all-errors http://localhost/api/v1/health
+          curl --fail --silent --show-error http://localhost/ | grep 'id="root"'
+      - if: failure()
+        run: docker compose logs

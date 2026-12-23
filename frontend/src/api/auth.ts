@@ -8,7 +8,7 @@ export function register(data: Schemas["UserCreate"]) {
 export type InviteValidation = Schemas["RegistrationInvitePublic"];
 
 export function validateRegistrationInvite(token: string) {
-  return apiClient.get<InviteValidation>(`/auth/registration-invites/${token}/validate`);
+  return apiClient.post<InviteValidation>("/auth/registration-invites/validate", { token });
 }
 
 export function login(data: Schemas["LoginRequest"]) {

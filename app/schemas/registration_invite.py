@@ -24,6 +24,12 @@ class RegistrationInviteResponse(ResponseModel):
     created_by: uuid.UUID | None
 
 
+class InviteToken(BaseModel):
+    """Sent in the body, because servers and proxies log URLs."""
+
+    token: str
+
+
 class RegistrationInvitePublic(ResponseModel):
     """Returned by the public token-validation endpoint — no PII beyond email lock."""
 

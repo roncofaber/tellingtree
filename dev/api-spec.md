@@ -12,6 +12,7 @@ All endpoints return JSON. Protected endpoints require `Authorization: Bearer <t
 | POST | /auth/login | No | Get JWT access + refresh tokens |
 | POST | /auth/refresh | Yes (refresh) | Get new access token |
 | POST | /auth/logout | No | Clear refresh cookie |
+| POST | /auth/registration-invites/validate | No | Check a registration invite; the token is in the body |
 
 ## Users
 
@@ -196,5 +197,5 @@ Audit entries are created automatically for person create/update/delete actions.
 | POST | /trees/:tree_id/invites | Yes | admin+ | Create an invite link (role, expiry in days) |
 | GET | /trees/:tree_id/invites | Yes | admin+ | List active (unused, unexpired) invites |
 | DELETE | /trees/:tree_id/invites/:id | Yes | admin+ | Revoke an invite |
-| GET | /invite/:token | Yes | any | Get invite info (tree name, role, expiry) |
-| POST | /invite/:token/accept | Yes | any | Accept invite and join the tree |
+| POST | /invite/info | Yes | any | Get invite info (tree name, role, expiry); the token is in the body |
+| POST | /invite/accept | Yes | any | Accept invite and join the tree; the token is in the body |

@@ -52,7 +52,7 @@ class RateLimiter:
 
 
 class AccountLockout:
-    """Per-account failed-login tracker. Survives only in process memory."""
+    """Failed-login tracker, per username or known device. Kept in process memory."""
 
     def __init__(self, max_failures: int, window_seconds: int, lockout_seconds: int):
         self._max_failures = max_failures
@@ -106,7 +106,7 @@ avatar_rate_limiter = RateLimiter(max_requests=120, window_seconds=60)
 
 # Per-account lockout: 8 failed attempts within 15 minutes locks the account
 # for 15 minutes. Defends against credential-stuffing across multiple IPs that
-# bypasses the IP-based rate limit.
+# bypasses the IP-based rate limit. Known devices are counted apart (see login).
 account_lockout = AccountLockout(
     max_failures=8,
     window_seconds=15 * 60,
