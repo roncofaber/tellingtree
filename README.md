@@ -110,7 +110,7 @@ Copy `.env.example` to `.env` and adjust:
 uv run pytest tests/ -v
 ```
 
-Tests use in-memory SQLite — no PostgreSQL needed. 78 tests covering persons, relationships, places, GEDCOM import, and more.
+Tests use in-memory SQLite — no PostgreSQL needed. Tests cover persons, relationships, places, GEDCOM import, and more.
 
 ---
 
@@ -200,7 +200,7 @@ frontend/
     lib/          Utilities (date formatting, graph settings, query keys)
     types/        TypeScript interfaces
 
-tests/            pytest suite (78 tests, uses in-memory SQLite)
+tests/            pytest suite (uses in-memory SQLite)
 dev/              Architecture docs, API spec, data model, design decisions log
 alembic/          Database migration scripts
 ```

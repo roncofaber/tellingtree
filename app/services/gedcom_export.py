@@ -6,6 +6,7 @@ from datetime import date
 
 from sqlalchemy.orm import Session
 
+from app.core.date_precision import effective_precision
 from app.models.media import Media
 from app.models.person import Person
 from app.models.relationship import Relationship
@@ -20,32 +21,33 @@ _MONTH_NAMES = {
 }
 
 
-def _format_date(d: date | None, qualifier: str | None = None, d2: date | None = None) -> str | None:
-    if d is None:
-        return None
-    day = d.day
-    month = _MONTH_NAMES.get(d.month, "")
-    year = d.year
-    if qualifier == "year-only":
-        raw = str(year)
-    elif day == 1 and qualifier != "exact":
-        raw = f"{month} {year}"
-    else:
-        raw = f"{day} {month} {year}"
-    if qualifier == "about":
-        return f"ABT {raw}"
-    if qualifier == "before":
-        return f"BEF {raw}"
-    if qualifier == "after":
-        return f"AFT {raw}"
-    if qualifier == "estimated":
-        return f"EST {raw}"
-    if qualifier == "calculated":
-        return f"CAL {raw}"
-    if qualifier == "between" and d2:
-        raw2 = f"{d2.day} {_MONTH_NAMES.get(d2.month, '')} {d2.year}"
-        return f"BET {raw} AND {raw2}"
-    return raw
+_PREFIXES = {"about": "ABT ", "before": "BEF ", "after": "AFT ", "estimated": "EST ", "calculated": "CAL "}
+
+
+def _format_day(value: date, precision: str) -> str:
+    if precision == "year":
+        return f"{value.year:04d}"
+    month = f"{_MONTH_NAMES[value.month]} {value.year:04d}"
+    return month if precision == "month" else f"{value.day} {month}"
+
+
+def _format_date(
+    value: date | None,
+    qualifier: str | None = None,
+    precision: str | None = None,
+    value_2: date | None = None,
+    precision_2: str | None = None,
+    original: str | None = None,
+) -> str | None:
+    if value is None:
+        # A date phrase, or text the importer could not convert
+        return f"({original.strip('()')})" if original else None
+    text = _format_day(value, effective_precision(value, qualifier, precision))
+    if qualifier == "between":
+        if value_2 is None:
+            return f"AFT {text}"
+        return f"BET {text} AND {_format_day(value_2, effective_precision(value_2, qualifier, precision_2))}"
+    return _PREFIXES.get(qualifier or "", "") + text
 
 
 def _lexical_to_text(content_json: str | None) -> str:
@@ -169,7 +171,9 @@ def export_gedcom(db: Session, tree_id: uuid.UUID) -> str:
             "wife": wife_id,
             "children": sorted(children, key=lambda c: person_by_id[c].birth_date or date.min),
             "start_date": couple.start_date if couple else None,
+            "start_date_precision": couple.start_date_precision if couple else None,
             "end_date": couple.end_date if couple else None,
+            "end_date_precision": couple.end_date_precision if couple else None,
             "notes": couple.notes if couple else None,
         })
         for parent_id in parents:
@@ -233,34 +237,45 @@ def export_gedcom(db: Session, tree_id: uuid.UUID) -> str:
         lines.append(f"0 {xref} INDI")
 
         # NAME
-        name_val = f"{p.given_name or ''} /{p.family_name or ''}/"
+        # The main name is the one at birth, a married name follows as a second one
+        birth_surname = p.maiden_name or p.family_name
+        name_val = f"{p.given_name or ''} /{birth_surname or ''}/"
         lines.append(f"1 NAME {name_val.strip()}")
         if p.given_name:
             lines.append(f"2 GIVN {p.given_name}")
-        if p.family_name:
-            lines.append(f"2 SURN {p.family_name}")
+        if birth_surname:
+            lines.append(f"2 SURN {birth_surname}")
         if p.nickname:
             lines.append(f"2 NICK {p.nickname}")
-        if p.maiden_name:
-            lines.append(f"2 _MARNM {p.maiden_name}")
+        if p.maiden_name and p.family_name:
+            married_name = f"{p.given_name or ''} /{p.family_name}/"
+            lines.append(f"1 NAME {married_name.strip()}")
+            lines.append("2 TYPE married")
+            lines.append(f"2 SURN {p.family_name}")
 
         # SEX
         sex = "M" if p.gender == "male" else "F" if p.gender == "female" else "U"
         lines.append(f"1 SEX {sex}")
 
         # BIRT
-        if p.birth_date or p.birth_location:
+        if p.birth_date or p.birth_date_original or p.birth_location:
             lines.append("1 BIRT")
-            bd = _format_date(p.birth_date, p.birth_date_qualifier, p.birth_date_2)
+            bd = _format_date(
+                p.birth_date, p.birth_date_qualifier, p.birth_date_precision,
+                p.birth_date_2, p.birth_date_2_precision, p.birth_date_original,
+            )
             if bd:
                 lines.append(f"2 DATE {bd}")
             if p.birth_location:
                 lines.append(f"2 PLAC {p.birth_location}")
 
         # DEAT
-        if p.death_date or p.death_location or p.is_living is False:
+        if p.death_date or p.death_date_original or p.death_location or p.is_living is False:
             lines.append("1 DEAT")
-            dd = _format_date(p.death_date, p.death_date_qualifier, p.death_date_2)
+            dd = _format_date(
+                p.death_date, p.death_date_qualifier, p.death_date_precision,
+                p.death_date_2, p.death_date_2_precision, p.death_date_original,
+            )
             if dd:
                 lines.append(f"2 DATE {dd}")
             if p.death_location:
@@ -316,12 +331,12 @@ def export_gedcom(db: Session, tree_id: uuid.UUID) -> str:
             lines.append(f"1 WIFE {xref_map.get(fam['wife'], '')}")
         if fam["start_date"]:
             lines.append("1 MARR")
-            md = _format_date(fam["start_date"])
+            md = _format_date(fam["start_date"], precision=fam["start_date_precision"])
             if md:
                 lines.append(f"2 DATE {md}")
         if fam["end_date"]:
             lines.append("1 DIV")
-            dd = _format_date(fam["end_date"])
+            dd = _format_date(fam["end_date"], precision=fam["end_date_precision"])
             if dd:
                 lines.append(f"2 DATE {dd}")
         if fam.get("notes"):

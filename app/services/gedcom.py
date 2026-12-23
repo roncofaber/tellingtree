@@ -13,6 +13,17 @@ from typing import Generator
 
 from convertdate import gregorian
 from ged4py.calendar import CalendarType
+from ged4py.date import (
+    DateValueAbout,
+    DateValueAfter,
+    DateValueBefore,
+    DateValueCalculated,
+    DateValueEstimated,
+    DateValuePeriod,
+    DateValuePhrase,
+    DateValueRange,
+    DateValueSimple,
+)
 from ged4py.parser import guess_codec
 from sqlalchemy.orm import Session
 
@@ -41,7 +52,7 @@ _MONTH_MAP = {
 
 def _calendar_to_date(cal) -> date | None:
     """Convert a ged4py CalendarDate to a Python date. Month/day default to 1."""
-    if cal is None:
+    if cal is None or cal.bc:
         return None
     try:
         if cal.calendar in (CalendarType.FRENCH_R, CalendarType.HEBREW):
@@ -62,55 +73,50 @@ def _calendar_to_date(cal) -> date | None:
         return None
 
 
-def _parse_date(dv) -> tuple[date | None, str | None, date | None, str | None]:
-    """
-    Parse a ged4py DateValue into (date1, qualifier, date2, original_string).
-    date2 is only set for 'between' ranges.
-    """
+@dataclass
+class ParsedDate:
+    date: date | None = None
+    precision: str | None = None
+    qualifier: str | None = None
+    date_2: date | None = None
+    precision_2: str | None = None
+    original: str | None = None
+
+
+def _precision(cal) -> str:
+    return "day" if cal.day else "month" if cal.month else "year"
+
+
+_QUALIFIERS = {
+    DateValueSimple: "exact",
+    DateValueAbout: "about",
+    DateValueBefore: "before",
+    DateValueAfter: "after",
+    DateValueEstimated: "estimated",
+    DateValueCalculated: "calculated",
+}
+
+
+def _parse_date(dv) -> ParsedDate:
+    """Convert a ged4py DateValue. What cannot be converted is kept as the original text."""
     if dv is None:
-        return None, None, None, None
+        return ParsedDate()
+    if isinstance(dv, DateValuePhrase):
+        return ParsedDate(original=dv.phrase)
 
-    original = str(dv) if dv is not None else None
-
-    try:
-        from ged4py.date import (
-            DateValueSimple, DateValueAbout, DateValueBefore, DateValueAfter,
-            DateValueRange, DateValuePeriod,
-            DateValueEstimated, DateValueCalculated, DateValuePhrase,
-        )
-
-        if isinstance(dv, DateValuePhrase):
-            return None, None, None, dv.phrase
-
-        if isinstance(dv, DateValueSimple):
-            cal = dv.date
-            d1 = _calendar_to_date(cal)
-            has_month = bool(cal and cal.month)
-            qual = "year-only" if not has_month else "exact"
-            return d1, qual, None, original
-
-        if isinstance(dv, DateValueAbout):
-            return _calendar_to_date(dv.date), "about", None, original
-
-        if isinstance(dv, DateValueBefore):
-            return _calendar_to_date(dv.date), "before", None, original
-
-        if isinstance(dv, DateValueAfter):
-            return _calendar_to_date(dv.date), "after", None, original
-
-        if isinstance(dv, DateValueEstimated):
-            return _calendar_to_date(dv.date), "estimated", None, original
-
-        if isinstance(dv, DateValueCalculated):
-            return _calendar_to_date(dv.date), "calculated", None, original
-
-        if isinstance(dv, (DateValueRange, DateValuePeriod)):
-            return _calendar_to_date(dv.date1), "between", _calendar_to_date(dv.date2), original
-
-    except Exception:
-        pass
-
-    return None, None, None, original
+    parsed = ParsedDate(original=str(dv))
+    if isinstance(dv, (DateValueRange, DateValuePeriod)):
+        start, end = _calendar_to_date(dv.date1), _calendar_to_date(dv.date2)
+        if start and end:
+            parsed.date, parsed.precision = start, _precision(dv.date1)
+            parsed.date_2, parsed.precision_2 = end, _precision(dv.date2)
+            parsed.qualifier = "between"
+    elif type(dv) in _QUALIFIERS:
+        parsed.date = _calendar_to_date(dv.date)
+        if parsed.date:
+            parsed.precision = _precision(dv.date)
+            parsed.qualifier = _QUALIFIERS[type(dv)]
+    return parsed
 
 
 def _get_date_value(record):
@@ -185,6 +191,7 @@ def import_gedcom_streaming(
         sys.setrecursionlimit(max(prev_limit, 10000))
         try:
             with GedcomReader(tmp_path) as reader:
+                source = reader.header.sub_tag_value("SOUR") if reader.header else None
                 indi_records = list(reader.records0("INDI"))
                 total_indi = len(indi_records)
                 xref_map: dict[str, uuid.UUID] = {}
@@ -192,7 +199,7 @@ def import_gedcom_streaming(
 
                 for i, indi in enumerate(indi_records):
                     try:
-                        person = _build_person(indi, tree_id)
+                        person = _build_person(indi, tree_id, marnm_is_maiden=source == "TellingTree")
                         xref_key = _normalize_xref(indi.xref_id)
                         existing_id = _match_existing_person(person, known_persons)
                         if existing_id:
@@ -327,7 +334,34 @@ def _extract_nickname(given: str | None) -> tuple[str | None, str | None]:
     return given, None
 
 
-def _build_person(indi, tree_id: uuid.UUID) -> Person:
+def _surnames(indi, surname: str | None, marnm_is_maiden: bool) -> tuple[str | None, str | None]:
+    """Return (family name, maiden name) from the NAME surname and any married or maiden name.
+
+    Married names come as _MARNM (MyHeritage and others) or as a NAME of TYPE married, and leave
+    the birth surname in the main NAME. Older TellingTree exports used _MARNM for the maiden name.
+    """
+    names = indi.sub_tags("NAME")
+    tagged = next(
+        (value for rec in (*names, indi) for tag in ("_MARNM", "_MARN") if (value := rec.sub_tag_value(tag))), None
+    )
+    if tagged:
+        # Some programs write the full name: "Maria /Rossi/"
+        between_slashes = re.search(r"/([^/]*)/", tagged)
+        tagged = (between_slashes.group(1) if between_slashes else tagged).strip() or None
+    if tagged and marnm_is_maiden:
+        return surname, tagged
+
+    by_type = {
+        str(rec.sub_tag_value("TYPE")).lower(): rec.sub_tag_value("SURN") or rec.value[1].strip()
+        for rec in names[1:] if rec.sub_tag_value("TYPE")
+    }
+    married = tagged or by_type.get("married")
+    if married and married != surname:
+        return married, surname
+    return surname, by_type.get("maiden") or by_type.get("birth") or None
+
+
+def _build_person(indi, tree_id: uuid.UUID, marnm_is_maiden: bool = False) -> Person:
     given_name = None
     family_name = None
     maiden_name = None
@@ -341,20 +375,13 @@ def _build_person(indi, tree_id: uuid.UUID) -> Person:
             family_name = raw_surn.strip("/").strip() or None
         # Nickname: GEDCOM NICK tag
         nickname = name_rec.sub_tag_value("NICK") or indi.sub_tag_value("NICK") or None
-        # Maiden name: Heredis uses _MARNM or _MARN
-        maiden_name = (
-            name_rec.sub_tag_value("_MARNM")
-            or name_rec.sub_tag_value("_MARN")
-            or indi.sub_tag_value("_MARNM")
-            or indi.sub_tag_value("_MARN")
-            or None
-        )
         # GIVN and SURN are optional: fall back to NAME, parsed as (given, surname, suffix)
         name = name_rec.value
         if not given_name:
             given_name = " ".join(filter(None, (name[0], name[2]))).strip() or None
         if not family_name:
             family_name = name[1].strip() or None
+        family_name, maiden_name = _surnames(indi, family_name, marnm_is_maiden)
 
     # Extract nickname from given name if embedded in quotes/parens
     if not nickname and given_name:
@@ -370,19 +397,19 @@ def _build_person(indi, tree_id: uuid.UUID) -> Person:
 
     # Birth
     birt = indi.sub_tag("BIRT")
-    b_date1, b_qual, b_date2, b_orig = _parse_date(_get_date_value(birt))
+    birth = _parse_date(_get_date_value(birt))
     b_loc = _parse_location(birt.sub_tag_value("PLAC") if birt else None)
 
     # Death
     deat = indi.sub_tag("DEAT")
-    d_date1, d_qual, d_date2, d_orig = _parse_date(_get_date_value(deat))
+    death = _parse_date(_get_date_value(deat))
     d_loc = _parse_location(deat.sub_tag_value("PLAC") if deat else None)
     if deat is not None:
         is_living = False
     elif indi.sub_tag_value("_LIVING") == "Y":
         is_living = True
     else:
-        too_old = b_date1 is not None and date.today().year - b_date1.year > _MAX_LIVING_AGE
+        too_old = birth.date is not None and date.today().year - birth.date.year > _MAX_LIVING_AGE
         is_living = None if too_old else True
 
     # Occupation (first occurrence)
@@ -411,15 +438,19 @@ def _build_person(indi, tree_id: uuid.UUID) -> Person:
         maiden_name=_trunc(maiden_name),
         nickname=_trunc(nickname, 255),
         gender=_trunc(gender, 50),
-        birth_date=b_date1,
-        birth_date_qualifier=_trunc(b_qual, 20),
-        birth_date_2=b_date2,
-        birth_date_original=_trunc(b_orig, 255),
+        birth_date=birth.date,
+        birth_date_precision=birth.precision,
+        birth_date_qualifier=birth.qualifier,
+        birth_date_2=birth.date_2,
+        birth_date_2_precision=birth.precision_2,
+        birth_date_original=_trunc(birth.original, 255),
         birth_location=_trunc(b_loc, 255),
-        death_date=d_date1,
-        death_date_qualifier=_trunc(d_qual, 20),
-        death_date_2=d_date2,
-        death_date_original=_trunc(d_orig, 255),
+        death_date=death.date,
+        death_date_precision=death.precision,
+        death_date_qualifier=death.qualifier,
+        death_date_2=death.date_2,
+        death_date_2_precision=death.precision_2,
+        death_date_original=_trunc(death.original, 255),
         death_location=_trunc(d_loc, 255),
         is_living=is_living,
         occupation=_trunc(occupation, 255),
@@ -457,16 +488,18 @@ def _process_family(
         rkey = (husb_id, wife_id, "spouse")
         if rkey not in known_rels:
             marr = fam.sub_tag("MARR")
-            marr_d1, _, _, _ = _parse_date(_get_date_value(marr))
+            married = _parse_date(_get_date_value(marr))
             div = fam.sub_tag("DIV")
-            div_d1, _, _, _ = _parse_date(_get_date_value(div))
+            divorced = _parse_date(_get_date_value(div))
             db.add(Relationship(
                 tree_id=tree_id,
                 person_a_id=husb_id,
                 person_b_id=wife_id,
                 relationship_type="spouse",
-                start_date=marr_d1,
-                end_date=div_d1,
+                start_date=married.date,
+                start_date_precision=married.precision,
+                end_date=divorced.date,
+                end_date_precision=divorced.precision,
             ))
             known_rels.add(rkey)
             known_rels.add((wife_id, husb_id, "spouse"))

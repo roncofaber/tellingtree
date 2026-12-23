@@ -320,16 +320,19 @@ class TestTreeTransfer:
 
 
 class TestAccountDeletion:
-    def test_delete_account_no_trees(self, api_client):
-        api_client.auth.register(
-            email="delete@example.com", username="deleteuser", password="password123"
-        )
+    def test_delete_account_no_trees(self, api_client, make_user):
+        make_user(email="delete@example.com", username="deleteuser", password="password123")
         api_client.auth.login(username="deleteuser", password="password123")
         api_client.users.delete_account(password="password123")
 
         import httpx
         with pytest.raises(httpx.HTTPStatusError):
             api_client.auth.login(username="deleteuser", password="password123")
+
+    def test_delete_blocked_for_last_superadmin(self, authed_client):
+        import httpx
+        with pytest.raises(httpx.HTTPStatusError, match="400"):
+            authed_client.users.delete_account(password="sdkpassword123")
 
     def test_delete_blocked_if_owns_trees(self, authed_client):
         authed_client.trees.create(name="My Tree")
@@ -339,9 +342,7 @@ class TestAccountDeletion:
             authed_client.users.delete_account(password="sdkpassword123")
 
     def test_delete_after_transfer(self, api_client, make_user):
-        api_client.auth.register(
-            email="leaving@example.com", username="leaving", password="password123"
-        )
+        make_user(email="leaving@example.com", username="leaving", password="password123")
         api_client.auth.login(username="leaving", password="password123")
         tree = api_client.trees.create(name="Family Tree")
 

@@ -10,6 +10,7 @@ import { useAuth } from "@/hooks/useAuth";
 import { resetTreeGeocoding } from "@/api/places";
 import { listPersons } from "@/api/persons";
 import { importGedcomStreaming, type ImportResult, type ImportProgress } from "@/api/imports";
+import { useTreeRole } from "@/hooks/useTreeRole";
 import { queryKeys } from "@/lib/queryKeys";
 import { loadGraphSettings, saveGraphSettings, getResolvedStyle, getResolvedLayout, applyGraphStyle, buildCardHtml, type GraphStyle, type GraphLayout } from "@/lib/graphSettings";
 import * as f3 from "family-chart";
@@ -221,6 +222,7 @@ export function TreeManagePage() {
     },
   });
 
+  const { canEdit, canManage } = useTreeRole();
   const isOwner = !!user && !!tree && user.id === tree.owner_id;
 
   const { data: members } = useQuery({
@@ -300,9 +302,9 @@ export function TreeManagePage() {
         <TabsList className="overflow-x-auto flex-nowrap w-full justify-start shrink-0 max-w-6xl mx-auto">
           <TabsTrigger value="general"    className="shrink-0 sm:flex-1">General</TabsTrigger>
           <TabsTrigger value="appearance" className="shrink-0 sm:flex-1">Appearance</TabsTrigger>
-          <TabsTrigger value="health"     className="shrink-0 sm:flex-1">Health</TabsTrigger>
-          <TabsTrigger value="places"     className="shrink-0 sm:flex-1">Places</TabsTrigger>
-          <TabsTrigger value="data"       className="shrink-0 sm:flex-1">Data & Trash</TabsTrigger>
+          {canEdit && <TabsTrigger value="health"     className="shrink-0 sm:flex-1">Health</TabsTrigger>}
+          {canEdit && <TabsTrigger value="places"     className="shrink-0 sm:flex-1">Places</TabsTrigger>}
+          <TabsTrigger value="data"       className="shrink-0 sm:flex-1">{canEdit ? "Data & Trash" : "Data"}</TabsTrigger>
         </TabsList>
 
         {/* ── General ── */}
@@ -313,7 +315,7 @@ export function TreeManagePage() {
             <CardHeader>
               <div className="flex items-center justify-between">
                 <CardTitle className="text-base">Tree details</CardTitle>
-                {!editMode && <Button variant="outline" size="sm" onClick={startEdit}>Edit</Button>}
+                {canManage && !editMode && <Button variant="outline" size="sm" onClick={startEdit}>Edit</Button>}
               </div>
             </CardHeader>
             <CardContent>
@@ -386,7 +388,7 @@ export function TreeManagePage() {
                     </p>
                   </div>
                 </div>
-                <Button
+                {canManage && <Button
                   size="sm"
                   variant={tree?.is_public ? "outline" : "default"}
                   disabled={visibilityMut.isPending}
@@ -394,7 +396,7 @@ export function TreeManagePage() {
                   className="shrink-0"
                 >
                   {tree?.is_public ? "Make private" : "Make public"}
-                </Button>
+                </Button>}
               </div>
             </CardContent>
           </Card>
@@ -459,25 +461,24 @@ export function TreeManagePage() {
           {/* Members — direct embed, no Card wrapper (MembersTab has its own layout) */}
           <div>
             <h2 className="text-base font-semibold mb-3 px-1">Members</h2>
-            <MembersTab treeId={treeId!} />
+            <MembersTab treeId={treeId!} canManage={canManage} />
           </div>
 
           {/* ── Danger zone ─────────────────────────────────────────────── */}
-          <div className="pt-4">
+          {isOwner && <div className="pt-4">
             <div className="flex items-center gap-3 mb-3 px-1">
               <div className="h-px flex-1 bg-destructive/20" />
               <span className="text-xs font-semibold uppercase tracking-widest text-destructive/60">Danger zone</span>
               <div className="h-px flex-1 bg-destructive/20" />
             </div>
             <div className="space-y-3">
-              {isOwner && (
                 <Card>
                   <CardHeader>
                     <CardTitle className="text-base">Transfer ownership</CardTitle>
                   </CardHeader>
                   <CardContent className="space-y-3">
                     <p className="text-sm text-muted-foreground">
-                      Hand this tree over to another member. After transfer you'll lose access unless the new owner re-invites you.
+                      Hand this tree over to another member. You stay on as an admin.
                       Required before deleting your account if you own trees.
                     </p>
                     {transferableMembers.length === 0 ? (
@@ -513,7 +514,6 @@ export function TreeManagePage() {
                     )}
                   </CardContent>
                 </Card>
-              )}
 
               <Card className="border-destructive/40">
                 <CardHeader><CardTitle className="text-base text-destructive">Delete tree</CardTitle></CardHeader>
@@ -525,7 +525,7 @@ export function TreeManagePage() {
                 </CardContent>
               </Card>
             </div>
-          </div>
+          </div>}
           </div>
         </TabsContent>
 
@@ -740,7 +740,7 @@ export function TreeManagePage() {
                 The export includes people, families, stories as notes, and media references.
               </p>
               <div className="flex gap-2">
-                <Button variant="outline" onClick={() => { resetImport(); setImportOpen(true); }}>Import…</Button>
+                {canEdit && <Button variant="outline" onClick={() => { resetImport(); setImportOpen(true); }}>Import…</Button>}
                 <Button variant="outline" onClick={async () => {
                   try {
                     await downloadTreeFile(treeId!, `export/gedcom`, `${treeSlug}.ged`);
@@ -768,10 +768,10 @@ export function TreeManagePage() {
           </Card>
 
           {/* Trash */}
-          <div>
+          {canEdit && <div>
             <h2 className="text-base font-semibold mb-3 px-1">Trash</h2>
             <TrashTab treeId={treeId!} />
-          </div>
+          </div>}
           </div>
         </TabsContent>
       </Tabs>

@@ -22,10 +22,17 @@ from app.schemas.tree import (
     TreeTransfer,
     TreeUpdate,
 )
-from app.services.permission import check_tree_access, resolve_tree_id
+from app.services.permission import check_tree_access, get_tree_roles, resolve_tree_id
 from app.api.v1.deps import pagination_params
 
 router = APIRouter(prefix="/trees", tags=["trees"])
+
+
+def _with_role(db: Session, trees: list[Tree], user: User) -> list[Tree]:
+    roles = get_tree_roles(db, user.id, trees)
+    for tree in trees:
+        tree.role = roles[tree.id]
+    return trees
 
 
 @router.get("", response_model=PaginatedResponse[TreeResponse])
@@ -45,7 +52,7 @@ def list_trees(
     total = query.count()
     items = query.order_by(Tree.created_at, Tree.id).offset(pagination["skip"]).limit(pagination["limit"]).all()
     return PaginatedResponse(
-        items=items, total=total, skip=pagination["skip"], limit=pagination["limit"]
+        items=_with_role(db, items, current_user), total=total, skip=pagination["skip"], limit=pagination["limit"]
     )
 
 
@@ -63,7 +70,7 @@ def create_tree(
     db.add(TreeMember(tree_id=tree.id, user_id=current_user.id, role="owner"))
     db.commit()
     db.refresh(tree)
-    return tree
+    return _with_role(db, [tree], current_user)[0]
 
 
 @router.get("/{tree_id}", response_model=TreeResponse)
@@ -73,7 +80,8 @@ def get_tree(
     db: Session = Depends(get_db),
 ):
     resolved_id = resolve_tree_id(db, tree_id)
-    return check_tree_access(db, resolved_id, current_user.id, "viewer")
+    tree = check_tree_access(db, resolved_id, current_user.id, "viewer")
+    return _with_role(db, [tree], current_user)[0]
 
 
 @router.put("/{tree_id}", response_model=TreeResponse)
@@ -106,7 +114,7 @@ def update_tree(
 
     db.commit()
     db.refresh(tree)
-    return tree
+    return _with_role(db, [tree], current_user)[0]
 
 
 @router.delete("/{tree_id}", status_code=204)
@@ -157,7 +165,7 @@ def transfer_tree(
     tree.owner_id = data.new_owner_id
     db.commit()
     db.refresh(tree)
-    return tree
+    return _with_role(db, [tree], current_user)[0]
 
 
 # --- Tree Members ---

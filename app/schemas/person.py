@@ -3,8 +3,11 @@ from datetime import date, datetime
 
 from pydantic import BaseModel, Field, model_validator
 
+from app.core.date_precision import DatePrecision, effective_precision, last_day, normalize_year_only
 
-def _trim_names(values: dict) -> dict:
+
+def _normalize(values: dict) -> dict:
+    values = normalize_year_only(dict(values))
     for key in ("given_name", "family_name", "maiden_name", "nickname"):
         v = values.get(key)
         if isinstance(v, str):
@@ -15,18 +18,15 @@ def _trim_names(values: dict) -> dict:
 
 def check_life_dates(p) -> None:
     """Reject a death before birth, but only when the qualifiers make it certain."""
-    birth_qualifiers = (None, "", "exact", "year-only", "after", "between")
+    birth_qualifiers = (None, "", "exact", "after", "between")
     earliest_birth = p.birth_date if p.birth_date_qualifier in birth_qualifiers else None
-    if p.death_date is None:
-        latest_death = None
-    elif p.death_date_qualifier in (None, "", "exact", "before"):
-        latest_death = p.death_date
-    elif p.death_date_qualifier == "year-only":
-        latest_death = p.death_date.replace(month=12, day=31)
+    if p.death_date is not None and p.death_date_qualifier in (None, "", "exact", "before"):
+        latest, precision = p.death_date, p.death_date_precision
     elif p.death_date_qualifier == "between":
-        latest_death = p.death_date_2
+        latest, precision = p.death_date_2, p.death_date_2_precision
     else:
-        latest_death = None
+        latest, precision = None, None
+    latest_death = latest and last_day(latest, effective_precision(latest, p.death_date_qualifier, precision))
     if earliest_birth and latest_death and latest_death < earliest_birth:
         raise ValueError("Death date cannot be before birth date")
 
@@ -40,10 +40,14 @@ class PersonCreate(BaseModel):
     birth_date: date | None = None
     birth_date_qualifier: str | None = Field(None, max_length=20)
     birth_date_2: date | None = None
+    birth_date_precision: DatePrecision | None = None
+    birth_date_2_precision: DatePrecision | None = None
     birth_date_original: str | None = Field(None, max_length=255)
     death_date: date | None = None
     death_date_qualifier: str | None = Field(None, max_length=20)
     death_date_2: date | None = None
+    death_date_precision: DatePrecision | None = None
+    death_date_2_precision: DatePrecision | None = None
     death_date_original: str | None = Field(None, max_length=255)
     birth_location: str | None = Field(None, max_length=255)
     birth_place_id: uuid.UUID | None = None
@@ -59,8 +63,8 @@ class PersonCreate(BaseModel):
 
     @model_validator(mode="before")
     @classmethod
-    def trim_names(cls, values: dict) -> dict:
-        return _trim_names(values)
+    def normalize(cls, values: dict) -> dict:
+        return _normalize(values)
 
     @model_validator(mode="after")
     def check_dates(self):
@@ -76,10 +80,14 @@ class PersonUpdate(BaseModel):
     birth_date: date | None = None
     birth_date_qualifier: str | None = Field(None, max_length=20)
     birth_date_2: date | None = None
+    birth_date_precision: DatePrecision | None = None
+    birth_date_2_precision: DatePrecision | None = None
     birth_date_original: str | None = Field(None, max_length=255)
     death_date: date | None = None
     death_date_qualifier: str | None = Field(None, max_length=20)
     death_date_2: date | None = None
+    death_date_precision: DatePrecision | None = None
+    death_date_2_precision: DatePrecision | None = None
     death_date_original: str | None = Field(None, max_length=255)
     birth_location: str | None = Field(None, max_length=255)
     birth_place_id: uuid.UUID | None = None
@@ -95,8 +103,8 @@ class PersonUpdate(BaseModel):
 
     @model_validator(mode="before")
     @classmethod
-    def trim_names(cls, values: dict) -> dict:
-        return _trim_names(values)
+    def normalize(cls, values: dict) -> dict:
+        return _normalize(values)
 
     @model_validator(mode="after")
     def check_dates(self):
@@ -114,10 +122,14 @@ class PersonResponse(BaseModel):
     birth_date: date | None
     birth_date_qualifier: str | None
     birth_date_2: date | None
+    birth_date_precision: str | None
+    birth_date_2_precision: str | None
     birth_date_original: str | None
     death_date: date | None
     death_date_qualifier: str | None
     death_date_2: date | None
+    death_date_precision: str | None
+    death_date_2_precision: str | None
     death_date_original: str | None
     birth_location: str | None
     birth_place_id: uuid.UUID | None

@@ -124,6 +124,11 @@ def delete_account(
     if not verify_password(data.password, current_user.password_hash):
         raise BadRequestError("Incorrect password")
 
+    if current_user.is_superadmin:
+        another = db.query(User.id).filter(User.is_superadmin.is_(True), User.id != current_user.id).first()
+        if another is None:
+            raise BadRequestError("Make another user a superadmin before deleting your account")
+
     owned_trees = db.query(Tree).filter(Tree.owner_id == current_user.id).all()
     if owned_trees:
         tree_names = [t.name for t in owned_trees]

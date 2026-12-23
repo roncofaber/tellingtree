@@ -2,7 +2,7 @@ import { useState, useEffect, useRef } from "react";
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
 import { toast } from "sonner";
 import { listMembers, addMember, updateMember, removeMember } from "@/api/trees";
-import { createInvite } from "@/api/invites";
+import { createInvite, listInvites, revokeInvite } from "@/api/invites";
 import { lookupUser } from "@/api/users";
 import type { UserLookup } from "@/api/users";
 import { queryKeys } from "@/lib/queryKeys";
@@ -24,11 +24,14 @@ import { LoadingSpinner } from "@/components/common/LoadingSpinner";
 import { ConfirmDialog } from "@/components/common/ConfirmDialog";
 import { UserAvatar, userInitials } from "@/components/common/UserAvatar";
 
+const inviteUrl = (token: string) => `${window.location.origin}/invite/${token}`;
+
 interface Props {
   treeId: string;
+  canManage: boolean;
 }
 
-export function MembersTab({ treeId }: Props) {
+export function MembersTab({ treeId, canManage }: Props) {
   const queryClient = useQueryClient();
   const [dialogOpen, setDialogOpen] = useState(false);
   const [username, setUsername] = useState("");
@@ -121,6 +124,25 @@ export function MembersTab({ treeId }: Props) {
     },
   });
 
+  const { data: invites } = useQuery({
+    queryKey: queryKeys.trees.invites(treeId),
+    queryFn: () => listInvites(treeId),
+    enabled: canManage,
+  });
+  const [revokeId, setRevokeId] = useState<string | null>(null);
+
+  const revokeMut = useMutation({
+    mutationFn: (inviteId: string) => revokeInvite(treeId, inviteId),
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: queryKeys.trees.invites(treeId) });
+      setInviteLink(null);
+      toast.success("Invite revoked");
+    },
+    onError: (e) => {
+      toast.error(e instanceof Error ? e.message : "Failed to revoke invite");
+    },
+  });
+
   if (isLoading) return <LoadingSpinner />;
 
   return (
@@ -129,7 +151,7 @@ export function MembersTab({ treeId }: Props) {
         <p className="text-sm text-muted-foreground">
           {members?.length ?? 0} member(s)
         </p>
-        <Dialog open={dialogOpen} onOpenChange={(open) => { setDialogOpen(open); if (!open) resetDialog(); }}>
+        {canManage && <Dialog open={dialogOpen} onOpenChange={(open) => { setDialogOpen(open); if (!open) resetDialog(); }}>
           <DialogTrigger className="inline-flex items-center justify-center rounded-md bg-primary px-3 py-1.5 text-sm font-medium text-primary-foreground hover:bg-primary/90">
             Invite Member
           </DialogTrigger>
@@ -198,7 +220,7 @@ export function MembersTab({ treeId }: Props) {
               </Button>
             </form>
           </DialogContent>
-        </Dialog>
+        </Dialog>}
       </div>
 
       <div className="border rounded-lg">
@@ -228,7 +250,7 @@ export function MembersTab({ treeId }: Props) {
                   <Badge variant={member.role === "owner" ? "default" : "secondary"}>{member.role === "owner" ? "Owner" : member.role}</Badge>
                 </TableCell>
                 <TableCell>
-                  {member.role === "owner" ? (
+                  {member.role === "owner" || !canManage ? (
                     <span className="text-xs text-muted-foreground">—</span>
                   ) : (
                     <div className="flex items-center gap-2">
@@ -275,7 +297,7 @@ export function MembersTab({ treeId }: Props) {
       </div>
 
       {/* Invite link generator */}
-      <div className="border-t pt-4 space-y-2">
+      {canManage && <div className="border-t pt-4 space-y-2">
         <p className="text-xs font-semibold uppercase tracking-wide text-muted-foreground">Invite via link</p>
         <div className="flex flex-wrap items-center gap-2">
           <Select value={inviteRole} onValueChange={(v) => { if (v !== null) setInviteRole(v); }}>
@@ -289,7 +311,8 @@ export function MembersTab({ treeId }: Props) {
           <Button size="sm" variant="outline" onClick={async () => {
             try {
               const invite = await createInvite(treeId, { role: inviteRole });
-              const link = `${window.location.origin}/invite/${invite.token}`;
+              queryClient.invalidateQueries({ queryKey: queryKeys.trees.invites(treeId) });
+              const link = inviteUrl(invite.token);
               setInviteLink(link);
               await navigator.clipboard.writeText(link);
               toast.success("Invite link copied to clipboard");
@@ -304,8 +327,31 @@ export function MembersTab({ treeId }: Props) {
             <Button size="sm" variant="ghost" onClick={() => { navigator.clipboard.writeText(inviteLink); toast.success("Copied"); }}>Copy</Button>
           </div>
         )}
-      </div>
+        {(invites ?? []).length > 0 && (
+          <ul className="space-y-1.5 pt-1">
+            {invites?.map(invite => (
+              <li key={invite.id} className="flex items-center gap-2 text-sm">
+                <Badge variant="secondary" className="capitalize">{invite.role}</Badge>
+                <span className="text-xs text-muted-foreground flex-1">
+                  Unused, expires {new Date(invite.expires_at).toLocaleDateString()}
+                </span>
+                <Button size="sm" variant="ghost" onClick={() => setInviteLink(inviteUrl(invite.token))}>Show link</Button>
+                <Button size="sm" variant="ghost" className="text-destructive hover:text-destructive" disabled={revokeMut.isPending} onClick={() => setRevokeId(invite.id)}>Revoke</Button>
+              </li>
+            ))}
+          </ul>
+        )}
+      </div>}
 
+      <ConfirmDialog
+        open={!!revokeId}
+        onClose={() => setRevokeId(null)}
+        onConfirm={() => { if (revokeId) revokeMut.mutate(revokeId); }}
+        title="Revoke invite?"
+        message="The link will stop working."
+        confirmLabel="Revoke"
+        isPending={revokeMut.isPending}
+      />
       <ConfirmDialog
         open={!!removeTarget}
         onClose={() => setRemoveTarget(null)}

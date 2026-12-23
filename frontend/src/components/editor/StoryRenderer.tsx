@@ -29,8 +29,8 @@ function PersonHoverCard({
 }: HoverInfo & { treeSlug: string; places?: Place[]; onEnter: () => void; onLeave: () => void }) {
   const name = getFullName(person);
   const initials = getInitials(person);
-  const birthFmt = formatFlexDate(person.birth_date, person.birth_date_qualifier, person.birth_date_2, person.birth_date_original);
-  const deathFmt = formatFlexDate(person.death_date, person.death_date_qualifier, person.death_date_2, person.death_date_original);
+  const birthFmt = formatFlexDate(person.birth_date, person.birth_date_qualifier, person.birth_date_2, person.birth_date_original, person.birth_date_precision, person.birth_date_2_precision);
+  const deathFmt = formatFlexDate(person.death_date, person.death_date_qualifier, person.death_date_2, person.death_date_original, person.death_date_precision, person.death_date_2_precision);
   const dates = birthFmt && deathFmt
     ? `${birthFmt} – ${deathFmt}`
     : birthFmt

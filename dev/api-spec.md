@@ -28,7 +28,7 @@ All endpoints return JSON. Protected endpoints require `Authorization: Bearer <t
 |--------|------|------|------|-------------|
 | GET | /trees | Yes | — | List user's trees (owned + shared) |
 | POST | /trees | Yes | — | Create new tree |
-| GET | /trees/:tree_id | Yes | viewer+ | Get tree details |
+| GET | /trees/:tree_id | Yes | viewer+ | Get tree details; includes the caller's `role` |
 | PUT | /trees/:tree_id | Yes | admin | Update tree metadata |
 | DELETE | /trees/:tree_id | Yes | owner | Delete tree and all data |
 | PUT | /trees/:tree_id/transfer | Yes | owner | Transfer ownership to an existing member; the previous owner becomes an admin |

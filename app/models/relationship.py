@@ -25,7 +25,9 @@ class Relationship(Base):
     )
     relationship_type: Mapped[str] = mapped_column(String(100), nullable=False)
     start_date: Mapped[date | None] = mapped_column(Date)
+    start_date_precision: Mapped[str | None] = mapped_column(String(10))
     end_date: Mapped[date | None] = mapped_column(Date)
+    end_date_precision: Mapped[str | None] = mapped_column(String(10))
     notes: Mapped[str | None] = mapped_column(Text)
     created_at: Mapped[datetime] = mapped_column(
         DateTime(timezone=True), default=lambda: datetime.now(timezone.utc)

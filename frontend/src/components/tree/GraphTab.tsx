@@ -8,6 +8,7 @@ import { listRelationships } from "@/api/relationships";
 import { listStories } from "@/api/stories";
 import { listTreePlaces } from "@/api/places";
 import { fetchMediaBlob } from "@/api/media";
+import { useTreeRole } from "@/hooks/useTreeRole";
 import { queryKeys } from "@/lib/queryKeys";
 import type { Person } from "@/types/person";
 import type { Relationship } from "@/types/relationship";
@@ -205,8 +206,9 @@ function FamilyChartView({
   const dataRef = useRef(data);
   dataRef.current = data;
 
-  const cbRef = useRef({ onSelect, onRecenter, onAddRelative });
-  cbRef.current = { onSelect, onRecenter, onAddRelative };
+  const { canEdit } = useTreeRole();
+  const cbRef = useRef({ onSelect, onRecenter, onAddRelative, canEdit });
+  cbRef.current = { onSelect, onRecenter, onAddRelative, canEdit };
 
   useEffect(() => {
     const cont = containerRef.current;
@@ -337,7 +339,7 @@ function FamilyChartView({
           cardEl.style.overflow = "visible";
 
           // Add/relative + buttons
-          if (this.querySelector(".tt-add-btn")) return;
+          if (!cbRef.current.canEdit || this.querySelector(".tt-add-btn")) return;
 
           const buttons = [
             { rel: "parent",  title: "Add parent",  css: "top:-12px;left:50%;transform:translateX(-50%);" },
@@ -426,14 +428,15 @@ function SidePanel({
   onClose: () => void;
 }) {
   const navigate = useNavigate();
+  const { canEdit } = useTreeRole();
   const [bioExpanded, setBioExpanded] = useState(false);
 
   const p = person;
   const name = getFullName(p);
   const initials = getInitials(p);
   const accent = genderColor(p.gender ?? "unknown");
-  const birthFmt = formatFlexDate(p.birth_date, p.birth_date_qualifier, p.birth_date_2, p.birth_date_original);
-  const deathFmt = formatFlexDate(p.death_date, p.death_date_qualifier, p.death_date_2, p.death_date_original);
+  const birthFmt = formatFlexDate(p.birth_date, p.birth_date_qualifier, p.birth_date_2, p.birth_date_original, p.birth_date_precision, p.birth_date_2_precision);
+  const deathFmt = formatFlexDate(p.death_date, p.death_date_qualifier, p.death_date_2, p.death_date_original, p.death_date_precision, p.death_date_2_precision);
   const birthLoc = (p.birth_place_id && placeById.get(p.birth_place_id)) || p.birth_location;
   const deathLoc = (p.death_place_id && placeById.get(p.death_place_id)) || p.death_location;
 
@@ -595,7 +598,7 @@ function SidePanel({
         )}
 
         {/* Add relative shortcuts */}
-        <div className="border-t pt-3">
+        {canEdit && <div className="border-t pt-3">
           <p className="text-xs font-semibold uppercase tracking-wide text-muted-foreground mb-2">Add relative</p>
           <div className="grid grid-cols-2 gap-1.5">
             {(["parent", "child", "sibling", "spouse"] as RelativeKind[]).map(rel => (
@@ -609,7 +612,7 @@ function SidePanel({
               </button>
             ))}
           </div>
-        </div>
+        </div>}
 
         {/* Actions */}
         <div className="flex flex-col gap-2 border-t pt-3">
@@ -693,6 +696,7 @@ export function GraphTab({ treeId }: { treeId: string }) {
   const settings = useMemo(() => loadGraphSettings(treeId), [treeId]);
 
   const urlRoot = searchParams.get("root");
+  const { canEdit } = useTreeRole();
   const [addRelative,      setAddRelative]      = useState<AddPersonRelationship | null>(null);
   const [rootPersonId,     setRootPersonId]     = useState<string | null>(urlRoot ?? settings.defaultRootPersonId);
   const [selectedPersonId, setSelectedPersonId] = useState<string | null>(null);
@@ -805,10 +809,10 @@ export function GraphTab({ treeId }: { treeId: string }) {
         <TreePine className="h-12 w-12 text-muted-foreground/30 mx-auto mb-4" />
         <h3 className="text-lg font-semibold mb-1">Start your family tree</h3>
         <p className="text-sm text-muted-foreground mb-4">Add the first person to begin building your family tree.</p>
-        <Button onClick={() => setAddRelative({ anchorId: "", anchorName: "", relation: "child" })}>
+        {canEdit && <Button onClick={() => setAddRelative({ anchorId: "", anchorName: "", relation: "child" })}>
           <UserPlus className="h-4 w-4 mr-2" />
           Add First Person
-        </Button>
+        </Button>}
       </div>
       <AddPersonDialog open={!!addRelative} treeId={treeId} relationship={addRelative} onClose={() => setAddRelative(null)} />
     </div>

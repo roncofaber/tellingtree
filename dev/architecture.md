@@ -206,7 +206,7 @@ Person[] + Relationship[]
 
 ### Date display
 
-All dates go through `formatFlexDate(date, qualifier, date2, original)` in `frontend/src/lib/dates.ts`. Dates parsed with `new Date(year, month-1, day)` to avoid timezone offset bugs. Raw ISO strings are never displayed directly.
+All dates go through `formatFlexDate(date, qualifier, date2, original, precision, precision2)` in `frontend/src/lib/dates.ts`. Dates parsed with `new Date(year, month-1, day)` to avoid timezone offset bugs. Raw ISO strings are never displayed directly.
 
 ## Story Editor
 
@@ -243,7 +243,7 @@ Field mapping:
 |------------|-------------|
 | `NAME/GIVN` | `given_name` |
 | `NAME/SURN` | `family_name` |
-| `NAME/_MARNM` | `maiden_name` (Heredis extension) |
+| `NAME/_MARNM`, second `NAME` with `TYPE married` | `family_name`; the surname in the main `NAME` becomes `maiden_name` |
 | `SEX` | `gender` (M→male, F→female) |
 | `BIRT/DATE` | `birth_date` + `birth_date_qualifier` + `birth_date_original` |
 | `BIRT/PLAC` | `birth_location` |

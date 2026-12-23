@@ -31,6 +31,8 @@ def test_previous_owner_keeps_admin_access_after_transfer(client, auth_headers, 
     assert client.get(f"{API}/trees/{tree_id}", headers=auth_headers).status_code == 200
     members = client.get(f"{API}/trees/{tree_id}/members", headers=other_headers).json()
     assert {m["username"]: m["role"] for m in members} == {"testuser": "admin", "other": "owner"}
+    roles = [client.get(f"{API}/trees/{tree_id}", headers=h).json()["role"] for h in (auth_headers, other_headers)]
+    assert roles == ["admin", "owner"]
 
 
 def test_other_users_cannot_change_places_or_links_of_a_tree(client, auth_headers, other_headers, tree_id):
@@ -63,7 +65,7 @@ def test_infant_death_known_only_by_year_is_accepted(client, auth_headers, tree_
     person = {"given_name": "A", "birth_date": "1900-05-10", "death_date": "1900-01-01"}
     url = f"{API}/trees/{tree_id}/persons"
     assert client.post(url, headers=auth_headers, json=person).status_code == 422
-    person["death_date_qualifier"] = "year-only"
+    person["death_date_precision"] = "year"
     assert client.post(url, headers=auth_headers, json=person).status_code == 201
 
 

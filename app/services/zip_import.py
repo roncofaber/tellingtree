@@ -10,6 +10,7 @@ from typing import Generator
 
 from sqlalchemy.orm import Session
 
+from app.core.date_precision import normalize_year_only
 from app.config import settings
 from app.core.errors import BadRequestError
 from app.models.media import Media
@@ -184,6 +185,7 @@ def _restore(
 
         total_persons = len(persons_data)
         for i, p in enumerate(persons_data):
+            p = normalize_year_only(p)
             new_person_id = persons_remap[p["id"]]
             old_pic_id = p.get("profile_picture_id")
             if old_pic_id and old_pic_id in media_remap:
@@ -199,11 +201,15 @@ def _restore(
                 birth_date=_parse_date(p.get("birth_date")),
                 birth_date_qualifier=p.get("birth_date_qualifier"),
                 birth_date_2=_parse_date(p.get("birth_date_2")),
+                birth_date_precision=p.get("birth_date_precision"),
+                birth_date_2_precision=p.get("birth_date_2_precision"),
                 birth_date_original=p.get("birth_date_original"),
                 birth_location=p.get("birth_location"),
                 death_date=_parse_date(p.get("death_date")),
                 death_date_qualifier=p.get("death_date_qualifier"),
                 death_date_2=_parse_date(p.get("death_date_2")),
+                death_date_precision=p.get("death_date_precision"),
+                death_date_2_precision=p.get("death_date_2_precision"),
                 death_date_original=p.get("death_date_original"),
                 death_location=p.get("death_location"),
                 is_living=p.get("is_living"),
@@ -233,7 +239,9 @@ def _restore(
                 person_b_id=b_id,
                 relationship_type=str(r.get("relationship_type", "other")),
                 start_date=_parse_date(r.get("start_date")),
+                start_date_precision=r.get("start_date_precision"),
                 end_date=_parse_date(r.get("end_date")),
+                end_date_precision=r.get("end_date_precision"),
                 notes=r.get("notes"),
             ))
             if i % 50 == 0:

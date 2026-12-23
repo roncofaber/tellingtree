@@ -6,6 +6,7 @@ export const queryKeys = {
     all: () => ["trees"] as const,
     detail: (id: string) => ["trees", id] as const,
     members: (id: string) => ["trees", id, "members"] as const,
+    invites: (id: string) => ["trees", id, "invites"] as const,
   },
   persons: {
     // Paginated listing (PersonsTab) — invalidation anchor for all sub-keys

@@ -90,12 +90,14 @@ An individual in the family tree. All fields except `tree_id` are optional.
 | maiden_name | VARCHAR(255) | Birth surname before marriage |
 | nickname | VARCHAR(100) | "Also known as" / common name |
 | birth_date | DATE | Primary birth date (start of range for "between") |
-| birth_date_qualifier | VARCHAR(20) | `exact` `year-only` `about` `before` `after` `between` `estimated` `calculated` |
+| birth_date_qualifier | VARCHAR(20) | `exact` `about` `before` `after` `between` `estimated` `calculated` |
 | birth_date_2 | DATE | End of range — only set when qualifier is `between` |
+| birth_date_precision, birth_date_2_precision | VARCHAR(10) | How much of the date is known: `day` `month` `year`. Unknown parts are stored as 1 |
 | birth_date_original | VARCHAR(50) | Raw original string (e.g. "ABT 1850") for round-trips |
 | death_date | DATE | Same structure as birth_date |
 | death_date_qualifier | VARCHAR(20) | Same values as birth_date_qualifier |
 | death_date_2 | DATE | End of range if qualifier is `between` |
+| death_date_precision, death_date_2_precision | VARCHAR(10) | Same values as birth_date_precision |
 | death_date_original | VARCHAR(50) | Raw original string |
 | birth_location | VARCHAR(255) | Raw location text (historical name preserved) |
 | birth_place_id | UUID | FK → places (nullable, SET NULL on delete) |
@@ -152,7 +154,9 @@ A typed connection between two persons.
 | person_b_id | UUID | FK → persons |
 | relationship_type | VARCHAR(100) | Free text: "parent", "spouse", "partner", "godparent", etc. |
 | start_date | DATE | When the relationship began (e.g., marriage date) |
+| start_date_precision | VARCHAR(10) | `day` `month` `year` |
 | end_date | DATE | When it ended (e.g., divorce date) |
+| end_date_precision | VARCHAR(10) | `day` `month` `year` |
 | notes | TEXT | |
 | created_at | TIMESTAMPTZ | |
 | updated_at | TIMESTAMPTZ | |

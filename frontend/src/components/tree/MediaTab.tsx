@@ -3,6 +3,7 @@ import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
 import { toast } from "sonner";
 import { listMedia, uploadMedia, deleteMedia, fetchMediaBlob } from "@/api/media";
 import { AuthImage } from "@/components/common/AuthImage";
+import { useTreeRole } from "@/hooks/useTreeRole";
 import { queryKeys } from "@/lib/queryKeys";
 import { Button } from "@/components/ui/button";
 import { ChevronLeft, ChevronRight } from "lucide-react";
@@ -23,6 +24,7 @@ function formatSize(bytes: number | null): string {
 
 export function MediaTab({ treeId }: { treeId: string }) {
   const queryClient = useQueryClient();
+  const { canEdit } = useTreeRole();
   const fileRef = useRef<HTMLInputElement>(null);
   const [search, setSearch] = useState("");
   const [typeFilter, setTypeFilter] = useState("all");
@@ -96,9 +98,9 @@ export function MediaTab({ treeId }: { treeId: string }) {
           <span className="text-xs text-muted-foreground whitespace-nowrap">{filtered.length} file{filtered.length !== 1 ? "s" : ""}</span>
         </div>
         <input ref={fileRef} type="file" className="hidden" onChange={handleUpload} accept="image/*,audio/*,video/*,.pdf,.doc,.docx" />
-        <Button className="h-8 shrink-0" onClick={() => fileRef.current?.click()} disabled={uploadMut.isPending}>
+        {canEdit && <Button className="h-8 shrink-0" onClick={() => fileRef.current?.click()} disabled={uploadMut.isPending}>
           {uploadMut.isPending ? "Uploading…" : "+ Upload"}
-        </Button>
+        </Button>}
       </div>
 
       {/* Gallery */}
@@ -138,9 +140,9 @@ export function MediaTab({ treeId }: { treeId: string }) {
                     }} className="flex items-center justify-center h-7 w-7 rounded-md hover:bg-accent text-muted-foreground hover:text-accent-foreground transition-colors" title="Download">
                       <Download className="h-3 w-3" />
                     </button>
-                    <button onClick={() => setConfirmDeleteId(m.id)} className="flex items-center justify-center h-7 w-7 rounded-md hover:bg-destructive/15 text-destructive/70 hover:text-destructive transition-colors disabled:opacity-50" disabled={deleteMut.isPending} title="Delete">
+                    {canEdit && <button onClick={() => setConfirmDeleteId(m.id)} className="flex items-center justify-center h-7 w-7 rounded-md hover:bg-destructive/15 text-destructive/70 hover:text-destructive transition-colors disabled:opacity-50" disabled={deleteMut.isPending} title="Delete">
                       <Trash2 className="h-3 w-3" />
-                    </button>
+                    </button>}
                   </div>
                 </div>
               </div>

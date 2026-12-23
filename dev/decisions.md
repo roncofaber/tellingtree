@@ -242,11 +242,27 @@ This document tracks key design decisions and user suggestions for the project.
 **Decision**: Tokens are signed with PyJWT. In production `JWT_SECRET_KEY` must have at least 32 characters.
 **Rationale**: `python-jose` and its `ecdsa` dependency have known vulnerabilities without a fixed release.
 
+### Dates: precision is stored separately from the qualifier
+**Decision**: Every person and relationship date has a `_precision` column (`day`, `month`, `year`), which replaces the `year-only` qualifier. Changing a date clears the old precision and original text unless new ones are sent. Dates the importer cannot convert are kept as text and exported as a GEDCOM date phrase.
+**Rationale**: "May 1900" became 1 May 1900 and "ABT 1900" was exported as "ABT JAN 1900". Precision and certainty are independent, so one field cannot hold "about May 1900".
+
+### Existing marriage dates on 1 January become year-only
+**Decision**: The migration recovers the precision of birth and death dates from the original text. For relationships, which kept no original text, 1 January is treated as "only the year is known".
+**Rationale**: The importer stored a marriage in "1900" as 1 January 1900.
+
+### GEDCOM: `_MARNM` is the married name
+**Decision**: On import, `_MARNM` or a second `NAME` of `TYPE married` becomes `family_name`, and the surname in the main `NAME` becomes `maiden_name`. The export writes the birth name first and the married name as a second `NAME`. `_MARNM` in older TellingTree exports is still read as the maiden name.
+**Rationale**: MyHeritage defines `_MARNM` as the married surname. It was imported as the maiden name.
+
 ### Rate limiting: proxy headers are opt-in
 **Decision**: `X-Forwarded-For` is used only with `TRUST_PROXY_HEADERS=true`, set in `docker-compose.prod.yml`. Caddy overwrites the header with the address reported by Cloudflare.
 **Rationale**: Clients could bypass the login limit by sending the header themselves.
 
 ## User Suggestions
+
+- (2026-12-23) Keep the precision of dates and never overwrite it silently. Implemented as `_precision` columns.
+- (2026-12-23) Search covers people first: searching the text of stories is postponed.
+- (2026-12-23) The last superadmin must not be able to delete their account.
 
 ### Documentation in dev/ folder (2026-04-18)
 **Suggestion**: All design decisions and architecture should be documented in a `dev/` folder.

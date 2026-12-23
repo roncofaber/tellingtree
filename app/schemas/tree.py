@@ -34,6 +34,7 @@ class TreeResponse(BaseModel):
     description: str | None
     icon: str | None
     is_public: bool
+    role: str
     created_at: datetime
     updated_at: datetime
 

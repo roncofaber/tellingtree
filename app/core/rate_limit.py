@@ -4,7 +4,7 @@ from collections import defaultdict
 from fastapi import Request
 
 from app.config import settings
-from app.core.errors import BadRequestError
+from app.core.errors import BadRequestError, TooManyRequestsError
 
 _CLEANUP_INTERVAL = 300  # prune stale keys every 5 minutes
 
@@ -42,7 +42,7 @@ class RateLimiter:
         self._requests[key] = [t for t in timestamps if t > cutoff]
 
         if len(self._requests[key]) >= self._max_requests:
-            raise BadRequestError("Too many requests. Please try again later.")
+            raise TooManyRequestsError()
 
         self._requests[key].append(now)
 

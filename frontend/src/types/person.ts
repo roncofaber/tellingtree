@@ -1,3 +1,5 @@
+import type { DatePrecision } from "@/lib/dates";
+
 export interface Person {
   id: string;
   tree_id: string;
@@ -8,10 +10,14 @@ export interface Person {
   birth_date: string | null;
   birth_date_qualifier: string | null;
   birth_date_2: string | null;
+  birth_date_precision: DatePrecision | null;
+  birth_date_2_precision: DatePrecision | null;
   birth_date_original: string | null;
   death_date: string | null;
   death_date_qualifier: string | null;
   death_date_2: string | null;
+  death_date_precision: DatePrecision | null;
+  death_date_2_precision: DatePrecision | null;
   death_date_original: string | null;
   birth_location: string | null;
   birth_place_id: string | null;

@@ -6,6 +6,7 @@ from sqlalchemy.orm import Session
 
 from pydantic import BaseModel
 from app.core.auth import get_current_user
+from app.core.date_precision import reset_changed_dates
 from app.core.errors import BadRequestError, NotFoundError
 from app.db.session import get_db
 from sqlalchemy import or_
@@ -104,6 +105,7 @@ def update_person(
 
     update_data = data.model_dump(exclude_unset=True)
     _validate_references(db, tree_id, update_data)
+    reset_changed_dates(person, update_data, ("birth_date", "birth_date_2", "death_date", "death_date_2"))
     for key, value in update_data.items():
         setattr(person, key, value)
     if any(key.startswith(("birth_date", "death_date")) for key in update_data):
@@ -209,15 +211,19 @@ def merge_persons(
     # 1. Merge fields — fill gaps in keeper from duplicate
     text_fields = [
         "given_name", "family_name", "maiden_name", "nickname",
-        "birth_date", "birth_date_qualifier", "birth_date_2", "birth_date_original",
         "birth_location", "birth_place_id",
-        "death_date", "death_date_qualifier", "death_date_2", "death_date_original",
         "death_location", "death_place_id",
         "gender", "occupation", "education", "profile_picture_id",
     ]
     for field in text_fields:
         if getattr(keeper, field) is None and getattr(duplicate, field) is not None:
             setattr(keeper, field, getattr(duplicate, field))
+
+    # A date and its qualifier, precision and range only make sense together
+    for event in ("birth_date", "death_date"):
+        if getattr(keeper, event) is None and getattr(duplicate, event) is not None:
+            for suffix in ("", "_qualifier", "_precision", "_2", "_2_precision", "_original"):
+                setattr(keeper, event + suffix, getattr(duplicate, event + suffix))
 
     # is_living: if either is deceased, mark deceased
     if duplicate.is_living is False:

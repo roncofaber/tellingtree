@@ -6,6 +6,7 @@ from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session
 
 from app.core.auth import get_current_user
+from app.core.date_precision import reset_changed_dates
 from app.core.errors import BadRequestError, NotFoundError
 from app.core.relationship_types import RELATIONSHIP_TYPES, get_inverse
 from app.db.session import get_db
@@ -13,7 +14,12 @@ from app.models.person import Person
 from app.models.relationship import Relationship
 from app.models.user import User
 from app.schemas.common import PaginatedResponse
-from app.schemas.relationship import RelationshipCreate, RelationshipResponse, RelationshipUpdate
+from app.schemas.relationship import (
+    RelationshipCreate,
+    RelationshipResponse,
+    RelationshipUpdate,
+    ends_before_start,
+)
 from app.services.permission import check_tree_access
 from app.api.v1.deps import pagination_params
 
@@ -148,7 +154,9 @@ def create_relationship(
             person_b_id=data.person_a_id,
             relationship_type=inverse_type,
             start_date=data.start_date,
+            start_date_precision=data.start_date_precision,
             end_date=data.end_date,
+            end_date_precision=data.end_date_precision,
             notes=data.notes,
         )
         db.add(inverse)
@@ -201,9 +209,10 @@ def update_relationship(
         exclude_ids = (rel.id, inverse.id) if inverse else (rel.id,)
         _check_conflicts(db, tree_id, rel.person_a_id, rel.person_b_id, new_type, exclude_ids)
 
+    reset_changed_dates(rel, update_data, ("start_date", "end_date"))
     for key, value in update_data.items():
         setattr(rel, key, value)
-    if rel.start_date and rel.end_date and rel.end_date < rel.start_date:
+    if ends_before_start(rel):
         raise BadRequestError("End date cannot be before start date")
 
     inverse_type = get_inverse(new_type)
@@ -218,7 +227,9 @@ def update_relationship(
             db.add(inverse)
         inverse.relationship_type = inverse_type
         inverse.start_date = rel.start_date
+        inverse.start_date_precision = rel.start_date_precision
         inverse.end_date = rel.end_date
+        inverse.end_date_precision = rel.end_date_precision
         inverse.notes = rel.notes
 
     try:

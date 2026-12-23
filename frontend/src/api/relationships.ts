@@ -1,5 +1,6 @@
 import { apiClient } from "./client";
 import type { PaginatedResponse } from "@/types/api";
+import type { DatePrecision } from "@/lib/dates";
 import type { Relationship } from "@/types/relationship";
 
 export function listRelationships(treeId: string, skip = 0, limit = 20) {
@@ -16,7 +17,9 @@ export function createRelationship(
     person_b_id: string;
     relationship_type: string;
     start_date?: string;
+    start_date_precision?: DatePrecision;
     end_date?: string;
+    end_date_precision?: DatePrecision;
     notes?: string;
   }
 ) {
@@ -35,7 +38,9 @@ export function updateRelationship(
   data: {
     relationship_type?: string;
     start_date?: string | null;
+    start_date_precision?: DatePrecision | null;
     end_date?: string | null;
+    end_date_precision?: DatePrecision | null;
     notes?: string;
   }
 ) {

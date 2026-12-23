@@ -12,6 +12,8 @@ import { Select, SelectContent, SelectItem, SelectTrigger } from "@/components/u
 import { Dialog, DialogContent, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { Textarea } from "@/components/ui/textarea";
 import { LocationInput } from "@/components/common/LocationInput";
+import { FlexDateInput } from "@/components/common/FlexDateInput";
+import { NO_DATE, type FlexDate } from "@/lib/dates";
 import { QualifierSelect } from "@/components/common/QualifierSelect";
 
 export type RelativeKind = "child" | "spouse" | "parent" | "sibling";
@@ -43,14 +45,14 @@ export function AddPersonDialog({ open, onClose, treeId, relationship }: Props) 
   const [familyName,   setFamilyName]   = useState("");
   const [maidenName,   setMaidenName]   = useState("");
   const [nickname,     setNickname]     = useState("");
-  const [birthDate,    setBirthDate]    = useState("");
+  const [birthDate,    setBirthDate]    = useState<FlexDate>(NO_DATE);
   const [birthDateQ,   setBirthDateQ]   = useState("exact");
-  const [birthDate2,   setBirthDate2]   = useState("");
+  const [birthDate2,   setBirthDate2]   = useState<FlexDate>(NO_DATE);
   const [birthLoc,     setBirthLoc]     = useState("");
   const [birthPlaceId, setBirthPlaceId] = useState<string | null>(null);
-  const [deathDate,    setDeathDate]    = useState("");
+  const [deathDate,    setDeathDate]    = useState<FlexDate>(NO_DATE);
   const [deathDateQ,   setDeathDateQ]   = useState("exact");
-  const [deathDate2,   setDeathDate2]   = useState("");
+  const [deathDate2,   setDeathDate2]   = useState<FlexDate>(NO_DATE);
   const [deathLoc,     setDeathLoc]     = useState("");
   const [deathPlaceId, setDeathPlaceId] = useState<string | null>(null);
   const [sex,          setSex]          = useState("unknown");
@@ -60,8 +62,8 @@ export function AddPersonDialog({ open, onClose, treeId, relationship }: Props) 
   const [education,    setEducation]    = useState("");
   const [bio,          setBio]          = useState("");
   const [coupleType,   setCoupleType]   = useState<"spouse" | "partner">("spouse");
-  const [relStart,     setRelStart]     = useState("");
-  const [relEnd,       setRelEnd]       = useState("");
+  const [relStart,     setRelStart]     = useState<FlexDate>(NO_DATE);
+  const [relEnd,       setRelEnd]       = useState<FlexDate>(NO_DATE);
   const [relEnded,     setRelEnded]     = useState(false);
 
   // Sibling: which parent(s) to use
@@ -162,18 +164,23 @@ export function AddPersonDialog({ open, onClose, treeId, relationship }: Props) 
     setSubmitted(false); setMode("create");
     setLinkPersonId(""); setLinkSearch("");
     setGivenName(""); setFamilyName(""); setMaidenName(""); setNickname("");
-    setBirthDate(""); setBirthDateQ("exact"); setBirthDate2("");
+    setBirthDate(NO_DATE); setBirthDateQ("exact"); setBirthDate2(NO_DATE);
     setBirthLoc(""); setBirthPlaceId(null);
-    setDeathDate(""); setDeathDateQ("exact"); setDeathDate2("");
+    setDeathDate(NO_DATE); setDeathDateQ("exact"); setDeathDate2(NO_DATE);
     setDeathLoc(""); setDeathPlaceId(null);
     setSex("unknown"); setIsDeceased(false); setOccupation("");
     setNationalities(""); setEducation(""); setBio("");
-    setCoupleType("spouse"); setRelStart(""); setRelEnd(""); setRelEnded(false);
+    setCoupleType("spouse"); setRelStart(NO_DATE); setRelEnd(NO_DATE); setRelEnded(false);
     setSiblingParentIds([]); setParentsInitialized(false);
   };
 
   const hasName = !!(givenName.trim() || familyName.trim());
   const invalid = (field: string) => submitted && !hasName && (field === "givenName" || field === "familyName");
+
+  const coupleDates = {
+    start_date: relStart.date || undefined, start_date_precision: relStart.date ? relStart.precision : undefined,
+    end_date: relEnd.date || undefined, end_date_precision: relEnd.date ? relEnd.precision : undefined,
+  };
 
   const mut = useMutation({
     mutationFn: async () => {
@@ -182,7 +189,7 @@ export function AddPersonDialog({ open, onClose, treeId, relationship }: Props) 
         const rel = relationship.relation === "child"
           ? { person_a_id: relationship.anchorId, person_b_id: linkPersonId, relationship_type: "parent" }
           : relationship.relation === "spouse"
-          ? { person_a_id: relationship.anchorId, person_b_id: linkPersonId, relationship_type: coupleType, start_date: relStart || undefined, end_date: relEnd || undefined }
+          ? { person_a_id: relationship.anchorId, person_b_id: linkPersonId, relationship_type: coupleType, ...coupleDates }
           : relationship.relation === "parent"
           ? { person_a_id: linkPersonId, person_b_id: relationship.anchorId, relationship_type: "parent" }
           : relationship.relation === "sibling"
@@ -206,13 +213,15 @@ export function AddPersonDialog({ open, onClose, treeId, relationship }: Props) 
       const p = await createPerson(treeId, {
         given_name: givenName || undefined, family_name: familyName || undefined,
         maiden_name: maidenName || undefined, nickname: nickname || undefined,
-        birth_date: birthDate || undefined, gender: sex || undefined,
+        birth_date: birthDate.date || undefined, birth_date_precision: birthDate.date ? birthDate.precision : undefined, gender: sex || undefined,
         birth_date_qualifier: birthDateQ !== "exact" ? birthDateQ : undefined,
-        birth_date_2: birthDateQ === "between" ? birthDate2 || undefined : undefined,
+        birth_date_2: birthDateQ === "between" ? birthDate2.date || undefined : undefined,
+        birth_date_2_precision: birthDateQ === "between" && birthDate2.date ? birthDate2.precision : undefined,
         birth_location: birthLoc || undefined, birth_place_id: birthPlaceId || undefined,
-        death_date: deathDate || undefined,
+        death_date: deathDate.date || undefined, death_date_precision: deathDate.date ? deathDate.precision : undefined,
         death_date_qualifier: deathDateQ !== "exact" ? deathDateQ : undefined,
-        death_date_2: deathDateQ === "between" ? deathDate2 || undefined : undefined,
+        death_date_2: deathDateQ === "between" ? deathDate2.date || undefined : undefined,
+        death_date_2_precision: deathDateQ === "between" && deathDate2.date ? deathDate2.precision : undefined,
         death_location: deathLoc || undefined, death_place_id: deathPlaceId || undefined,
         is_living: isDeceased ? false : undefined,
         occupation: occupation || undefined, education: education || undefined, bio: bio || undefined,
@@ -228,7 +237,7 @@ export function AddPersonDialog({ open, onClose, treeId, relationship }: Props) 
           const rel = relationship.relation === "child"
             ? { person_a_id: relationship.anchorId, person_b_id: p.id, relationship_type: "parent" }
             : relationship.relation === "spouse"
-            ? { person_a_id: relationship.anchorId, person_b_id: p.id, relationship_type: coupleType, start_date: relStart || undefined, end_date: relEnd || undefined }
+            ? { person_a_id: relationship.anchorId, person_b_id: p.id, relationship_type: coupleType, ...coupleDates }
             : { person_a_id: p.id, person_b_id: relationship.anchorId, relationship_type: "parent" };
           await createRelationship(treeId, rel);
           if (relationship.relation === "child") {
@@ -375,9 +384,9 @@ export function AddPersonDialog({ open, onClose, treeId, relationship }: Props) 
                   <Label className="text-xs">Birth Date</Label>
                   <div className="flex gap-2">
                     <QualifierSelect value={birthDateQ} onChange={setBirthDateQ} />
-                    <Input type="date" value={birthDate} onChange={(e) => setBirthDate(e.target.value)} />
+                    <FlexDateInput {...birthDate} onChange={(date, precision) => setBirthDate({ date, precision })} />
                   </div>
-                  {birthDateQ === "between" && <Input type="date" value={birthDate2} onChange={(e) => setBirthDate2(e.target.value)} placeholder="End date" />}
+                  {birthDateQ === "between" && <FlexDateInput {...birthDate2} onChange={(date, precision) => setBirthDate2({ date, precision })} />}
                 </div>
                 <div className="space-y-1"><Label className="text-xs">Birth Location</Label><LocationInput value={birthLoc} onChange={(v, pid) => { setBirthLoc(v); setBirthPlaceId(pid); }} /></div>
                 <div className="space-y-1">
@@ -388,7 +397,7 @@ export function AddPersonDialog({ open, onClose, treeId, relationship }: Props) 
                       onChange={e => {
                         setIsDeceased(e.target.checked);
                         if (!e.target.checked) {
-                          setDeathDate(""); setDeathDateQ("exact"); setDeathDate2("");
+                          setDeathDate(NO_DATE); setDeathDateQ("exact"); setDeathDate2(NO_DATE);
                           setDeathLoc(""); setDeathPlaceId(null);
                         }
                       }}
@@ -403,9 +412,9 @@ export function AddPersonDialog({ open, onClose, treeId, relationship }: Props) 
                       <Label className="text-xs">Death Date</Label>
                       <div className="flex gap-2">
                         <QualifierSelect value={deathDateQ} onChange={setDeathDateQ} />
-                        <Input type="date" value={deathDate} onChange={(e) => setDeathDate(e.target.value)} />
+                        <FlexDateInput {...deathDate} onChange={(date, precision) => setDeathDate({ date, precision })} />
                       </div>
-                      {deathDateQ === "between" && <Input type="date" value={deathDate2} onChange={(e) => setDeathDate2(e.target.value)} placeholder="End date" />}
+                      {deathDateQ === "between" && <FlexDateInput {...deathDate2} onChange={(date, precision) => setDeathDate2({ date, precision })} />}
                     </div>
                     <div className="space-y-1"><Label className="text-xs">Death Location</Label><LocationInput value={deathLoc} onChange={(v, pid) => { setDeathLoc(v); setDeathPlaceId(pid); }} /></div>
                   </>
@@ -445,14 +454,14 @@ export function AddPersonDialog({ open, onClose, treeId, relationship }: Props) 
               </div>
               <div className="space-y-1">
                 <Label className="text-xs">Start Date <span className="text-muted-foreground">(optional)</span></Label>
-                <Input type="date" value={relStart} onChange={(e) => setRelStart(e.target.value)} />
+                <FlexDateInput {...relStart} onChange={(date, precision) => setRelStart({ date, precision })} />
               </div>
               <div className="space-y-1">
                 <label className="flex items-center gap-2 cursor-pointer">
                   <input
                     type="checkbox"
                     checked={relEnded}
-                    onChange={e => { setRelEnded(e.target.checked); if (!e.target.checked) setRelEnd(""); }}
+                    onChange={e => { setRelEnded(e.target.checked); if (!e.target.checked) setRelEnd(NO_DATE); }}
                     className="rounded"
                   />
                   <span className="text-xs font-medium">Ended</span>
@@ -461,7 +470,7 @@ export function AddPersonDialog({ open, onClose, treeId, relationship }: Props) 
               {relEnded && (
                 <div className="space-y-1">
                   <Label className="text-xs">End Date</Label>
-                  <Input type="date" value={relEnd} onChange={(e) => setRelEnd(e.target.value)} />
+                  <FlexDateInput {...relEnd} onChange={(date, precision) => setRelEnd({ date, precision })} />
                 </div>
               )}
             </fieldset>

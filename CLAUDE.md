@@ -44,7 +44,7 @@ Open-source genealogy app focused on storytelling and memories.
 - **Session isolation**: `queryClient.clear()` on login/logout to prevent cross-account data leaks.
 - **Production safety**: App refuses to start if `ENVIRONMENT=production` with default JWT secret
 - **Token revocation**: `token_version` on User model — incremented on password change, embedded in JWTs, checked on every auth
-- **Account deletion**: Requires password + no owned trees. Users must transfer tree ownership first via `PUT /trees/{id}/transfer`
+- **Account deletion**: Requires password + no owned trees. Users must transfer tree ownership first via `PUT /trees/{id}/transfer`. The last superadmin cannot delete their account
 - **Soft-delete**: Persons and stories use `deleted_at` instead of hard delete. Soft-deleted records excluded from all queries. Restorable via Trash in tree settings. Relationships/story-links to soft-deleted persons are filtered out in the frontend.
 - **Hooks rule**: All React hooks MUST be called before any conditional `return` statements. This is the #1 source of bugs in this codebase — always verify hook order when adding state to page components.
 
@@ -67,6 +67,8 @@ Open-source genealogy app focused on storytelling and memories.
 - **No deprecation suppression**: Always fix the root cause; never use `ignoreDeprecations`
 - **Utility functions**: `lib/person.ts` exports `getFullName()`, `getInitials()`, `genderColor()`. `lib/graphSettings.ts` exports `buildCardHtml()`, `genderIcon()`. Use these instead of inlining.
 - **Delete confirmations**: All destructive actions must use `ConfirmDialog` component. All delete buttons must have `disabled={mut.isPending}`.
+- **Permissions in the UI**: `useTreeRole()` gives `canEdit` and `canManage`; hide controls the user's role does not allow.
+- **Unsaved changes**: Render `UnsavedChangesGuard` in edit forms.
 - **Error boundary**: `ErrorBoundary` component wraps the app root in `App.tsx`.
 
 ### Routes (slug-based, nested paths)
@@ -117,7 +119,7 @@ Open-source genealogy app focused on storytelling and memories.
 - Story locations resolved via `searchPlaces()` against the geocoding cache
 
 ### Date display
-- Use `formatFlexDate(date, qualifier, date2, original)` from `@/lib/dates` everywhere
+- Use `formatFlexDate(date, qualifier, date2, original, precision, precision2)` from `@/lib/dates` everywhere, and `FlexDateInput` to enter dates that may lack a day or month
 - Dates parsed with `new Date(year, month-1, day)` to avoid timezone offset bugs — never `new Date("YYYY-MM-DD")`
 
 ### Geocoding

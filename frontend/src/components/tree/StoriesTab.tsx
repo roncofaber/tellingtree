@@ -21,7 +21,15 @@ import { ConfirmDialog } from "@/components/common/ConfirmDialog";
 import { StoryEditor, extractMentionPersonIds } from "@/components/editor/StoryEditor";
 import { LocationInput } from "@/components/common/LocationInput";
 import { loadGraphSettings } from "@/lib/graphSettings";
+import { useTreeRole } from "@/hooks/useTreeRole";
+import { usePage } from "@/hooks/usePage";
+import { UnsavedChangesGuard } from "@/components/common/UnsavedChangesGuard";
 import type { Story } from "@/types/story";
+
+/** Whether the editor state holds any text or image: an untouched editor also reports a value. */
+function hasContent(editorState: string): boolean {
+  return /"text":"[^"]|"type":"image"/.test(editorState);
+}
 
 type SortKey = "event-asc" | "event-desc" | "title-asc" | "added-desc";
 
@@ -40,10 +48,10 @@ function sortStories(stories: Story[], sort: SortKey): Story[] {
 export function StoriesTab({ treeId }: { treeId: string }) {
   const { treeSlug } = useParams<{ treeSlug: string }>();
   const queryClient = useQueryClient();
+  const { canEdit } = useTreeRole();
   const [search, setSearch] = useState("");
   const [confirmDeleteId, setConfirmDeleteId] = useState<string | null>(null);
   const [sort,   setSort]   = useState<SortKey>("event-desc");
-  const [page, setPage] = useState(0);
   const PAGE_SIZE = 20;
   const [tagFilter, setTagFilter] = useState<string>("all");
   const [personFilter, setPersonFilter] = useState<string>("all");
@@ -102,6 +110,17 @@ export function StoriesTab({ treeId }: { treeId: string }) {
     return m;
   }, [tagsData]);
 
+  const [confirmDiscard, setConfirmDiscard] = useState(false);
+  const dirty = dialogOpen && !!(title || eventDate || eventLocation || (editorContent && hasContent(editorContent)));
+
+  const closeDialog = () => {
+    setDialogOpen(false);
+    setTitle("");
+    setEditorContent(null);
+    setEventDate("");
+    setEventLocation("");
+  };
+
   const createMut = useMutation({
     mutationFn: () => {
       const personIds = editorContent ? extractMentionPersonIds(editorContent) : [];
@@ -115,11 +134,7 @@ export function StoriesTab({ treeId }: { treeId: string }) {
     },
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: queryKeys.stories.all(treeId) });
-      setDialogOpen(false);
-      setTitle("");
-      setEditorContent(null);
-      setEventDate("");
-      setEventLocation("");
+      closeDialog();
       toast.success("Story created");
     },
     onError: (e) => {
@@ -139,7 +154,6 @@ export function StoriesTab({ treeId }: { treeId: string }) {
   });
 
   const filtered = useMemo(() => {
-    setPage(0);
     let items = data?.items ?? [];
     const q = normalize(search.trim());
     if (q) items = items.filter(s => normalize(s.title).includes(q) || normalize(s.content ?? "").includes(q));
@@ -149,6 +163,7 @@ export function StoriesTab({ treeId }: { treeId: string }) {
   }, [data, search, sort, tagFilter, personFilter]);
 
   const totalPages = Math.ceil(filtered.length / PAGE_SIZE);
+  const [page, setPage] = usePage(`${search}|${sort}|${tagFilter}|${personFilter}`, totalPages);
   const paginated = filtered.slice(page * PAGE_SIZE, (page + 1) * PAGE_SIZE);
 
   if (isLoading) return <StoryListSkeleton rows={5} />;
@@ -243,8 +258,8 @@ export function StoriesTab({ treeId }: { treeId: string }) {
           </Select>
           <span className="text-xs text-muted-foreground whitespace-nowrap">{filtered.length} / {data?.total ?? 0}</span>
         </div>
-        <Dialog open={dialogOpen} onOpenChange={setDialogOpen}>
-          <Button className="h-8 shrink-0" onClick={() => setDialogOpen(true)}>+ New Story</Button>
+        <Dialog open={dialogOpen} onOpenChange={o => { if (!o && dirty) setConfirmDiscard(true); else setDialogOpen(o); }}>
+          {canEdit && <Button className="h-8 shrink-0" onClick={() => setDialogOpen(true)}>+ New Story</Button>}
           <DialogContent className="sm:max-w-4xl max-h-[90vh] overflow-y-auto">
             <DialogHeader><DialogTitle>Write a Story</DialogTitle></DialogHeader>
             <form onSubmit={e => { e.preventDefault(); createMut.mutate(); }} className="space-y-4">
@@ -262,7 +277,7 @@ export function StoriesTab({ treeId }: { treeId: string }) {
               </div>
               <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 sm:gap-4">
                 <div className="space-y-2"><Label>Event Date</Label><Input type="date" value={eventDate} onChange={e => setEventDate(e.target.value)} /></div>
-                <div className="space-y-2"><Label>Location</Label><LocationInput value={eventLocation} onChange={(v, _pid) => setEventLocation(v)} /></div>
+                <div className="space-y-2"><Label>Location</Label><LocationInput value={eventLocation} onChange={(v) => setEventLocation(v)} /></div>
               </div>
               <Button type="submit" className="w-full" disabled={createMut.isPending}>{createMut.isPending ? "Saving…" : "Save Story"}</Button>
             </form>
@@ -275,7 +290,7 @@ export function StoriesTab({ treeId }: { treeId: string }) {
           <p className="text-sm text-muted-foreground">
             {search || tagFilter !== "all" || personFilter !== "all" ? "No stories match your filters." : "No stories yet."}
           </p>
-          {!search && tagFilter === "all" && personFilter === "all" && (
+          {canEdit && !search && tagFilter === "all" && personFilter === "all" && (
             <button onClick={() => setDialogOpen(true)} className="text-sm text-primary hover:underline">
               + Write your first story
             </button>
@@ -314,7 +329,7 @@ export function StoriesTab({ treeId }: { treeId: string }) {
                   })}
                 </div>
               </div>
-              <DeleteIcon onClick={() => setConfirmDeleteId(s.id)} disabled={deleteMut.isPending} />
+              {canEdit && <DeleteIcon onClick={() => setConfirmDeleteId(s.id)} disabled={deleteMut.isPending} />}
             </div>
           ))}
         </div>
@@ -332,6 +347,15 @@ export function StoriesTab({ treeId }: { treeId: string }) {
         </div>
       )}
 
+      <UnsavedChangesGuard when={dirty} />
+      <ConfirmDialog
+        open={confirmDiscard}
+        onClose={() => setConfirmDiscard(false)}
+        onConfirm={closeDialog}
+        title="Discard story?"
+        message="What you have written will be lost."
+        confirmLabel="Discard"
+      />
       <ConfirmDialog
         open={!!confirmDeleteId}
         onClose={() => setConfirmDeleteId(null)}

@@ -89,11 +89,9 @@ export function PersonCompare({ treeId, personAId, personBId, onMerged }: Props)
   });
 
   const fmtDate = (p: Person, field: "birth" | "death") => {
-    const d = field === "birth" ? p.birth_date : p.death_date;
-    const q = field === "birth" ? p.birth_date_qualifier : p.death_date_qualifier;
-    const d2 = field === "birth" ? p.birth_date_2 : p.death_date_2;
-    const orig = field === "birth" ? p.birth_date_original : p.death_date_original;
-    return formatFlexDate(d, q, d2, orig);
+    return field === "birth"
+      ? formatFlexDate(p.birth_date, p.birth_date_qualifier, p.birth_date_2, p.birth_date_original, p.birth_date_precision, p.birth_date_2_precision)
+      : formatFlexDate(p.death_date, p.death_date_qualifier, p.death_date_2, p.death_date_original, p.death_date_precision, p.death_date_2_precision);
   };
 
   return (

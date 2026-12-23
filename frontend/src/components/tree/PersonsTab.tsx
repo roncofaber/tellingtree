@@ -13,6 +13,8 @@ import { Input } from "@/components/ui/input";
 import { Select, SelectContent, SelectItem, SelectTrigger } from "@/components/ui/select";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import { TableRowsSkeleton } from "@/components/common/Skeleton";
+import { useTreeRole } from "@/hooks/useTreeRole";
+import { usePage } from "@/hooks/usePage";
 import { AddPersonDialog } from "@/components/common/AddPersonDialog";
 import type { Person } from "@/types/person";
 
@@ -38,6 +40,7 @@ function sortPersons(persons: Person[], sort: SortKey): Person[] {
 export function PersonsTab({ treeId }: { treeId: string }) {
   const { treeSlug } = useParams<{ treeSlug: string }>();
   const queryClient = useQueryClient();
+  const { canEdit } = useTreeRole();
 
   // Filter state
   const [search,  setSearch]  = useState("");
@@ -47,7 +50,6 @@ export function PersonsTab({ treeId }: { treeId: string }) {
 
   const [addDialogOpen, setAddDialogOpen] = useState(false);
   const [deleteId, setDeleteId] = useState<string | null>(null);
-  const [page, setPage] = useState(0);
   const [pageSize, setPageSize] = useState(50);
 
   const { data, isLoading } = useQuery({
@@ -83,7 +85,6 @@ export function PersonsTab({ treeId }: { treeId: string }) {
 
   // Client-side filter + sort
   const filtered = useMemo(() => {
-    setPage(0);
     let items = data?.items ?? [];
     const q = normalize(search.trim());
     if (q) items = items.filter((p) => {
@@ -97,6 +98,7 @@ export function PersonsTab({ treeId }: { treeId: string }) {
   }, [data, search, sexFilter, livingFilter, sort]);
 
   const totalPages = Math.ceil(filtered.length / pageSize);
+  const [page, setPage] = usePage(`${search}|${sexFilter}|${livingFilter}|${sort}`, totalPages);
   const paginated = filtered.slice(page * pageSize, (page + 1) * pageSize);
 
   if (isLoading) return <TableRowsSkeleton rows={8} />;
@@ -149,7 +151,7 @@ export function PersonsTab({ treeId }: { treeId: string }) {
             {filtered.length} / {data?.total ?? 0} people
           </span>
         </div>
-        <Button className="h-8 shrink-0" onClick={() => setAddDialogOpen(true)}>+ Add Person</Button>
+        {canEdit && <Button className="h-8 shrink-0" onClick={() => setAddDialogOpen(true)}>+ Add Person</Button>}
         <AddPersonDialog open={addDialogOpen} treeId={treeId} onClose={() => setAddDialogOpen(false)} />
       </div>
 
@@ -190,8 +192,8 @@ export function PersonsTab({ treeId }: { treeId: string }) {
           <TableBody>
           {paginated.map((p) => {
             const name = [p.given_name, p.family_name].filter(Boolean).join(" ") || "Unnamed";
-            const born = formatFlexDate(p.birth_date, p.birth_date_qualifier, p.birth_date_2, p.birth_date_original);
-            const died = formatFlexDate(p.death_date, p.death_date_qualifier, p.death_date_2, p.death_date_original);
+            const born = formatFlexDate(p.birth_date, p.birth_date_qualifier, p.birth_date_2, p.birth_date_original, p.birth_date_precision, p.birth_date_2_precision);
+            const died = formatFlexDate(p.death_date, p.death_date_qualifier, p.death_date_2, p.death_date_original, p.death_date_precision, p.death_date_2_precision);
             return (
               <TableRow key={p.id}>
                 <TableCell className="max-w-[250px]">
@@ -207,8 +209,8 @@ export function PersonsTab({ treeId }: { treeId: string }) {
                 <TableCell className="text-sm text-muted-foreground hidden lg:table-cell">{connectionCounts.get(p.id) ?? 0}</TableCell>
                 <TableCell>
                   <div className="flex gap-1.5">
-                    <EditIcon href={`/trees/${treeSlug}/people/${p.id}`} />
-                    <DeleteIcon onClick={() => setDeleteId(p.id)} disabled={deleteMut.isPending} />
+                    {canEdit && <EditIcon href={`/trees/${treeSlug}/people/${p.id}`} />}
+                    {canEdit && <DeleteIcon onClick={() => setDeleteId(p.id)} disabled={deleteMut.isPending} />}
                   </div>
                 </TableCell>
               </TableRow>

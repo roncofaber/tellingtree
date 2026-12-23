@@ -4,6 +4,7 @@ import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
 import { toast } from "sonner";
 import { listTreePlaceDetails, listTreePlaces, updatePlace, deletePlace, searchPlaces, batchGeocode, type BatchGeocodeEvent } from "@/api/places";
 import { listPersons, updatePerson } from "@/api/persons";
+import { ConfirmDialog } from "@/components/common/ConfirmDialog";
 import { queryKeys } from "@/lib/queryKeys";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -615,6 +616,7 @@ export function PlacesManageTab({ treeId }: { treeId: string }) {
   const queryClient = useQueryClient();
   const [search,          setSearch]          = useState("");
   const [editing,         setEditing]         = useState<Place | null>(null);
+  const [deleting,        setDeleting]        = useState<Place | null>(null);
   const [collapsedCountries, setCollapsedCountries] = useState<Set<string>>(new Set());
   const [expandedPersons,   setExpandedPersons]    = useState<Set<string>>(new Set());
 
@@ -815,7 +817,7 @@ export function PlacesManageTab({ treeId }: { treeId: string }) {
                           <TableCell>
                             <div className="flex gap-1" onClick={e => e.stopPropagation()}>
                               <EditIcon onClick={() => setEditing(p)} />
-                              <DeleteIcon onClick={() => deleteMut.mutate(p.id)} />
+                              <DeleteIcon onClick={() => setDeleting(p)} disabled={deleteMut.isPending} />
                             </div>
                           </TableCell>
                         </TableRow>
@@ -834,6 +836,14 @@ export function PlacesManageTab({ treeId }: { treeId: string }) {
         </TabsContent>
       </Tabs>
 
+      <ConfirmDialog
+        open={!!deleting}
+        onClose={() => setDeleting(null)}
+        onConfirm={() => { if (deleting) deleteMut.mutate(deleting.id); }}
+        title={`Delete "${deleting?.display_name}"?`}
+        message="People linked to this place keep the written location, but lose the map position."
+        isPending={deleteMut.isPending}
+      />
       <EditPlaceDialog place={editing} treeId={treeId} onClose={() => setEditing(null)} />
     </div>
   );
