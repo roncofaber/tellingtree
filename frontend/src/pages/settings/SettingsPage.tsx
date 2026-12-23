@@ -2,7 +2,6 @@ import { useRef, useState, type FormEvent } from "react";
 import { ExternalLink } from "lucide-react";
 import { useNavigate } from "react-router-dom";
 import { useMutation } from "@tanstack/react-query";
-import { toast } from "sonner";
 import { useAuth } from "@/hooks/useAuth";
 import * as authApi from "@/api/auth";
 import { Button } from "@/components/ui/button";
@@ -39,9 +38,8 @@ export function SettingsPage() {
     mutationFn: () => authApi.updateMe({ full_name: fullName, email }),
     onSuccess: async () => {
       await refreshUser();
-      toast.success("Profile updated");
     },
-    onError: (err) => toast.error(err instanceof Error ? err.message : "Failed to update profile"),
+    meta: { successMessage: "Profile updated" },
   });
 
   const passwordMut = useMutation({
@@ -50,10 +48,9 @@ export function SettingsPage() {
       setCurrentPassword("");
       setNewPassword("");
       setConfirmPassword("");
-      toast.success("Password changed. Logging you out…");
       setTimeout(() => logout(), 2000);
     },
-    onError: (err) => toast.error(err instanceof Error ? err.message : "Failed to change password"),
+    meta: { successMessage: "Password changed. Logging you out…" },
   });
 
   const avatarUploadMut = useMutation({
@@ -61,9 +58,8 @@ export function SettingsPage() {
     onSuccess: async () => {
       await refreshUser();
       setAvatarVersion(v => v + 1);
-      toast.success("Profile picture updated");
     },
-    onError: (err) => toast.error(err instanceof Error ? err.message : "Upload failed"),
+    meta: { successMessage: "Profile picture updated" },
   });
 
   const avatarRemoveMut = useMutation({
@@ -71,9 +67,8 @@ export function SettingsPage() {
     onSuccess: async () => {
       await refreshUser();
       setAvatarVersion(v => v + 1);
-      toast.success("Profile picture removed");
     },
-    onError: (err) => toast.error(err instanceof Error ? err.message : "Failed to remove"),
+    meta: { successMessage: "Profile picture removed" },
   });
 
   const deleteMut = useMutation({
@@ -82,7 +77,6 @@ export function SettingsPage() {
       logout();
       navigate("/login");
     },
-    onError: (err) => toast.error(err instanceof Error ? err.message : "Failed to delete account"),
   });
 
   const handleUpdateProfile = (e: FormEvent) => { e.preventDefault(); profileMut.mutate(); };

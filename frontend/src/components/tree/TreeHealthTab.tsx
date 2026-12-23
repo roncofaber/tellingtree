@@ -1,10 +1,8 @@
 import { useMemo, useState } from "react";
 import { Link, useParams } from "react-router-dom";
 import { useQuery } from "@tanstack/react-query";
+import { personsQuery, relationshipsQuery } from "@/lib/queries";
 import { EMPTY_LIST } from "@/lib/constants";
-import { listPersons } from "@/api/persons";
-import { listRelationships } from "@/api/relationships";
-import { queryKeys } from "@/lib/queryKeys";
 import { getFullName } from "@/lib/person";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
@@ -58,17 +56,10 @@ export function TreeHealthTab({ treeId }: { treeId: string }) {
     const next = new Set(prev); next.delete(key); saveDismissed(treeId, next); return next;
   });
 
-  const { data: personsData, isLoading: pLoad } = useQuery({
-    queryKey: queryKeys.persons.full(treeId),
-    queryFn: () => listPersons(treeId, 0, 50000),
-  });
+  const { data: persons = EMPTY_LIST, isLoading: pLoad } = useQuery(personsQuery(treeId));
 
-  const { data: relsData, isLoading: rLoad } = useQuery({
-    queryKey: queryKeys.relationships.full(treeId),
-    queryFn: () => listRelationships(treeId, 0, 50000),
-  });
+  const { data: relationships = EMPTY_LIST, isLoading: rLoad } = useQuery(relationshipsQuery(treeId));
 
-  const persons = personsData?.items ?? EMPTY_LIST;
 
   const allIssues = useMemo((): Issue[] => {
     const result: Issue[] = [];
@@ -99,7 +90,7 @@ export function TreeHealthTab({ treeId }: { treeId: string }) {
     if (ungeocoded.length > 0) result.push({ type: "ungeocoded", severity: "info", label: "Ungeocoded locations", persons: ungeocoded });
 
     const relPersonIds = new Set<string>();
-    for (const r of relsData?.items ?? []) { relPersonIds.add(r.person_a_id); relPersonIds.add(r.person_b_id); }
+    for (const r of relationships) { relPersonIds.add(r.person_a_id); relPersonIds.add(r.person_b_id); }
     const orphans = persons.filter(p => !relPersonIds.has(p.id));
     if (orphans.length > 0) result.push({ type: "orphan", severity: "warning", label: "No relationships (disconnected)", persons: orphans });
 
@@ -117,7 +108,7 @@ export function TreeHealthTab({ treeId }: { treeId: string }) {
     if (unrealisticAge.length > 0) result.push({ type: "unrealistic-age", severity: "warning", label: "Unrealistic age (over 125 years)", persons: unrealisticAge });
 
     return result;
-  }, [persons, relsData]);
+  }, [persons, relationships]);
 
   // Split into active (not dismissed) and dismissed
   const { activeIssues, dismissedItems } = useMemo(() => {

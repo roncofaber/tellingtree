@@ -1,9 +1,9 @@
 import { useEffect } from "react";
-import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
+import { useMutation, useQuery } from "@tanstack/react-query";
+import { notificationsQuery, treesQuery } from "@/lib/queries";
 import { useNavigate } from "react-router-dom";
 import { Check } from "lucide-react";
-import { listNotifications, markAllRead, markRead, type Notification } from "@/api/notifications";
-import { listTrees } from "@/api/trees";
+import { markAllRead, markRead, type Notification } from "@/api/notifications";
 import { formatRelativeTime } from "@/lib/dates";
 import { queryKeys } from "@/lib/queryKeys";
 import { Button } from "@/components/ui/button";
@@ -12,27 +12,19 @@ import { PageHeader } from "@/components/common/PageHeader";
 
 export function NotificationsPage() {
   const navigate = useNavigate();
-  const queryClient = useQueryClient();
 
-  const { data: notifications, isLoading } = useQuery({
-    queryKey: ["notifications", "all"],
-    queryFn: () => listNotifications(false, 100),
-  });
+  const { data: notifications, isLoading } = useQuery(notificationsQuery(100));
 
-  const { data: trees } = useQuery({
-    queryKey: queryKeys.trees.all(),
-    queryFn: () => listTrees(),
-    staleTime: 60_000,
-  });
+  const { data: trees } = useQuery(treesQuery());
 
   const markReadMut = useMutation({
     mutationFn: (id: string) => markRead(id),
-    onSuccess: () => queryClient.invalidateQueries({ queryKey: ["notifications"] }),
+    meta: { invalidates: [queryKeys.notifications.all()] },
   });
 
   const markAllMut = useMutation({
     mutationFn: markAllRead,
-    onSuccess: () => queryClient.invalidateQueries({ queryKey: ["notifications"] }),
+    meta: { invalidates: [queryKeys.notifications.all()] },
   });
 
   // Clear the badge automatically when the page is opened.
@@ -47,7 +39,7 @@ export function NotificationsPage() {
       else if (n.type === "account_approved") navigate("/dashboard");
       return;
     }
-    const slug = trees?.items?.find((t: { id: string; slug: string }) => t.id === n.tree_id)?.slug;
+    const slug = trees?.find((t: { id: string; slug: string }) => t.id === n.tree_id)?.slug;
     if (!slug || !n.entity_id) return;
     if (n.entity_type === "person") navigate(`/trees/${slug}/people/${n.entity_id}`);
     else if (n.entity_type === "story") navigate(`/trees/${slug}/stories/${n.entity_id}`);

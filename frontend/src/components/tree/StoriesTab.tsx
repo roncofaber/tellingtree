@@ -2,14 +2,11 @@ import { useEffect, useMemo, useRef, useState } from "react";
 
 const normalize = (s: string) => s.normalize("NFD").replace(/[̀-ͯ]/g, "").toLowerCase();
 import { Link, useParams } from "react-router-dom";
-import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
+import { useQuery } from "@tanstack/react-query";
+import { personsQuery, relationshipsQuery, storiesQuery, tagsQuery } from "@/lib/queries";
+import { useTreeMutation } from "@/hooks/useTreeMutation";
 import { EMPTY_LIST } from "@/lib/constants";
-import { toast } from "sonner";
-import { listStories, createStory, deleteStory } from "@/api/stories";
-import { listPersons } from "@/api/persons";
-import { listRelationships } from "@/api/relationships";
-import { listTags } from "@/api/tags";
-import { queryKeys } from "@/lib/queryKeys";
+import { createStory, deleteStory } from "@/api/stories";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
@@ -49,7 +46,6 @@ function sortStories(stories: Story[], sort: SortKey): Story[] {
 
 export function StoriesTab({ treeId }: { treeId: string }) {
   const { treeSlug } = useParams<{ treeSlug: string }>();
-  const queryClient = useQueryClient();
   const { canEdit } = useTreeRole();
   const [search, setSearch] = useState("");
   const [confirmDeleteId, setConfirmDeleteId] = useState<string | null>(null);
@@ -74,23 +70,12 @@ export function StoriesTab({ treeId }: { treeId: string }) {
   const [eventDate,     setEventDate]     = useState("");
   const [eventLocation, setEventLocation] = useState("");
 
-  const { data, isLoading } = useQuery({
-    queryKey: queryKeys.stories.all(treeId),
-    queryFn:  () => listStories(treeId, { limit: 10000 }),
-  });
+  const { data, isLoading } = useQuery(storiesQuery(treeId));
 
-  const { data: personsData } = useQuery({
-    queryKey: queryKeys.persons.full(treeId),
-    queryFn: () => listPersons(treeId, 0, 50000),
-  });
+  const { data: persons = EMPTY_LIST } = useQuery(personsQuery(treeId));
 
-  const { data: relsData } = useQuery({
-    queryKey: queryKeys.relationships.full(treeId),
-    queryFn: () => listRelationships(treeId, 0, 50000),
-  });
+  const { data: relationships = EMPTY_LIST } = useQuery(relationshipsQuery(treeId));
 
-  const persons = personsData?.items ?? EMPTY_LIST;
-  const relationships = relsData?.items ?? EMPTY_LIST;
   const myPersonId = loadGraphSettings(treeId).myPersonId;
 
   const personMap = useMemo(() => {
@@ -101,16 +86,13 @@ export function StoriesTab({ treeId }: { treeId: string }) {
     return m;
   }, [persons]);
 
-  const { data: tagsData } = useQuery({
-    queryKey: queryKeys.tags.all(treeId),
-    queryFn: () => listTags(treeId),
-  });
+  const { data: tags = EMPTY_LIST } = useQuery(tagsQuery(treeId));
 
   const tagMap = useMemo(() => {
     const m = new Map<string, { name: string; color: string | null }>();
-    for (const t of tagsData ?? []) m.set(t.id, { name: t.name, color: t.color });
+    for (const t of tags) m.set(t.id, { name: t.name, color: t.color });
     return m;
-  }, [tagsData]);
+  }, [tags]);
 
   const [confirmDiscard, setConfirmDiscard] = useState(false);
   const dirty = dialogOpen && !!(title || eventDate || eventLocation || (editorContent && hasContent(editorContent)));
@@ -123,7 +105,7 @@ export function StoriesTab({ treeId }: { treeId: string }) {
     setEventLocation("");
   };
 
-  const createMut = useMutation({
+  const createMut = useTreeMutation(treeId, {
     mutationFn: () => {
       const personIds = editorContent ? extractMentionPersonIds(editorContent) : [];
       return createStory(treeId, {
@@ -134,29 +116,17 @@ export function StoriesTab({ treeId }: { treeId: string }) {
         person_ids: personIds,
       });
     },
-    onSuccess: () => {
-      queryClient.invalidateQueries({ queryKey: queryKeys.stories.all(treeId) });
-      closeDialog();
-      toast.success("Story created");
-    },
-    onError: (e) => {
-      toast.error(e instanceof Error ? e.message : "Failed to create story");
-    },
+    onSuccess: () => closeDialog(),
+    successMessage: "Story created",
   });
 
-  const deleteMut = useMutation({
+  const deleteMut = useTreeMutation(treeId, {
     mutationFn: (id: string) => deleteStory(treeId, id),
-    onSuccess:  () => {
-      queryClient.invalidateQueries({ queryKey: queryKeys.stories.all(treeId) });
-      toast.success("Story deleted");
-    },
-    onError: (e) => {
-      toast.error(e instanceof Error ? e.message : "Failed to delete story");
-    },
+    successMessage: "Story deleted",
   });
 
   const filtered = useMemo(() => {
-    let items = data?.items ?? [];
+    let items = data ?? [];
     const q = normalize(search.trim());
     if (q) items = items.filter(s => normalize(s.title).includes(q) || normalize(s.content ?? "").includes(q));
     if (tagFilter !== "all") items = items.filter(s => s.tag_ids.includes(tagFilter));
@@ -175,14 +145,14 @@ export function StoriesTab({ treeId }: { treeId: string }) {
       <div className="flex flex-wrap gap-2 items-center justify-between">
         <div className="flex flex-wrap gap-2 items-center flex-1 min-w-0">
           <Input placeholder="Search stories…" value={search} onChange={e => setSearch(e.target.value)} className="h-8 w-full sm:w-48" />
-          {(tagsData ?? []).length > 0 && (
+          {tags.length > 0 && (
             <Select value={tagFilter} onValueChange={v => { if (v !== null) setTagFilter(v); }}>
               <SelectTrigger className="h-8 w-36">
                 <span className="text-sm">{tagFilter === "all" ? "All tags" : (tagMap.get(tagFilter)?.name ?? tagFilter)}</span>
               </SelectTrigger>
               <SelectContent>
                 <SelectItem value="all">All tags</SelectItem>
-                {(tagsData ?? []).map(t => (
+                {tags.map(t => (
                   <SelectItem key={t.id} value={t.id}>
                     <span className="flex items-center gap-2">
                       {t.color && <span className="w-2 h-2 rounded-full shrink-0" style={{ backgroundColor: t.color }} />}
@@ -258,7 +228,7 @@ export function StoriesTab({ treeId }: { treeId: string }) {
               <SelectItem value="added-desc">Recently added</SelectItem>
             </SelectContent>
           </Select>
-          <span className="text-xs text-muted-foreground whitespace-nowrap">{filtered.length} / {data?.total ?? 0}</span>
+          <span className="text-xs text-muted-foreground whitespace-nowrap">{filtered.length} / {data?.length ?? 0}</span>
         </div>
         <Dialog open={dialogOpen} onOpenChange={o => { if (!o && dirty) setConfirmDiscard(true); else setDialogOpen(o); }}>
           {canEdit && <Button className="h-8 shrink-0" onClick={() => setDialogOpen(true)}>+ New Story</Button>}

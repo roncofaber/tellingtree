@@ -1,9 +1,10 @@
 import { useState } from "react";
 import { Link, useParams } from "react-router-dom";
-import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
-import { toast } from "sonner";
-import { listPersons, mergePersons } from "@/api/persons";
-import { queryKeys } from "@/lib/queryKeys";
+import { useQuery } from "@tanstack/react-query";
+import { EMPTY_LIST } from "@/lib/constants";
+import { personsQuery } from "@/lib/queries";
+import { useTreeMutation } from "@/hooks/useTreeMutation";
+import { mergePersons } from "@/api/persons";
 import { getFullName, getInitials, genderColor } from "@/lib/person";
 import { formatFlexDate } from "@/lib/dates";
 import { Button } from "@/components/ui/button";
@@ -52,19 +53,14 @@ interface Props {
 }
 
 export function PersonCompare({ treeId, personAId, personBId, onMerged }: Props) {
-  const queryClient = useQueryClient();
   const [searchA, setSearchA] = useState("");
   const [searchB, setSearchB] = useState("");
   const [selectedA, setSelectedA] = useState<string | null>(personAId ?? null);
   const [selectedB, setSelectedB] = useState<string | null>(personBId ?? null);
   const [confirmMerge, setConfirmMerge] = useState<"a-into-b" | "b-into-a" | null>(null);
 
-  const { data: personsData } = useQuery({
-    queryKey: queryKeys.persons.full(treeId),
-    queryFn: () => listPersons(treeId, 0, 50000),
-  });
+  const { data: persons = EMPTY_LIST } = useQuery(personsQuery(treeId));
 
-  const persons = personsData?.items ?? [];
   const personA = selectedA ? persons.find(p => p.id === selectedA) : null;
   const personB = selectedB ? persons.find(p => p.id === selectedB) : null;
 
@@ -75,17 +71,14 @@ export function PersonCompare({ treeId, personAId, personBId, onMerged }: Props)
       .slice(0, 6);
   };
 
-  const mergeMut = useMutation({
+  const mergeMut = useTreeMutation(treeId, {
     mutationFn: ({ keeperId, duplicateId }: { keeperId: string; duplicateId: string }) =>
       mergePersons(treeId, keeperId, duplicateId),
     onSuccess: () => {
-      queryClient.invalidateQueries({ queryKey: queryKeys.persons.all(treeId) });
-      queryClient.invalidateQueries({ queryKey: queryKeys.relationships.all(treeId) });
-      toast.success("Persons merged");
       setConfirmMerge(null);
       onMerged?.();
     },
-    onError: (e) => toast.error(e instanceof Error ? e.message : "Merge failed"),
+    successMessage: "Persons merged",
   });
 
   const fmtDate = (p: Person, field: "birth" | "death") => {

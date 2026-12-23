@@ -1,10 +1,10 @@
 import { useEffect, useRef, useState } from "react";
 import { createPortal } from "react-dom";
-import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
+import { useQuery, useMutation } from "@tanstack/react-query";
+import { notificationsQuery, treesQuery, unreadCountQuery } from "@/lib/queries";
 import { useNavigate, Link } from "react-router-dom";
 import { Bell, Check } from "lucide-react";
-import { listNotifications, getUnreadCount, markRead, markAllRead, type Notification } from "@/api/notifications";
-import { listTrees } from "@/api/trees";
+import { markRead, markAllRead, type Notification } from "@/api/notifications";
 import { formatRelativeTime } from "@/lib/dates";
 import { queryKeys } from "@/lib/queryKeys";
 
@@ -13,18 +13,13 @@ interface Props {
 }
 
 export function NotificationBell({ variant = "default" }: Props) {
-  const queryClient = useQueryClient();
   const navigate = useNavigate();
   const [open, setOpen] = useState(false);
   const buttonRef = useRef<HTMLButtonElement>(null);
   const dropdownRef = useRef<HTMLDivElement>(null);
   const [dropdownStyle, setDropdownStyle] = useState<React.CSSProperties>({});
 
-  const { data: trees } = useQuery({
-    queryKey: queryKeys.trees.all(),
-    queryFn: () => listTrees(),
-    staleTime: 60_000,
-  });
+  const { data: trees } = useQuery(treesQuery());
 
   useEffect(() => {
     function handleClick(e: MouseEvent) {
@@ -37,33 +32,20 @@ export function NotificationBell({ variant = "default" }: Props) {
     return () => document.removeEventListener("mousedown", handleClick);
   }, []);
 
-  const { data: countData } = useQuery({
-    queryKey: ["notifications", "count"],
-    queryFn: () => getUnreadCount(),
-    refetchInterval: 30000,
-  });
+  const { data: unread = 0 } = useQuery(unreadCountQuery());
 
-  const { data: notifications } = useQuery({
-    queryKey: ["notifications", "list"],
-    queryFn: () => listNotifications(false, 20),
-    enabled: open,
-  });
+  const { data: notifications } = useQuery({ ...notificationsQuery(20), enabled: open });
 
   const markReadMut = useMutation({
     mutationFn: (id: string) => markRead(id),
-    onSuccess: () => {
-      queryClient.invalidateQueries({ queryKey: ["notifications"] });
-    },
+    meta: { invalidates: [queryKeys.notifications.all()] },
   });
 
   const markAllMut = useMutation({
     mutationFn: markAllRead,
-    onSuccess: () => {
-      queryClient.invalidateQueries({ queryKey: ["notifications"] });
-    },
+    meta: { invalidates: [queryKeys.notifications.all()] },
   });
 
-  const unread = countData?.count ?? 0;
 
   const handleNotificationClick = (n: Notification) => {
     if (!n.read_at) markReadMut.mutate(n.id);
@@ -73,7 +55,7 @@ export function NotificationBell({ variant = "default" }: Props) {
       else if (n.type === "account_approved") navigate("/dashboard");
       return;
     }
-    const slug = trees?.items?.find(t => t.id === n.tree_id)?.slug;
+    const slug = trees?.find(t => t.id === n.tree_id)?.slug;
     if (!slug || !n.entity_id) return;
     if (n.entity_type === "person") navigate(`/trees/${slug}/people/${n.entity_id}`);
     else if (n.entity_type === "story") navigate(`/trees/${slug}/stories/${n.entity_id}`);

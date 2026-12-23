@@ -29,7 +29,7 @@ The `frontend/` directory is a Vite + React + TypeScript SPA.
 | Concern | Solution |
 |---------|----------|
 | Component library | Shadcn/ui v4 (built on Base UI / Radix primitives) |
-| API state | TanStack Query v5 — all fetches, mutations, cache invalidation |
+| API state | TanStack Query v5: queries in `lib/queries.ts`, changes through `useTreeMutation`, messages and refreshes in `lib/queryClient.ts` |
 | Routing | React Router v6 |
 | Tokens | In-memory React state (not localStorage) — harder to steal via XSS |
 | Auth refresh | API client auto-retries on 401 via refresh token |
@@ -44,7 +44,7 @@ frontend/
 │   ├── contexts/     # AuthContext — tokens, login, logout, auto-refresh
 │   ├── components/   # UI: layout/, common/, tree/, ui/ (Shadcn auto-generated)
 │   ├── pages/        # Route-level components
-│   ├── lib/          # queryKeys, constants, utils
+│   ├── lib/          # queries, queryKeys, queryClient, constants, utils
 │   └── types/        # TypeScript interfaces mirroring API schemas
 ```
 

@@ -70,6 +70,8 @@ Open-source genealogy app focused on storytelling and memories.
 - **API imports**: Use `@/api/...` aliases — path defined in `tsconfig.app.json`
 - **No baseUrl**: TypeScript paths use `@/*` alias only; do not add `baseUrl` (deprecated in TS 5.8+)
 - **Query keys**: All TanStack Query keys live in `frontend/src/lib/queryKeys.ts`
+- **Queries**: Define them once in `lib/queries.ts` and call `useQuery(personsQuery(treeId))`; they wait while an id is undefined
+- **Mutations**: Use `useTreeMutation(treeId, { mutationFn, successMessage })` for changes in a tree, and `useMutation` with `meta: { successMessage, invalidates }` elsewhere. Errors are shown by the global handler, so add no `onError` toast
 - **No deprecation suppression**: Always fix the root cause; never use `ignoreDeprecations`
 - **Utility functions**: `lib/person.ts` exports `getFullName()`, `getInitials()`, `genderColor()`, `userInitials()`. `lib/dates.ts` exports `formatRelativeTime()`. `lib/graphSettings.ts` exports `buildCardHtml()`, `genderIcon()`. Use these instead of inlining.
 - **Delete confirmations**: All destructive actions must use `ConfirmDialog` component. All delete buttons must have `disabled={mut.isPending}`.

@@ -5,15 +5,12 @@ import { AddPersonDialog } from "@/components/common/AddPersonDialog";
 import { PageHeader } from "@/components/common/PageHeader";
 import { genderColor, getFullName } from "@/lib/person";
 import { useQuery } from "@tanstack/react-query";
+import { getErrorMessage } from "@/lib/errors";
+import { personCountQuery, personsQuery, relationshipsQuery, storiesQuery, storyCountQuery, treePlaceDetailsQuery, treePlacesQuery, treeQuery } from "@/lib/queries";
 import { EMPTY_LIST } from "@/lib/constants";
-import { getTree, searchTree, type SearchResult } from "@/api/trees";
-import { listPersons } from "@/api/persons";
-import { listRelationships } from "@/api/relationships";
-import { listStories } from "@/api/stories";
-import { listTreePlaces, listTreePlaceDetails } from "@/api/places";
+import { searchTree, type SearchResult } from "@/api/trees";
 import { formatFlexDate } from "@/lib/dates";
 import { useTreeRole } from "@/hooks/useTreeRole";
-import { queryKeys } from "@/lib/queryKeys";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { Card, CardContent } from "@/components/ui/card";
 import { LoadingSpinner } from "@/components/common/LoadingSpinner";
@@ -49,15 +46,14 @@ function DashboardTab({ treeId, treeSlug }: { treeId: string; treeSlug: string }
   const { canEdit } = useTreeRole();
   const [addPersonOpen, setAddPersonOpen] = useState(false);
 
-  const { data: personsData }     = useQuery({ queryKey: queryKeys.persons.stat(treeId),          queryFn: () => listPersons(treeId, 0, 1),          enabled: !!treeId });
-  const { data: storiesData }     = useQuery({ queryKey: queryKeys.stories.stat(treeId),          queryFn: () => listStories(treeId, { limit: 1 }),  enabled: !!treeId });
-  const { data: places }          = useQuery({ queryKey: queryKeys.places.forTree(treeId),        queryFn: () => listTreePlaces(treeId),             enabled: !!treeId });
-  const { data: fullPersonsData } = useQuery({ queryKey: queryKeys.persons.full(treeId),          queryFn: () => listPersons(treeId, 0, 50000),      enabled: !!treeId });
-  const { data: fullStoriesData } = useQuery({ queryKey: queryKeys.stories.recent(treeId),        queryFn: () => listStories(treeId, { limit: 20 }), enabled: !!treeId });
-  const { data: fullRelsData }    = useQuery({ queryKey: queryKeys.relationships.full(treeId),    queryFn: () => listRelationships(treeId, 0, 50000),enabled: !!treeId });
-  const { data: placeDetails }    = useQuery({ queryKey: queryKeys.places.forTreeDetails(treeId), queryFn: () => listTreePlaceDetails(treeId),       enabled: !!treeId });
+  const { data: personCount }     = useQuery(personCountQuery(treeId));
+  const { data: storyCount }     = useQuery(storyCountQuery(treeId));
+  const { data: places }          = useQuery(treePlacesQuery(treeId));
+  const { data: persons = EMPTY_LIST } = useQuery(personsQuery(treeId));
+  const { data: latestStories = EMPTY_LIST } = useQuery(storiesQuery(treeId, { limit: 20 }));
+  const { data: relationships = EMPTY_LIST }    = useQuery(relationshipsQuery(treeId));
+  const { data: placeDetails }    = useQuery(treePlaceDetailsQuery(treeId));
 
-  const persons = fullPersonsData?.items ?? EMPTY_LIST;
 
   const stats = useMemo(() => {
     const genders: Record<string, number> = {};
@@ -86,7 +82,7 @@ function DashboardTab({ treeId, treeSlug }: { treeId: string; treeSlug: string }
     }
 
     const relTypes: Record<string, number> = {};
-    for (const r of fullRelsData?.items ?? []) {
+    for (const r of relationships) {
       if (r.relationship_type === "child") continue;
       relTypes[r.relationship_type] = (relTypes[r.relationship_type] ?? 0) + 1;
     }
@@ -98,14 +94,14 @@ function DashboardTab({ treeId, treeSlug }: { treeId: string; treeSlug: string }
       topOccupations:   topN(allOccupations, 5),
       topSurnames:      topN(allSurnames, 5),
     };
-  }, [persons, fullRelsData]);
+  }, [persons, relationships]);
 
   const recentPersons = useMemo(() =>
     [...persons].sort((a, b) => b.created_at.localeCompare(a.created_at)).slice(0, 6),
     [persons]);
   const recentStories = useMemo(() =>
-    [...(fullStoriesData?.items ?? [])].sort((a, b) => b.created_at.localeCompare(a.created_at)).slice(0, 5),
-    [fullStoriesData]);
+    [...latestStories].sort((a, b) => b.created_at.localeCompare(a.created_at)).slice(0, 5),
+    [latestStories]);
 
   const upcomingBirthdays = useMemo(() => {
     const today = new Date();
@@ -168,12 +164,12 @@ function DashboardTab({ treeId, treeSlug }: { treeId: string; treeSlug: string }
 
     // Orphan persons (no relationships)
     const relPersonIds = new Set<string>();
-    for (const r of fullRelsData?.items ?? []) { relPersonIds.add(r.person_a_id); relPersonIds.add(r.person_b_id); }
+    for (const r of relationships) { relPersonIds.add(r.person_a_id); relPersonIds.add(r.person_b_id); }
     const orphans = persons.filter(p => !relPersonIds.has(p.id)).length;
     if (orphans > 0) items.push({ type: "orphan", label: "No relationships", count: orphans });
 
     return items;
-  }, [persons, fullRelsData]);
+  }, [persons, relationships]);
 
   return (
     <div className="space-y-5 py-2">
@@ -181,9 +177,9 @@ function DashboardTab({ treeId, treeSlug }: { treeId: string; treeSlug: string }
       {/* ── Stat cards ─────────────────────────────────────────────────── */}
       <div className="grid grid-cols-2 sm:grid-cols-4 gap-3">
         {[
-          { label: "People", count: personsData?.total, icon: Users, tab: "people" },
+          { label: "People", count: personCount, icon: Users, tab: "people" },
           { label: "Places", count: places?.length, icon: MapPin, tab: "map" },
-          { label: "Stories", count: storiesData?.total, icon: BookOpen, tab: "stories" },
+          { label: "Stories", count: storyCount, icon: BookOpen, tab: "stories" },
           { label: "Media", count: null, icon: ImageIcon, tab: "media" },
         ].map(({ label, count, icon: Icon, tab }) => (
           <Card key={tab} className="hover:shadow-sm transition-shadow cursor-pointer" onClick={() => navigate(`${base}/${tab}`, { replace: true })}>
@@ -446,7 +442,7 @@ function DashboardTab({ treeId, treeSlug }: { treeId: string; treeSlug: string }
               </div>
             )
           }
-          {(fullStoriesData?.items.length ?? 0) > 5 && (
+          {recentStories.length > 5 && (
             <button onClick={() => navigate(`${base}/stories`, { replace: true })} className="text-xs text-primary hover:underline w-full text-center pt-1">View all stories →</button>
           )}
         </div>
@@ -491,19 +487,15 @@ export function TreeDetailPage() {
   const navigate = useNavigate();
   const location = useLocation();
 
-  const { data: tree, isLoading, error } = useQuery({
-    queryKey: queryKeys.trees.detail(treeSlug!),
-    queryFn:  () => getTree(treeSlug!),
-    enabled:  !!treeSlug,
-  });
+  const { data: tree, isLoading, error } = useQuery(treeQuery(treeSlug));
 
   const treeId = tree?.id;
   const base = `/trees/${treeSlug}`;
 
   useTreeTabShortcuts(navigate, base);
 
-  const { data: pCount } = useQuery({ queryKey: queryKeys.persons.stat(treeId!),      queryFn: () => listPersons(treeId!, 0, 1),        enabled: !!treeId });
-  const { data: sCount } = useQuery({ queryKey: queryKeys.stories.stat(treeId!),      queryFn: () => listStories(treeId!, { limit: 1 }), enabled: !!treeId });
+  const { data: personCount } = useQuery(personCountQuery(treeId));
+  const { data: storyCount } = useQuery(storyCountQuery(treeId));
 
   const [searchQuery, setSearchQuery] = useState("");
   const [searchResults, setSearchResults] = useState<SearchResult[]>([]);
@@ -542,7 +534,7 @@ export function TreeDetailPage() {
   }, [treeSlug]);
 
   if (isLoading) return <LoadingSpinner />;
-  if (error) return <ErrorMessage message={error instanceof Error ? error.message : "Failed to load tree"} />;
+  if (error) return <ErrorMessage message={getErrorMessage(error)} />;
   if (!tree || !treeId) return null;
 
   const badge = (n: number | undefined) => n ? ` (${n})` : "";
@@ -662,8 +654,8 @@ export function TreeDetailPage() {
           <TabsTrigger value="home"    className="shrink-0 sm:flex-1">Home</TabsTrigger>
           <TabsTrigger value="graph"   className="shrink-0 sm:flex-1">Graph</TabsTrigger>
           <TabsTrigger value="map"     className="shrink-0 sm:flex-1">Map</TabsTrigger>
-          <TabsTrigger value="people"  className="shrink-0 sm:flex-1">People{badge(pCount?.total)}</TabsTrigger>
-          <TabsTrigger value="stories" className="shrink-0 sm:flex-1">Stories{badge(sCount?.total)}</TabsTrigger>
+          <TabsTrigger value="people"  className="shrink-0 sm:flex-1">People{badge(personCount)}</TabsTrigger>
+          <TabsTrigger value="stories" className="shrink-0 sm:flex-1">Stories{badge(storyCount)}</TabsTrigger>
           <TabsTrigger value="media"   className="shrink-0 sm:flex-1">Media</TabsTrigger>
         </TabsList>
 

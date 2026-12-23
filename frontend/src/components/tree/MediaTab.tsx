@@ -1,10 +1,10 @@
 import { useMemo, useRef, useState } from "react";
-import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
-import { toast } from "sonner";
-import { listMedia, uploadMedia, deleteMedia, fetchMediaBlob } from "@/api/media";
+import { useQuery } from "@tanstack/react-query";
+import { mediaQuery } from "@/lib/queries";
+import { useTreeMutation } from "@/hooks/useTreeMutation";
+import { uploadMedia, deleteMedia, fetchMediaBlob } from "@/api/media";
 import { AuthImage } from "@/components/common/AuthImage";
 import { useTreeRole } from "@/hooks/useTreeRole";
-import { queryKeys } from "@/lib/queryKeys";
 import { Button } from "@/components/ui/button";
 import { ChevronLeft, ChevronRight } from "lucide-react";
 import { Input } from "@/components/ui/input";
@@ -23,7 +23,6 @@ function formatSize(bytes: number | null): string {
 }
 
 export function MediaTab({ treeId }: { treeId: string }) {
-  const queryClient = useQueryClient();
   const { canEdit } = useTreeRole();
   const fileRef = useRef<HTMLInputElement>(null);
   const [search, setSearch] = useState("");
@@ -32,28 +31,19 @@ export function MediaTab({ treeId }: { treeId: string }) {
   const [page, setPage] = useState(0);
   const PAGE_SIZE = 24;
 
-  const { data: items, isLoading } = useQuery({
-    queryKey: queryKeys.media.all(treeId),
-    queryFn: () => listMedia(treeId),
-  });
+  const { data: items, isLoading } = useQuery(mediaQuery(treeId));
 
-  const uploadMut = useMutation({
+  const uploadMut = useTreeMutation(treeId, {
     mutationFn: (file: File) => uploadMedia(treeId, file),
     onSuccess: () => {
-      queryClient.invalidateQueries({ queryKey: queryKeys.media.all(treeId) });
-      toast.success("File uploaded");
       if (fileRef.current) fileRef.current.value = "";
     },
-    onError: (e) => { toast.error(e instanceof Error ? e.message : "Upload failed"); },
+    successMessage: "File uploaded",
   });
 
-  const deleteMut = useMutation({
+  const deleteMut = useTreeMutation(treeId, {
     mutationFn: (id: string) => deleteMedia(treeId, id),
-    onSuccess: () => {
-      queryClient.invalidateQueries({ queryKey: queryKeys.media.all(treeId) });
-      toast.success("File deleted");
-    },
-    onError: (e) => { toast.error(e instanceof Error ? e.message : "Delete failed"); },
+    successMessage: "File deleted",
   });
 
   const filtered = useMemo(() => {

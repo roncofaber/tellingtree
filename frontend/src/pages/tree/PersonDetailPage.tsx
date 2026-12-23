@@ -5,16 +5,17 @@ import { toast } from "sonner";
 import { useParams, Link, useNavigate } from "react-router-dom";
 import { Network, Merge, Printer, Star, UserPlus } from "lucide-react";
 import { loadGraphSettings, saveGraphSettings } from "@/lib/graphSettings";
-import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
+import { useQuery, useQueryClient } from "@tanstack/react-query";
+import { getErrorMessage } from "@/lib/errors";
+import { EMPTY_LIST } from "@/lib/constants";
+import { mediaQuery, personQuery, personRelationshipsQuery, personsQuery, placeQuery, storiesQuery, treeQuery } from "@/lib/queries";
+import { useTreeMutation } from "@/hooks/useTreeMutation";
 import { useBlobUrl } from "@/hooks/useBlobUrl";
-import { getPerson, updatePerson, deletePerson, listPersons, mergePersons } from "@/api/persons";
-import { getTree } from "@/api/trees";
-import { getPlace } from "@/api/places";
-import { fetchMediaBlob, uploadMedia, listMedia } from "@/api/media";
+import { updatePerson, deletePerson, mergePersons } from "@/api/persons";
+import { fetchMediaBlob, uploadMedia } from "@/api/media";
 import { AuthImage } from "@/components/common/AuthImage";
-import { listPersonRelationships, updateRelationship, deleteRelationship } from "@/api/relationships";
+import { updateRelationship, deleteRelationship } from "@/api/relationships";
 import { AddPersonDialog, type AddPersonRelationship, type RelativeKind } from "@/components/common/AddPersonDialog";
-import { listStories } from "@/api/stories";
 import { NO_DATE, effectivePrecision, formatFlexDate, toFlexDate, type DatePrecision, type FlexDate } from "@/lib/dates";
 import { queryKeys } from "@/lib/queryKeys";
 import { Button } from "@/components/ui/button";
@@ -163,65 +164,33 @@ export function PersonDetailPage() {
   const [cancelDirtyOpen, setCancelDirtyOpen] = useState(false);
   const [initialForm, setInitialForm] = useState<FormState>(EMPTY_FORM);
 
-  const { data: tree } = useQuery({
-    queryKey: queryKeys.trees.detail(treeSlug!),
-    queryFn:  () => getTree(treeSlug!),
-    enabled:  !!treeSlug,
-  });
+  const { data: tree } = useQuery(treeQuery(treeSlug));
 
   const treeId = tree?.id;
   const base = `/trees/${treeSlug}`;
 
   const isMe = isMeOverride ?? (!!treeId && loadGraphSettings(treeId).myPersonId === personId);
 
-  const { data: person, isLoading, error } = useQuery({
-    queryKey: queryKeys.persons.detail(treeId!, personId!),
-    queryFn:  () => getPerson(treeId!, personId!),
-    enabled:  !!treeId && !!personId,
-  });
+  const { data: person, isLoading, error } = useQuery(personQuery(treeId, personId));
 
-  const { data: allPersons } = useQuery({
-    queryKey: queryKeys.persons.full(treeId!),
-    queryFn:  () => listPersons(treeId!, 0, 50000),
-    enabled:  !!treeId,
-  });
+  const { data: persons = EMPTY_LIST } = useQuery(personsQuery(treeId));
 
-  const { data: relationships } = useQuery({
-    queryKey: queryKeys.relationships.forPerson(treeId!, personId!),
-    queryFn:  () => listPersonRelationships(treeId!, personId!),
-    enabled:  !!treeId && !!personId,
-  });
+  const { data: relationships } = useQuery(personRelationshipsQuery(treeId, personId));
 
-  const { data: stories } = useQuery({
-    queryKey: [...queryKeys.stories.all(treeId!), "person", personId],
-    queryFn:  () => listStories(treeId!, { person_id: personId, limit: 10000 }),
-    enabled:  !!treeId && !!personId,
-  });
+  const { data: stories } = useQuery(storiesQuery(treeId, { person_id: personId }));
 
-  const { data: allMedia } = useQuery({
-    queryKey: queryKeys.media.all(treeId!),
-    queryFn: () => listMedia(treeId!),
-    enabled: !!treeId,
-  });
+  const { data: allMedia } = useQuery(mediaQuery(treeId));
 
-  const { data: birthPlace } = useQuery({
-    queryKey: queryKeys.places.detail(person?.birth_place_id ?? "_"),
-    queryFn:  () => getPlace(person!.birth_place_id!),
-    enabled:  !!person?.birth_place_id,
-  });
+  const { data: birthPlace } = useQuery(placeQuery(person?.birth_place_id));
 
-  const { data: deathPlace } = useQuery({
-    queryKey: queryKeys.places.detail(person?.death_place_id ?? "_"),
-    queryFn:  () => getPlace(person!.death_place_id!),
-    enabled:  !!person?.death_place_id,
-  });
+  const { data: deathPlace } = useQuery(placeQuery(person?.death_place_id));
 
   const resolvePersonName = (id: string) => {
-    const p = allPersons?.items.find((p) => p.id === id);
+    const p = persons.find((p) => p.id === id);
     return p ? [p.given_name, p.family_name].filter(Boolean).join(" ") || "Unnamed" : "Unknown";
   };
   const resolveInitials = (id: string) => {
-    const p = allPersons?.items.find((p) => p.id === id);
+    const p = persons.find((p) => p.id === id);
     return ((p?.given_name?.[0] ?? "") + (p?.family_name?.[0] ?? "")).toUpperCase() || "?";
   };
 
@@ -244,28 +213,18 @@ export function PersonDetailPage() {
     setRelEnded(!!rel.end_date);
   };
 
-  const updateRelMut = useMutation({
+  const updateRelMut = useTreeMutation(treeId, {
     mutationFn: () => updateRelationship(treeId!, editingRel!.id, { relationship_type: relType, start_date: relStart.date || null, start_date_precision: relStart.date ? relStart.precision : null, end_date: relEnd.date || null, end_date_precision: relEnd.date ? relEnd.precision : null }),
-    onSuccess: () => {
-      queryClient.invalidateQueries({ queryKey: queryKeys.relationships.forPerson(treeId!, personId!) });
-      queryClient.invalidateQueries({ queryKey: queryKeys.relationships.all(treeId!) });
-      toast.success("Relationship updated");
-      setEditingRel(null);
-    },
-    onError: (e) => { toast.error(e instanceof Error ? e.message : "Failed to update relationship"); },
+    onSuccess: () => setEditingRel(null),
+    successMessage: "Relationship updated",
   });
 
-  const deleteRelMut = useMutation({
+  const deleteRelMut = useTreeMutation(treeId, {
     mutationFn: (relId: string) => deleteRelationship(treeId!, relId),
-    onSuccess: () => {
-      queryClient.invalidateQueries({ queryKey: queryKeys.relationships.forPerson(treeId!, personId!) });
-      queryClient.invalidateQueries({ queryKey: queryKeys.relationships.all(treeId!) });
-      toast.success("Relationship deleted");
-    },
-    onError: (e) => { toast.error(e instanceof Error ? e.message : "Failed to delete relationship"); },
+    successMessage: "Relationship deleted",
   });
 
-  const updateMut = useMutation({
+  const updateMut = useTreeMutation(treeId, {
     mutationFn: () => updatePerson(treeId!, personId!, {
       ...form,
       // empty strings are invalid for date fields — convert to null
@@ -284,56 +243,39 @@ export function PersonDetailPage() {
       is_living:           form.is_living === "true" ? true : form.is_living === "false" ? false : null,
       nationalities:       form.nationalities ? form.nationalities.split(",").map(s => s.trim()).filter(Boolean) : null,
     }),
-    onSuccess: () => {
-      queryClient.invalidateQueries({ queryKey: queryKeys.persons.detail(treeId!, personId!) });
-      queryClient.invalidateQueries({ queryKey: queryKeys.persons.all(treeId!) });
-      toast.success("Changes saved");
+    onSuccess: (updated) => {
+      queryClient.setQueryData(queryKeys.tree.person(treeId, personId), updated);
       setEditing(false);
     },
-    onError: (e) => { toast.error(e instanceof Error ? e.message : "Failed to save"); },
+    successMessage: "Changes saved",
   });
 
-  const deleteMut = useMutation({
+  const deleteMut = useTreeMutation(treeId, {
     mutationFn: () => deletePerson(treeId!, personId!),
-    onSuccess: () => {
-      queryClient.invalidateQueries({ queryKey: queryKeys.persons.all(treeId!) });
-      queryClient.invalidateQueries({ queryKey: queryKeys.relationships.all(treeId!) });
-      toast.success("Person deleted");
-      navigate(base);
-    },
-    onError: (e) => { toast.error(e instanceof Error ? e.message : "Failed to delete person"); },
+    onSuccess: () => navigate(base),
+    successMessage: "Person deleted",
   });
 
-  const mergeMut = useMutation({
+  const mergeMut = useTreeMutation(treeId, {
     mutationFn: () => {
       if (!mergeTargetId) throw new Error("No target");
       return mergePersons(treeId!, personId!, mergeTargetId);
     },
     onSuccess: () => {
-      queryClient.invalidateQueries({ queryKey: queryKeys.persons.all(treeId!) });
-      queryClient.invalidateQueries({ queryKey: queryKeys.persons.detail(treeId!, personId!) });
-      queryClient.invalidateQueries({ queryKey: queryKeys.relationships.all(treeId!) });
-      queryClient.invalidateQueries({ queryKey: queryKeys.media.all(treeId!) });
       setMergeOpen(false);
       setMergeTargetId(null);
       setMergeSearch("");
-      toast.success("Persons merged");
     },
-    onError: (e) => toast.error(e instanceof Error ? e.message : "Merge failed"),
+    successMessage: "Persons merged",
   });
 
   const picRef = useRef<HTMLInputElement>(null);
-  const picMut = useMutation({
+  const picMut = useTreeMutation(treeId, {
     mutationFn: async (file: File) => {
       const media = await uploadMedia(treeId!, file, { person_id: personId! });
       await updatePerson(treeId!, personId!, { profile_picture_id: media.id });
     },
-    onSuccess: () => {
-      queryClient.invalidateQueries({ queryKey: queryKeys.persons.detail(treeId!, personId!) });
-      queryClient.invalidateQueries({ queryKey: queryKeys.media.all(treeId!) });
-      toast.success("Profile picture updated");
-    },
-    onError: (e) => { toast.error(e instanceof Error ? e.message : "Failed to upload picture"); },
+    successMessage: "Profile picture updated",
   });
 
   const [cropFile, setCropFile] = useState<File | null>(null);
@@ -498,7 +440,7 @@ export function PersonDetailPage() {
           <Textarea value={form.bio} onChange={set("bio")} rows={5} placeholder="Life story, notes, context…" />
         </SectionCard>
 
-        {updateMut.error && <p className="text-sm text-destructive">{updateMut.error instanceof Error ? updateMut.error.message : "Failed to save"}</p>}
+        {updateMut.error && <p className="text-sm text-destructive">{getErrorMessage(updateMut.error)}</p>}
       </div>
       <UnsavedChangesGuard when={dirty} />
       <ConfirmDialog
@@ -612,7 +554,7 @@ export function PersonDetailPage() {
             />
             {mergeSearch.trim() && (
               <div className="max-h-[200px] overflow-y-auto space-y-0.5">
-                {(allPersons?.items ?? [])
+                {persons
                   .filter(p => {
                     if (p.id === personId) return false;
                     const n = [p.given_name, p.family_name].filter(Boolean).join(" ").toLowerCase();
@@ -634,7 +576,7 @@ export function PersonDetailPage() {
               </div>
             )}
             {mergeTargetId && (() => {
-              const target = (allPersons?.items ?? []).find(p => p.id === mergeTargetId);
+              const target = persons.find(p => p.id === mergeTargetId);
               if (!target) return null;
               const tName = [target.given_name, target.family_name].filter(Boolean).join(" ") || "Unnamed";
               return (
@@ -666,7 +608,7 @@ export function PersonDetailPage() {
           items.push({ date: birthFmt, sortKey: person.birth_date ?? "0000", type: "birth", label: "Born", sublabel: loc ?? undefined });
         }
 
-        for (const s of stories?.items ?? []) {
+        for (const s of stories ?? []) {
           items.push({
             date: s.event_date ? formatFlexDate(s.event_date, null, null, null) : null,
             sortKey: s.event_date ?? "5000",
@@ -811,10 +753,7 @@ export function PersonDetailPage() {
         open={!!addRelative}
         treeId={treeId!}
         relationship={addRelative}
-        onClose={() => {
-          setAddRelative(null);
-          queryClient.invalidateQueries({ queryKey: queryKeys.relationships.forPerson(treeId!, personId!) });
-        }}
+        onClose={() => setAddRelative(null)}
       />
 
 
