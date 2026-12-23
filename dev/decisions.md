@@ -326,6 +326,10 @@ This document tracks key design decisions and user suggestions for the project.
 **Decision**: Each login deletes the refresh sessions that were last used longer ago than the lifetime of a refresh token.
 **Rationale**: Their tokens no longer work, and this needs no scheduled job.
 
+### The production proxy listens only on the server itself
+**Decision**: Port 80 is bound to `127.0.0.1`. Visitors come in through the Cloudflare tunnel.
+**Rationale**: Caddy trusts the address that Cloudflare reports. A client that reached the port without the tunnel could send any address and avoid the login limits.
+
 ## User Suggestions
 
 - (2026-12-23) Tackle performance, shared UI, consistency and industry standards together. Breaking changes are fine at this stage.
