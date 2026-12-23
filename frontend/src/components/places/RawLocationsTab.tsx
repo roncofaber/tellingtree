@@ -1,7 +1,8 @@
 import { useMemo, useState } from "react";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { batchGeocode, type BatchGeocodeEvent } from "@/api/places";
-import { FilterBar } from "@/components/common/FilterBar";
+import { FilterBar, FilterChip } from "@/components/common/FilterBar";
+import { EmptyState } from "@/components/common/EmptyState";
 import { GeocodeDialog } from "@/components/places/GeocodeDialog";
 import { Button } from "@/components/ui/button";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
@@ -97,7 +98,7 @@ export function RawLocationsTab({ treeId }: { treeId: string }) {
     },
   });
 
-  if (!allLocations.length && !batchMut.isPending) return <p className="text-sm text-muted-foreground py-6 text-center">No raw locations found.</p>;
+  if (!allLocations.length && !batchMut.isPending) return <EmptyState>No raw locations yet.</EmptyState>;
 
   return (
     <div className="space-y-3">
@@ -111,17 +112,9 @@ export function RawLocationsTab({ treeId }: { treeId: string }) {
         )}
       >
         {(["all", "unlinked", "linked"] as const).map(f => (
-          <button
-            key={f}
-            onClick={() => setFilter(f)}
-            className={`text-xs px-2.5 py-1 rounded-md border transition-colors ${
-              filter === f
-                ? "bg-primary text-primary-foreground border-primary"
-                : "bg-card text-muted-foreground border-border hover:bg-muted"
-            }`}
-          >
+          <FilterChip key={f} active={filter === f} onClick={() => setFilter(f)}>
             {f === "all" ? `All (${allLocations.length})` : f === "unlinked" ? `Unlinked (${unlinkedCount})` : `Linked (${allLocations.length - unlinkedCount})`}
-          </button>
+          </FilterChip>
         ))}
       </FilterBar>
       {batchMut.isPending && batchProgress && (

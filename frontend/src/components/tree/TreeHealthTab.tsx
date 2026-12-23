@@ -7,6 +7,7 @@ import { getFullName, nameKey } from "@/lib/person";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { LoadingSpinner } from "@/components/common/LoadingSpinner";
+import { EmptyState } from "@/components/common/EmptyState";
 import { PersonCompare } from "@/components/tree/PersonCompare";
 import { AlertTriangle, CheckCircle, ChevronDown, ChevronUp, GitCompareArrows, X } from "lucide-react";
 import type { PersonSummary } from "@/types/person";
@@ -144,11 +145,7 @@ export function TreeHealthTab({ treeId }: { treeId: string }) {
 
   if (activeIssues.length === 0 && dismissedItems.length === 0) {
     return (
-      <div className="flex flex-col items-center gap-3 py-12 text-center">
-        <CheckCircle className="h-10 w-10 text-emerald-500" />
-        <p className="text-sm font-medium">Your tree looks great!</p>
-        <p className="text-xs text-muted-foreground">No issues or suggestions found.</p>
-      </div>
+      <EmptyState icon={CheckCircle} title="Your tree looks great!">No issues or suggestions found.</EmptyState>
     );
   }
 
@@ -156,8 +153,8 @@ export function TreeHealthTab({ treeId }: { treeId: string }) {
     <div className="space-y-4">
       <div className="flex items-center justify-between">
         <p className="text-sm text-muted-foreground">{activeIssues.length} suggestion{activeIssues.length !== 1 ? "s" : ""} to improve your tree data.</p>
-        <Button variant="outline" size="sm" onClick={() => setCompareIds(["", ""])}>
-          <GitCompareArrows className="h-3.5 w-3.5 mr-1.5" /> Compare
+        <Button variant="outline" onClick={() => setCompareIds(["", ""])}>
+          <GitCompareArrows /> Compare
         </Button>
       </div>
 
@@ -187,16 +184,16 @@ export function TreeHealthTab({ treeId }: { treeId: string }) {
               <span className="text-sm font-semibold">{issue.label}</span>
               <Badge variant="secondary" className="ml-auto text-xs tabular-nums">{issue.persons.length}</Badge>
               {issue.type === "duplicate" && issue.persons.length === 2 && (
-                <Button variant="ghost" size="sm" className="h-6 px-2 text-xs"
+                <Button variant="ghost" size="xs"
                   onClick={() => setCompareIds([issue.persons[0].id, issue.persons[1].id])}>
                   Compare
                 </Button>
               )}
               {issue.type === "duplicate" && (
-                <Button variant="ghost" size="sm" className="h-6 px-2 text-xs text-muted-foreground hover:text-foreground"
+                <Button variant="ghost" size="xs"
                   title="Not a duplicate — hide this"
                   onClick={() => dismiss(dupKey(issue.persons))}>
-                  <X className="h-3 w-3 mr-1" /> Dismiss
+                  <X /> Dismiss
                 </Button>
               )}
             </div>

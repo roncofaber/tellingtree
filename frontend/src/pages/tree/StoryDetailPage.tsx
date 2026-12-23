@@ -27,6 +27,8 @@ import { StoryRenderer } from "@/components/editor/StoryRenderer";
 import { LocationInput } from "@/components/common/LocationInput";
 import { getFullName } from "@/lib/person";
 import { FormField, FormGroup } from "@/components/common/FormField";
+import { Page, PageTitle } from "@/components/common/Page";
+import { EditBar } from "@/components/common/EditBar";
 
 const StoryEditor = lazy(() => import("@/components/editor/StoryEditor").then(m => ({ default: m.StoryEditor })));
 
@@ -36,7 +38,7 @@ function LinkedPeople({ treeId, treeSlug, personIds }: { treeId: string; treeSlu
   if (!persons.length) return null;
   return (
     <div className="space-y-2">
-      <h3 className="text-xs font-semibold uppercase tracking-wide text-muted-foreground">People in this story</h3>
+      <h3 className="group-heading">People in this story</h3>
       <div className="flex flex-wrap gap-2">
         {persons.map(p => {
           const name = getFullName(p);
@@ -141,7 +143,7 @@ function StoryTags({ treeId, storyId, tagIds, canEdit }: { treeId: string; story
 
   return (
     <div className="space-y-3">
-      <h3 className="text-xs font-semibold uppercase tracking-wide text-muted-foreground">Tags</h3>
+      <h3 className="group-heading">Tags</h3>
 
       {/* Editing a tag */}
       {editingTag && (
@@ -152,13 +154,13 @@ function StoryTags({ treeId, storyId, tagIds, canEdit }: { treeId: string; story
               onChange={e => setEditingTag({ ...editingTag, name: e.target.value })}
               className="h-7 text-xs flex-1"
             />
-            <Button size="sm" className="h-7 px-2" onClick={() => updateTagMut.mutate()} disabled={!editingTag.name.trim()}>
+            <Button size="sm" onClick={() => updateTagMut.mutate()} disabled={!editingTag.name.trim()}>
               <Check className="h-3.5 w-3.5" />
             </Button>
-            <Button size="sm" variant="destructive" className="h-7 px-2" onClick={() => setConfirmDeleteTagId(editingTag.id)} disabled={deleteTagMut.isPending}>
+            <Button size="sm" variant="destructive" onClick={() => setConfirmDeleteTagId(editingTag.id)} disabled={deleteTagMut.isPending}>
               <Trash2 className="h-3.5 w-3.5" />
             </Button>
-            <Button size="sm" variant="ghost" className="h-7 px-2" onClick={() => setEditingTag(null)}>
+            <Button size="sm" variant="ghost" onClick={() => setEditingTag(null)}>
               <X className="h-3.5 w-3.5" />
             </Button>
           </div>
@@ -345,14 +347,13 @@ export function StoryDetailPage() {
   };
 
   return (
-    <div className="h-full overflow-auto">
-    <div className="space-y-4 max-w-4xl mx-auto w-full">
-      <PageHeader items={[
+    <Page width="narrow">
+      {!editing && <PageHeader items={[
         { label: "Dashboard",           href: "/dashboard" },
         { label: tree?.name ?? "Tree",  href: base },
         { label: "Stories",             href: `${base}/stories` },
         { label: story.title },
-      ]} />
+      ]} />}
 
       {editing ? (
         <form
@@ -362,6 +363,12 @@ export function StoryDetailPage() {
           }}
           className="space-y-4"
         >
+          <EditBar
+            title={`Editing ${story.title}`}
+            saving={updateMut.isPending}
+            onCancel={() => { if (dirty) setConfirmDiscard(true); else setEditing(false); }}
+          />
+
           <FormField label="Title">
             <Input value={form.title} onChange={(e) => setForm({ ...form, title: e.target.value })} required />
           </FormField>
@@ -393,10 +400,6 @@ export function StoryDetailPage() {
               <LocationInput value={form.event_location} onChange={(v) => setForm({ ...form, event_location: v })} placeholder="Search for a location…" />
             </FormField>
           </div>
-          <div className="flex gap-2">
-            <Button type="submit" disabled={updateMut.isPending}>Save</Button>
-            <Button type="button" variant="outline" onClick={() => { if (dirty) setConfirmDiscard(true); else setEditing(false); }}>Cancel</Button>
-          </div>
 
           {/* Attachments (edit mode) */}
           {treeId && storyId && (
@@ -416,11 +419,11 @@ export function StoryDetailPage() {
         <>
           {/* Header */}
           <div className="space-y-2">
-            <div className="flex items-center justify-between">
-              <h1 className="text-2xl font-bold">{story.title}</h1>
+            <div className="flex items-start justify-between gap-3">
+              <PageTitle>{story.title}</PageTitle>
               {canEdit && <div className="flex gap-2 shrink-0">
-                <Button variant="outline" size="sm" onClick={startEdit}>Edit</Button>
-                <Button variant="destructive" size="sm" onClick={() => setConfirmDelete(true)} disabled={deleteMut.isPending}>Delete</Button>
+                <Button variant="outline" onClick={startEdit}>Edit</Button>
+                <Button variant="destructive" onClick={() => setConfirmDelete(true)} disabled={deleteMut.isPending}>Delete</Button>
               </div>}
             </div>
             {(story.event_date || story.event_location) && (
@@ -468,7 +471,6 @@ export function StoryDetailPage() {
           </div>
         </>
       )}
-    </div>
-    </div>
+    </Page>
   );
 }

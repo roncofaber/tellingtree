@@ -9,6 +9,7 @@ import { Dialog, DialogContent, DialogHeader, DialogTitle } from "@/components/u
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import { LoadingSpinner } from "@/components/common/LoadingSpinner";
 import { ConfirmDialog } from "@/components/common/ConfirmDialog";
+import { EmptyState } from "@/components/common/EmptyState";
 import type { Person } from "@/types/person";
 import type { Story } from "@/types/story";
 import { getFullName } from "@/lib/person";
@@ -56,7 +57,7 @@ function PersonDetailDialog({
 
         {person.bio && (
           <div className="space-y-1">
-            <p className="text-xs font-semibold uppercase tracking-wide text-muted-foreground">Bio</p>
+            <p className="group-heading">Bio</p>
             <p className="text-sm whitespace-pre-wrap text-foreground/80">{person.bio}</p>
           </div>
         )}
@@ -166,7 +167,7 @@ export function TrashTab({ treeId }: { treeId: string }) {
   const empty = persons.length === 0 && stories.length === 0;
 
   if (empty) {
-    return <p className="text-sm text-muted-foreground py-12 text-center">Trash is empty.</p>;
+    return <EmptyState>Trash is empty.</EmptyState>;
   }
 
   return (
@@ -175,7 +176,7 @@ export function TrashTab({ treeId }: { treeId: string }) {
 
       {persons.length > 0 && (
         <div className="space-y-2">
-          <h3 className="text-xs font-semibold uppercase tracking-wide text-muted-foreground">People ({persons.length})</h3>
+          <h3 className="group-heading">People ({persons.length})</h3>
           <div className="border rounded-lg">
             <Table>
               <TableHeader className="bg-muted/50">
@@ -219,7 +220,7 @@ export function TrashTab({ treeId }: { treeId: string }) {
 
       {stories.length > 0 && (
         <div className="space-y-2">
-          <h3 className="text-xs font-semibold uppercase tracking-wide text-muted-foreground">Stories ({stories.length})</h3>
+          <h3 className="group-heading">Stories ({stories.length})</h3>
           <div className="border rounded-lg">
             <Table>
               <TableHeader className="bg-muted/50">

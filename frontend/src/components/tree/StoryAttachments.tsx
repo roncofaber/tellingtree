@@ -4,6 +4,7 @@ import { mediaQuery } from "@/lib/queries";
 import { useTreeMutation } from "@/hooks/useTreeMutation";
 import { uploadMedia, deleteMedia, fetchMediaBlob } from "@/api/media";
 import { ConfirmDialog } from "@/components/common/ConfirmDialog";
+import { EmptyState } from "@/components/common/EmptyState";
 import { Button } from "@/components/ui/button";
 import { FileText, Music, Video, Paperclip, Download, Trash2, Upload } from "lucide-react";
 import type { Media } from "@/types/media";
@@ -63,7 +64,7 @@ export function StoryAttachments({ treeId, storyId, editable = false }: Props) {
   return (
     <div className="space-y-3">
       <div className="flex items-center justify-between">
-        <h3 className="text-xs font-semibold uppercase tracking-wide text-muted-foreground">Attachments</h3>
+        <h3 className="group-heading">Attachments</h3>
         {editable && (
           <>
             <input
@@ -81,11 +82,10 @@ export function StoryAttachments({ treeId, storyId, editable = false }: Props) {
               type="button"
               size="sm"
               variant="outline"
-              className="h-7 text-xs"
               onClick={() => fileRef.current?.click()}
               disabled={uploadMut.isPending}
             >
-              <Upload className="h-3 w-3 mr-1" />
+              <Upload />
               {uploadMut.isPending ? "Uploading…" : "Attach file"}
             </Button>
           </>
@@ -135,7 +135,7 @@ export function StoryAttachments({ treeId, storyId, editable = false }: Props) {
       )}
 
       {editable && attachments.length === 0 && (
-        <p className="text-xs text-muted-foreground italic">No attachments yet. Upload audio, video, or documents.</p>
+        <EmptyState>No attachments yet. Upload audio, video, or documents.</EmptyState>
       )}
       <ConfirmDialog
         open={!!confirmDeleteId}

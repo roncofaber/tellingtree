@@ -6,9 +6,11 @@ import { DeleteIcon, EditIcon } from "@/components/common/ActionIcons";
 import { AddPersonDialog, type AddPersonRelationship } from "@/components/common/AddPersonDialog";
 import { ConfirmDialog } from "@/components/common/ConfirmDialog";
 import { SectionCard } from "@/components/common/SectionCard";
+import { EmptyState } from "@/components/common/EmptyState";
 import { EditRelationshipDialog } from "@/components/person/EditRelationshipDialog";
 import { PersonAvatar } from "@/components/person/PersonAvatar";
 import { Badge } from "@/components/ui/badge";
+import { Button } from "@/components/ui/button";
 import { useTreeMutation } from "@/hooks/useTreeMutation";
 import { useTreeRole } from "@/hooks/useTreeRole";
 import { getFullName, getInitials } from "@/lib/person";
@@ -47,28 +49,26 @@ export function PersonRelationships({ treeId, treeSlug, person, persons, relatio
       <SectionCard
         title="Relationships"
         action={canEdit &&
-          <div className="flex gap-1">
+          <div className="flex flex-wrap justify-end gap-1">
             {RELATIVE_KINDS.map(rel => (
-              <button
-                key={rel}
+              <Button
+                key={rel} variant="outline" size="xs" title={`Add ${rel}`}
                 onClick={() => setAddRelative({ anchorId: person.id, anchorName: getFullName(person), relation: rel })}
-                className="flex items-center gap-1 text-[11px] px-2 py-1 rounded border hover:bg-muted transition-colors text-muted-foreground"
-                title={`Add ${rel}`}
               >
-                <UserPlus className="h-3 w-3" />
+                <UserPlus />
                 {rel.charAt(0).toUpperCase() + rel.slice(1)}
-              </button>
+              </Button>
             ))}
           </div>
         }
       >
         {sections.length === 0 ? (
-          <p className="text-sm text-muted-foreground italic">No relationships recorded yet.</p>
+          <EmptyState>No relationships yet.</EmptyState>
         ) : (
           <div className="space-y-5">
             {sections.map(({ key, label }) => (
               <div key={key}>
-                <p className="text-xs font-semibold uppercase tracking-wide text-muted-foreground mb-2">{label}</p>
+                <p className="group-heading mb-2">{label}</p>
                 <div className="space-y-1.5">
                   {groups[key].map((rel) => {
                     const otherId = rel.person_a_id === person.id ? rel.person_b_id : rel.person_a_id;
@@ -80,7 +80,7 @@ export function PersonRelationships({ treeId, treeSlug, person, persons, relatio
                           <Badge variant="secondary" className="text-xs shrink-0">{rel.relationship_type}</Badge>
                         )}
                         <Link to={`/trees/${treeSlug}/people/${otherId}`} className="flex items-center gap-2 group min-w-0 flex-1">
-                          <PersonAvatar initials={other ? getInitials(other) : "?"} size={28} />
+                          <PersonAvatar initials={other ? getInitials(other) : "?"} gender={other?.gender} size={28} />
                           <span className="text-sm font-medium group-hover:text-primary group-hover:underline truncate">{other ? getFullName(other) : "Unknown"}</span>
                         </Link>
                         {years && <span className="text-xs text-muted-foreground shrink-0">{years}</span>}

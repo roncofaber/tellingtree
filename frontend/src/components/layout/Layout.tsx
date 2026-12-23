@@ -4,6 +4,7 @@ import { Toaster } from "sonner";
 import { Sidebar } from "./Sidebar";
 import { NotificationBell } from "@/components/common/NotificationBell";
 import { Sheet, SheetContent, SheetTrigger } from "@/components/ui/sheet";
+import { Button } from "@/components/ui/button";
 import { useKeyboardShortcuts } from "@/hooks/useKeyboardShortcuts";
 import { useAuth } from "@/hooks/useAuth";
 import { Menu } from "lucide-react";
@@ -34,8 +35,8 @@ export function Layout() {
         <header className="md:hidden flex items-center justify-between p-3 border-b">
           <div className="flex items-center gap-2">
             <Sheet open={open} onOpenChange={setOpen}>
-              <SheetTrigger aria-label="Open menu" className="flex items-center justify-center h-8 w-8 rounded-md border border-input bg-background hover:bg-accent hover:text-accent-foreground transition-colors">
-                <Menu className="h-4 w-4" />
+              <SheetTrigger aria-label="Open menu" render={<Button variant="outline" size="icon-lg" />}>
+                <Menu />
               </SheetTrigger>
               <SheetContent side="left" className="w-64 p-0 overflow-hidden">
                 <Sidebar collapsed={false} />

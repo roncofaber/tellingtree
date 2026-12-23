@@ -26,6 +26,7 @@ import { ConfirmDialog } from "@/components/common/ConfirmDialog";
 import { UserAvatar } from "@/components/common/UserAvatar";
 import { userInitials } from "@/lib/person";
 import { FormField } from "@/components/common/FormField";
+import { SectionCard } from "@/components/common/SectionCard";
 
 const inviteUrl = (token: string) => `${window.location.origin}/invite/${token}`;
 
@@ -97,13 +98,12 @@ export function MembersTab({ treeId, canManage }: Props) {
   if (isLoading) return <LoadingSpinner />;
 
   return (
-    <div className="space-y-4">
-      <div className="flex justify-between items-center">
-        <p className="text-sm text-muted-foreground">
-          {members?.length ?? 0} member(s)
-        </p>
-        {canManage && <Dialog open={dialogOpen} onOpenChange={(open) => { setDialogOpen(open); if (!open) resetDialog(); }}>
-          <DialogTrigger className="inline-flex items-center justify-center rounded-md bg-primary px-3 py-1.5 text-sm font-medium text-primary-foreground hover:bg-primary/90">
+    <SectionCard
+      title={`Members (${members?.length ?? 0})`}
+      className="space-y-4"
+      action={
+        canManage && <Dialog open={dialogOpen} onOpenChange={(open) => { setDialogOpen(open); if (!open) resetDialog(); }}>
+          <DialogTrigger render={<Button size="sm" />}>
             Invite Member
           </DialogTrigger>
           <DialogContent>
@@ -169,9 +169,9 @@ export function MembersTab({ treeId, canManage }: Props) {
               </Button>
             </form>
           </DialogContent>
-        </Dialog>}
-      </div>
-
+        </Dialog>
+      }
+    >
       <div className="border rounded-lg">
         <Table>
           <TableHeader className="bg-muted/50">
@@ -209,7 +209,7 @@ export function MembersTab({ treeId, canManage }: Props) {
                           if (newRole !== null) updateMut.mutate({ userId: member.user_id, newRole });
                         }}
                       >
-                        <SelectTrigger aria-label={`Role of ${member.username ?? "member"}`} className="w-28 h-8">
+                        <SelectTrigger aria-label={`Role of ${member.username ?? "member"}`} className="w-28">
                           <SelectValue />
                         </SelectTrigger>
                         <SelectContent>
@@ -247,17 +247,17 @@ export function MembersTab({ treeId, canManage }: Props) {
 
       {/* Invite link generator */}
       {canManage && <div className="border-t pt-4 space-y-2">
-        <p className="text-xs font-semibold uppercase tracking-wide text-muted-foreground">Invite via link</p>
+        <p className="group-heading">Invite via link</p>
         <div className="flex flex-wrap items-center gap-2">
           <Select value={inviteRole} onValueChange={(v) => { if (v !== null) setInviteRole(v); }}>
-            <SelectTrigger aria-label="Role for the invited person" className="w-32 h-8"><SelectValue /></SelectTrigger>
+            <SelectTrigger aria-label="Role for the invited person" className="w-32"><SelectValue /></SelectTrigger>
             <SelectContent>
               <SelectItem value="viewer">Viewer</SelectItem>
               <SelectItem value="editor">Editor</SelectItem>
               <SelectItem value="admin">Admin</SelectItem>
             </SelectContent>
           </Select>
-          <Button size="sm" variant="outline" disabled={createInviteMut.isPending} onClick={() => createInviteMut.mutate()}>
+          <Button variant="outline" disabled={createInviteMut.isPending} onClick={() => createInviteMut.mutate()}>
             Generate link
           </Button>
         </div>
@@ -302,6 +302,6 @@ export function MembersTab({ treeId, canManage }: Props) {
         destructive
         isPending={removeMut.isPending}
       />
-    </div>
+    </SectionCard>
   );
 }

@@ -12,6 +12,7 @@ import { formatFlexDate } from "@/lib/dates";
 import { getFullName, getInitials, genderColor } from "@/lib/person";
 import type { PersonSummary } from "@/types/person";
 import type { Place } from "@/types/place";
+import { EmptyState } from "@/components/common/EmptyState";
 
 interface HoverInfo {
   person: PersonSummary;
@@ -161,7 +162,7 @@ export function StoryRenderer({ content, persons, places, treeSlug }: StoryRende
 
   if (!content) {
     return (
-      <p className="text-sm text-muted-foreground italic">No content yet.</p>
+      <EmptyState>No content yet.</EmptyState>
     );
   }
 

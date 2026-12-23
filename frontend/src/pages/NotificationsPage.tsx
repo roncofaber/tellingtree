@@ -9,6 +9,8 @@ import { queryKeys } from "@/lib/queryKeys";
 import { Button } from "@/components/ui/button";
 import { LoadingSpinner } from "@/components/common/LoadingSpinner";
 import { PageHeader } from "@/components/common/PageHeader";
+import { Page, PageTitle } from "@/components/common/Page";
+import { EmptyState } from "@/components/common/EmptyState";
 
 export function NotificationsPage() {
   const navigate = useNavigate();
@@ -48,55 +50,49 @@ export function NotificationsPage() {
   const unreadCount = (notifications ?? []).filter(n => !n.read_at).length;
 
   return (
-    <div className="h-full overflow-auto">
-      <div className="max-w-2xl mx-auto w-full space-y-4">
-        <PageHeader items={[{ label: "Notifications" }]} />
+    <Page width="narrow">
+      <PageHeader items={[{ label: "Dashboard", href: "/dashboard" }, { label: "Notifications" }]} />
+      <PageTitle>Notifications</PageTitle>
 
-        <div className="flex items-center justify-between">
-          <p className="text-sm text-muted-foreground">
-            {unreadCount > 0 ? `${unreadCount} unread` : "All caught up"}
-          </p>
-          {unreadCount > 0 && (
-            <Button variant="outline" size="sm" onClick={() => markAllMut.mutate()} disabled={markAllMut.isPending}>
-              <Check className="h-3.5 w-3.5 mr-1.5" />
-              Mark all read
-            </Button>
-          )}
-        </div>
+      <div className="flex items-center justify-between">
+        <p className="text-sm text-muted-foreground">
+          {unreadCount > 0 ? `${unreadCount} unread` : "All caught up"}
+        </p>
+        {unreadCount > 0 && (
+          <Button variant="outline" onClick={() => markAllMut.mutate()} disabled={markAllMut.isPending}>
+            <Check />
+            Mark all read
+          </Button>
+        )}
+      </div>
 
-        {isLoading ? (
-          <LoadingSpinner />
-        ) : !notifications?.length ? (
-          <div className="border rounded-lg py-16 text-center text-muted-foreground text-sm">
-            No notifications yet.
-          </div>
-        ) : (
-          <div className="border rounded-lg overflow-hidden divide-y">
-            {notifications.map(n => (
-              <button
-                key={n.id}
-                onClick={() => handleClick(n)}
-                className={`flex w-full items-start gap-3 px-4 py-3.5 text-left text-sm transition-colors hover:bg-muted ${!n.read_at ? "bg-primary/5" : ""}`}
-              >
+      {isLoading ? (
+        <LoadingSpinner />
+      ) : !notifications?.length ? (
+        <EmptyState>No notifications yet.</EmptyState>
+      ) : (
+        <div className="border rounded-lg overflow-hidden divide-y">
+          {notifications.map(n => (
+            <div key={n.id} className={`flex items-start transition-colors hover:bg-muted ${!n.read_at ? "bg-primary/5" : ""}`}>
+              <button onClick={() => handleClick(n)} className="flex flex-1 min-w-0 items-start gap-3 px-4 py-3.5 text-left text-sm">
                 {!n.read_at && <span className="w-2 h-2 rounded-full bg-primary shrink-0 mt-1.5" />}
                 <div className={`min-w-0 flex-1 ${n.read_at ? "pl-5" : ""}`}>
                   <p className={`leading-snug ${!n.read_at ? "font-medium" : "text-muted-foreground"}`}>{n.message}</p>
                   <p className="text-xs text-muted-foreground mt-0.5">{formatRelativeTime(n.created_at)}</p>
                 </div>
-                {!n.read_at && (
-                  <button
-                    onClick={e => { e.stopPropagation(); markReadMut.mutate(n.id); }}
-                    className="shrink-0 text-xs text-muted-foreground hover:text-foreground transition-colors mt-0.5"
-                    title="Mark as read"
-                  >
-                    <Check className="h-3.5 w-3.5" />
-                  </button>
-                )}
               </button>
-            ))}
-          </div>
-        )}
-      </div>
-    </div>
+              {!n.read_at && (
+                <Button
+                  variant="ghost" size="icon-sm" className="m-2" aria-label="Mark as read" title="Mark as read"
+                  disabled={markReadMut.isPending} onClick={() => markReadMut.mutate(n.id)}
+                >
+                  <Check />
+                </Button>
+              )}
+            </div>
+          ))}
+        </div>
+      )}
+    </Page>
   );
 }

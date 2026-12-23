@@ -5,6 +5,7 @@ import * as f3 from "family-chart";
 import { TreePine, UserPlus } from "lucide-react";
 import { AddPersonDialog, type AddPersonRelationship } from "@/components/common/AddPersonDialog";
 import { LoadingSpinner } from "@/components/common/LoadingSpinner";
+import { EmptyState } from "@/components/common/EmptyState";
 import { FamilyChartView } from "@/components/graph/FamilyChartView";
 import { GraphPersonPanel } from "@/components/graph/GraphPersonPanel";
 import { type CardStyle, type GraphMode, GraphToolbar } from "@/components/graph/GraphToolbar";
@@ -125,18 +126,17 @@ export function GraphTab({ treeId }: { treeId: string }) {
 
   // Empty tree state
   if (!persons.length) return (
-    <div className="flex flex-col items-center gap-6 py-20">
-      <div className="rounded-2xl border-2 border-dashed border-muted-foreground/20 p-8 text-center max-w-sm">
-        <TreePine className="h-12 w-12 text-muted-foreground/30 mx-auto mb-4" />
-        <h3 className="text-lg font-semibold mb-1">Start your family tree</h3>
-        <p className="text-sm text-muted-foreground mb-4">Add the first person to begin building your family tree.</p>
-        {canEdit && <Button onClick={() => setAddRelative({ anchorId: "", anchorName: "", relation: "child" })}>
-          <UserPlus className="h-4 w-4 mr-2" />
-          Add First Person
-        </Button>}
-      </div>
+    <>
+      <EmptyState
+        icon={TreePine} title="Start your family tree"
+        action={canEdit && (
+          <Button onClick={() => setAddRelative({ anchorId: "", anchorName: "", relation: "child" })}><UserPlus /> Add First Person</Button>
+        )}
+      >
+        Add the first person to begin building your family tree.
+      </EmptyState>
       <AddPersonDialog open={!!addRelative} treeId={treeId} relationship={addRelative} onClose={() => setAddRelative(null)} />
-    </div>
+    </>
   );
 
   const selectedPerson = selectedPersonId ? persons.find(p => p.id === selectedPersonId) : null;

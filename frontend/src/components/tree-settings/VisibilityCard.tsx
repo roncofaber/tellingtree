@@ -3,8 +3,8 @@ import { Globe, Lock } from "lucide-react";
 import { toast } from "sonner";
 import { updateTree } from "@/api/trees";
 import { ConfirmDialog } from "@/components/common/ConfirmDialog";
+import { SectionCard } from "@/components/common/SectionCard";
 import { Button } from "@/components/ui/button";
-import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { useTreeMutation } from "@/hooks/useTreeMutation";
 import { useTreeRole } from "@/hooks/useTreeRole";
 import { queryKeys } from "@/lib/queryKeys";
@@ -22,39 +22,36 @@ export function VisibilityCard({ tree }: { tree: Tree }) {
 
   return (
     <>
-      <Card>
-        <CardHeader><CardTitle className="text-base">Visibility</CardTitle></CardHeader>
-        <CardContent>
-          <div className="flex items-start justify-between gap-4">
-            <div className="flex items-start gap-3 min-w-0">
-              {tree.is_public ? (
-                <Globe className="h-5 w-5 text-emerald-600 mt-0.5 shrink-0" />
-              ) : (
-                <Lock className="h-5 w-5 text-muted-foreground mt-0.5 shrink-0" />
-              )}
-              <div className="min-w-0">
-                <p className="text-sm font-medium">
-                  {tree.is_public ? "Public" : "Private"}
-                </p>
-                <p className="text-xs text-muted-foreground mt-0.5">
-                  {tree.is_public
-                    ? "Anyone with the link can view this tree (read-only)."
-                    : "Only invited members can view this tree."}
-                </p>
-              </div>
+      <SectionCard title="Visibility">
+        <div className="flex items-start justify-between gap-4">
+          <div className="flex items-start gap-3 min-w-0">
+            {tree.is_public ? (
+              <Globe className="h-5 w-5 text-emerald-600 mt-0.5 shrink-0" />
+            ) : (
+              <Lock className="h-5 w-5 text-muted-foreground mt-0.5 shrink-0" />
+            )}
+            <div className="min-w-0">
+              <p className="text-sm font-medium">
+                {tree.is_public ? "Public" : "Private"}
+              </p>
+              <p className="text-xs text-muted-foreground mt-0.5">
+                {tree.is_public
+                  ? "Anyone with the link can view this tree (read-only)."
+                  : "Only invited members can view this tree."}
+              </p>
             </div>
-            {canManage && <Button
-              size="sm"
-              variant={tree.is_public ? "outline" : "default"}
-              disabled={visibilityMut.isPending}
-              onClick={() => setConfirmVisibility(true)}
-              className="shrink-0"
-            >
-              {tree.is_public ? "Make private" : "Make public"}
-            </Button>}
           </div>
-        </CardContent>
-      </Card>
+          {canManage && <Button
+            size="sm"
+            variant={tree.is_public ? "outline" : "default"}
+            disabled={visibilityMut.isPending}
+            onClick={() => setConfirmVisibility(true)}
+            className="shrink-0"
+          >
+            {tree.is_public ? "Make private" : "Make public"}
+          </Button>}
+        </div>
+      </SectionCard>
       <ConfirmDialog
         open={confirmVisibility}
         onClose={() => setConfirmVisibility(false)}

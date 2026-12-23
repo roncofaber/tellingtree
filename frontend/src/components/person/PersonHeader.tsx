@@ -7,6 +7,7 @@ import { fetchMediaBlob, uploadMedia } from "@/api/media";
 import { deletePerson, updatePerson } from "@/api/persons";
 import { AvatarCropDialog } from "@/components/common/AvatarCropDialog";
 import { ConfirmDialog } from "@/components/common/ConfirmDialog";
+import { PageTitle } from "@/components/common/Page";
 import { MergePersonDialog } from "@/components/person/MergePersonDialog";
 import { PersonAvatar } from "@/components/person/PersonAvatar";
 import { Button } from "@/components/ui/button";
@@ -74,16 +75,16 @@ export function PersonHeader({ treeId, treeSlug, person, persons, onEdit }: {
       <div className="space-y-3">
         <div className="flex items-start gap-4">
           <button onClick={() => picRef.current?.click()} className="relative group shrink-0" title={canEdit ? "Change photo" : undefined} disabled={!canEdit || picMut.isPending}>
-            <PersonAvatar initials={initials} imgUrl={profilePicUrl} size={72} />
+            <PersonAvatar initials={initials} gender={person.gender} imgUrl={profilePicUrl} size={72} />
             {canEdit && <div className="absolute inset-0 rounded-full bg-black/40 flex items-center justify-center opacity-0 group-hover:opacity-100 transition-opacity">
               <span className="text-white text-xs font-medium">{picMut.isPending ? "…" : "Edit"}</span>
             </div>}
           </button>
           <div className="flex-1 min-w-0">
-            <h1 className="text-2xl font-bold leading-tight">
+            <PageTitle>
               {name}
               {person.maiden_name && <span className="text-lg font-normal text-muted-foreground ml-2">(née {person.maiden_name})</span>}
-            </h1>
+            </PageTitle>
             {person.nickname && <p className="text-sm text-muted-foreground italic">"{person.nickname}"</p>}
             <p className="text-sm text-muted-foreground mt-1">
               {birthFmt && deathFmt ? `${birthFmt} – ${deathFmt}` : birthFmt ? `b. ${birthFmt}` : deathFmt ? `d. ${deathFmt}` : null}
@@ -96,28 +97,27 @@ export function PersonHeader({ treeId, treeSlug, person, persons, onEdit }: {
         <div className="flex gap-2 flex-wrap">
           <Button
             variant="outline"
-            size="sm"
             onClick={toggleMe}
             title={isMe ? "This is you in this tree — click to unset" : "Set as you in this tree"}
-            className={isMe ? "text-amber-500 border-amber-400 hover:bg-amber-50 dark:hover:bg-amber-950" : ""}
+            className={isMe ? "text-amber-700 dark:text-amber-400 border-amber-400" : ""}
           >
-            <Star className={`h-3.5 w-3.5 mr-1.5 ${isMe ? "fill-amber-500" : ""}`} />
+            <Star className={isMe ? "fill-current" : undefined} />
             {isMe ? "You" : "Set as me"}
           </Button>
-          <Button variant="outline" size="sm" onClick={() => navigate(`${base}/graph?root=${person.id}`)}>
-            <Network className="h-3.5 w-3.5 mr-1.5" />
+          <Button variant="outline" onClick={() => navigate(`${base}/graph?root=${person.id}`)}>
+            <Network />
             Graph
           </Button>
-          {canEdit && <Button variant="outline" size="sm" onClick={onEdit}>Edit</Button>}
-          {canEdit && <Button variant="outline" size="sm" onClick={() => setMergeOpen(true)}>
-            <Merge className="h-3.5 w-3.5 mr-1.5" />
+          {canEdit && <Button variant="outline" onClick={onEdit}>Edit</Button>}
+          {canEdit && <Button variant="outline" onClick={() => setMergeOpen(true)}>
+            <Merge />
             Merge
           </Button>}
-          <Button variant="outline" size="sm" onClick={() => window.print()} className="print:hidden">
-            <Printer className="h-3.5 w-3.5 mr-1.5" />
+          <Button variant="outline" onClick={() => window.print()} className="print:hidden">
+            <Printer />
             Print
           </Button>
-          {canEdit && <Button variant="destructive" size="sm" onClick={() => setConfirmDelete(true)} disabled={deleteMut.isPending}>Delete</Button>}
+          {canEdit && <Button variant="destructive" onClick={() => setConfirmDelete(true)} disabled={deleteMut.isPending}>Delete</Button>}
         </div>
       </div>
       <ConfirmDialog

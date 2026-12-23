@@ -4,8 +4,8 @@ import { useQuery } from "@tanstack/react-query";
 import { toast } from "sonner";
 import { transferTree } from "@/api/trees";
 import { ConfirmDialog } from "@/components/common/ConfirmDialog";
+import { SectionCard } from "@/components/common/SectionCard";
 import { Button } from "@/components/ui/button";
-import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { useTreeMutation } from "@/hooks/useTreeMutation";
 import { EMPTY_LIST } from "@/lib/constants";
@@ -33,48 +33,42 @@ export function TransferOwnershipCard({ tree }: { tree: Tree }) {
 
   return (
     <>
-      <Card>
-        <CardHeader>
-          <CardTitle className="text-base">Transfer ownership</CardTitle>
-        </CardHeader>
-        <CardContent className="space-y-3">
+      <SectionCard title="Transfer ownership" className="space-y-3">
+        <p className="text-sm text-muted-foreground">
+          Hand this tree over to another member. You stay on as an admin.
+          Required before deleting your account if you own trees.
+        </p>
+        {transferableMembers.length === 0 ? (
           <p className="text-sm text-muted-foreground">
-            Hand this tree over to another member. You stay on as an admin.
-            Required before deleting your account if you own trees.
+            No other members to transfer to. Invite a member first from the Members section above.
           </p>
-          {transferableMembers.length === 0 ? (
-            <p className="text-sm text-muted-foreground italic">
-              No other members to transfer to. Invite a member first from the Members section above.
-            </p>
-          ) : (
-            <div className="flex items-center gap-2 flex-wrap">
-              <Select
-                value={transferTargetId || undefined}
-                onValueChange={(v) => { if (v !== null) setTransferTargetId(v); }}
-              >
-                <SelectTrigger className="w-full sm:w-64 h-9">
-                  <SelectValue placeholder="Select new owner…" />
-                </SelectTrigger>
-                <SelectContent>
-                  {transferableMembers.map(m => (
-                    <SelectItem key={m.user_id} value={m.user_id}>
-                      {m.username || m.user_id.slice(0, 8)} <span className="text-xs text-muted-foreground">({m.role})</span>
-                    </SelectItem>
-                  ))}
-                </SelectContent>
-              </Select>
-              <Button
-                size="sm"
-                variant="outline"
-                disabled={!transferTargetId || transferMut.isPending}
-                onClick={() => setConfirmTransfer(true)}
-              >
-                Transfer ownership
-              </Button>
-            </div>
-          )}
-        </CardContent>
-      </Card>
+        ) : (
+          <div className="flex items-center gap-2 flex-wrap">
+            <Select
+              value={transferTargetId || undefined}
+              onValueChange={(v) => { if (v !== null) setTransferTargetId(v); }}
+            >
+              <SelectTrigger className="w-full sm:w-64">
+                <SelectValue placeholder="Select new owner…" />
+              </SelectTrigger>
+              <SelectContent>
+                {transferableMembers.map(m => (
+                  <SelectItem key={m.user_id} value={m.user_id}>
+                    {m.username || m.user_id.slice(0, 8)} <span className="text-xs text-muted-foreground">({m.role})</span>
+                  </SelectItem>
+                ))}
+              </SelectContent>
+            </Select>
+            <Button
+              variant="outline"
+              disabled={!transferTargetId || transferMut.isPending}
+              onClick={() => setConfirmTransfer(true)}
+            >
+              Transfer ownership
+            </Button>
+          </div>
+        )}
+      </SectionCard>
       <ConfirmDialog
         open={confirmTransfer}
         onClose={() => setConfirmTransfer(false)}

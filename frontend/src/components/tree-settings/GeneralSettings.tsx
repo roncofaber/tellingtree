@@ -22,10 +22,7 @@ export function GeneralSettings({ tree, draft, onDraftChange }: {
       <VisibilityCard tree={tree} />
       <MeInTreeCard treeId={tree.id} />
 
-      <div>
-        <h2 className="text-base font-semibold mb-3 px-1">Members</h2>
-        <MembersTab treeId={tree.id} canManage={canManage} />
-      </div>
+      <MembersTab treeId={tree.id} canManage={canManage} />
 
       {user?.id === tree.owner_id && (
         <div className="pt-4">

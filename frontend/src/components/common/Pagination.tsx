@@ -6,7 +6,7 @@ import type { PageState } from "@/hooks/usePagination";
 export function Pagination({ page, totalPages, setPage, children }: PageState & { children?: ReactNode }) {
   if (totalPages <= 1 && !children) return null;
   const button = (label: string, name: string, target: number, disabled: boolean) => (
-    <Button variant="outline" size="sm" className="h-7 px-2 text-xs" aria-label={name} disabled={disabled} onClick={() => setPage(target)}>{label}</Button>
+    <Button variant="outline" size="sm" aria-label={name} disabled={disabled} onClick={() => setPage(target)}>{label}</Button>
   );
   const isFirst = page === 0;
   const isLast = page >= totalPages - 1;

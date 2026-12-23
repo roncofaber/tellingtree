@@ -27,6 +27,7 @@ import { Pagination } from "@/components/common/Pagination";
 import { getFullName, normalizeText } from "@/lib/person";
 import { tagStyle } from "@/lib/tags";
 import { FormField, FormGroup } from "@/components/common/FormField";
+import { EmptyState } from "@/components/common/EmptyState";
 
 const SORT_OPTIONS: { value: SortKey; label: string }[] = [
   { value: "event-desc", label: "Newest event" },
@@ -196,16 +197,13 @@ export function StoriesTab({ treeId }: { treeId: string }) {
       </Dialog>
 
       {filtered.length === 0 ? (
-        <div className="flex flex-col items-center gap-3 py-12 text-center">
-          <p className="text-sm text-muted-foreground">
-            {search || tagFilter !== "all" || personFilter !== "all" ? "No stories match your filters." : "No stories yet."}
-          </p>
-          {canEdit && !search && tagFilter === "all" && personFilter === "all" && (
-            <button onClick={() => setDialogOpen(true)} className="text-sm text-primary hover:underline">
-              + Write your first story
-            </button>
+        <EmptyState
+          action={canEdit && !search && tagFilter === "all" && personFilter === "all" && (
+            <Button variant="outline" onClick={() => setDialogOpen(true)}>Write your first story</Button>
           )}
-        </div>
+        >
+          {search || tagFilter !== "all" || personFilter !== "all" ? "No stories match your filters." : "No stories yet."}
+        </EmptyState>
       ) : (
         <div className="space-y-2">
           {pageItems.map(s => (

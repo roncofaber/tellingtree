@@ -1,5 +1,6 @@
 import { Link, useNavigate } from "react-router-dom";
 import { ArrowLeft, ChevronRight, Home } from "lucide-react";
+import { Button } from "@/components/ui/button";
 
 interface BreadcrumbItem {
   label: string;
@@ -11,15 +12,11 @@ export function Breadcrumb({ items }: { items: BreadcrumbItem[] }) {
 
   return (
     <nav className="flex items-center gap-1.5 min-w-0">
-      <button
-        onClick={() => navigate(-1)}
-        className="flex items-center justify-center h-9 w-9 rounded-md border border-input bg-background hover:bg-accent hover:text-accent-foreground transition-colors shrink-0"
-        title="Go back"
-      >
-        <ArrowLeft className="h-4 w-4" />
-      </button>
+      <Button variant="outline" size="icon-lg" onClick={() => navigate(-1)} title="Go back">
+        <ArrowLeft />
+      </Button>
 
-      <div className="flex items-center gap-1.5 rounded-md border border-input bg-background px-3 py-2 min-w-0">
+      <div className="flex items-center gap-1.5 rounded-lg border bg-background px-3 h-9 min-w-0">
         {items.map((item, i) => (
           <span key={i} className="flex items-center gap-1.5 min-w-0">
             {i > 0 && <ChevronRight className="h-4 w-4 shrink-0 text-muted-foreground/40" />}
