@@ -84,7 +84,7 @@ export function PersonCompare({ treeId, personAId, personBId, onMerged }: Props)
 
   return (
     <div className="space-y-4">
-      {/* PersonSummary selectors */}
+      {/* Person selectors */}
       <div className="grid grid-cols-[100px_1fr_1fr] gap-2">
         <div />
         <div className="space-y-1">
@@ -125,8 +125,8 @@ export function PersonCompare({ treeId, personAId, personBId, onMerged }: Props)
           <div className="rounded-lg border overflow-hidden">
             <div className="grid grid-cols-[100px_1fr_1fr] gap-2 px-3 py-2 bg-muted/50 text-xs font-semibold uppercase tracking-wide text-muted-foreground">
               <span>Field</span>
-              <span>PersonSummary A</span>
-              <span>PersonSummary B</span>
+              <span>Person A</span>
+              <span>Person B</span>
             </div>
             <div className="px-3">
               <CompareField label="Given name" a={personA.given_name} b={personB.given_name} />

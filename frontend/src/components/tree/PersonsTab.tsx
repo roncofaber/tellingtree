@@ -133,7 +133,7 @@ export function PersonsTab({ treeId }: { treeId: string }) {
             {filtered.length} / {data?.length ?? 0} people
           </span>
         </div>
-        {canEdit && <Button className="h-8 shrink-0" onClick={() => setAddDialogOpen(true)}>+ Add PersonSummary</Button>}
+        {canEdit && <Button className="h-8 shrink-0" onClick={() => setAddDialogOpen(true)}>+ Add Person</Button>}
         <AddPersonDialog open={addDialogOpen} treeId={treeId} onClose={() => setAddDialogOpen(false)} />
       </div>
 
