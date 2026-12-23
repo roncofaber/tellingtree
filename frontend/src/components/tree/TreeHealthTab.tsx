@@ -3,7 +3,7 @@ import { Link, useParams } from "react-router-dom";
 import { useQuery } from "@tanstack/react-query";
 import { personsQuery, relationshipsQuery } from "@/lib/queries";
 import { EMPTY_LIST } from "@/lib/constants";
-import { getFullName } from "@/lib/person";
+import { getFullName, nameKey } from "@/lib/person";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { LoadingSpinner } from "@/components/common/LoadingSpinner";
@@ -67,7 +67,7 @@ export function TreeHealthTab({ treeId }: { treeId: string }) {
     // Duplicates
     const nameMap = new Map<string, Person[]>();
     for (const p of persons) {
-      const key = [p.given_name, p.family_name].filter(Boolean).join(" ").toLowerCase();
+      const key = nameKey(p);
       if (!key) continue;
       if (!nameMap.has(key)) nameMap.set(key, []);
       nameMap.get(key)!.push(p);

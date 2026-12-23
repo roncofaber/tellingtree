@@ -6,7 +6,6 @@ import { useAuth } from "@/hooks/useAuth";
 import * as authApi from "@/api/auth";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
-import { Label } from "@/components/ui/label";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Separator } from "@/components/ui/separator";
 import { ConfirmDialog } from "@/components/common/ConfirmDialog";
@@ -15,6 +14,7 @@ import { userInitials } from "@/lib/person";
 import { PasswordFields } from "@/components/common/PasswordFields";
 import { passwordStrength, MIN_PASSWORD_SCORE } from "@/lib/password";
 import { AvatarCropDialog } from "@/components/common/AvatarCropDialog";
+import { FormField } from "@/components/common/FormField";
 
 export function SettingsPage() {
   const { user, refreshUser, logout } = useAuth();
@@ -142,18 +142,15 @@ export function SettingsPage() {
           )}
 
           <form onSubmit={handleUpdateProfile} className="space-y-4">
-            <div className="space-y-2">
-              <Label>Username</Label>
+            <FormField label="Username">
               <Input value={user?.username || ""} disabled />
-            </div>
-            <div className="space-y-2">
-              <Label>Full Name</Label>
+            </FormField>
+            <FormField label="Full Name">
               <Input value={fullName} onChange={(e) => setFullName(e.target.value)} disabled={profileMut.isPending} />
-            </div>
-            <div className="space-y-2">
-              <Label>Email</Label>
+            </FormField>
+            <FormField label="Email">
               <Input type="email" value={email} onChange={(e) => setEmail(e.target.value)} disabled={profileMut.isPending} />
-            </div>
+            </FormField>
             <Button type="submit" disabled={profileMut.isPending}>
               {profileMut.isPending ? "Saving…" : "Save"}
             </Button>
@@ -167,10 +164,9 @@ export function SettingsPage() {
         </CardHeader>
         <CardContent>
           <form onSubmit={handleChangePassword} className="space-y-4">
-            <div className="space-y-2">
-              <Label>Current Password</Label>
+            <FormField label="Current Password">
               <Input type="password" value={currentPassword} onChange={(e) => setCurrentPassword(e.target.value)} required disabled={passwordMut.isPending} />
-            </div>
+            </FormField>
             <PasswordFields
               password={newPassword} confirm={confirmPassword}
               onPasswordChange={setNewPassword} onConfirmChange={setConfirmPassword}
@@ -198,10 +194,9 @@ export function SettingsPage() {
             This will permanently delete your account. You must transfer ownership of any trees you own before deleting.
           </p>
           <form onSubmit={handleDeleteAccount} className="space-y-4">
-            <div className="space-y-2">
-              <Label>Confirm Password</Label>
+            <FormField label="Confirm Password">
               <Input type="password" value={deletePassword} onChange={(e) => setDeletePassword(e.target.value)} required disabled={deleteMut.isPending} />
-            </div>
+            </FormField>
             <Button type="submit" variant="destructive" disabled={deleteMut.isPending || !deletePassword}>
               {deleteMut.isPending ? "Deleting…" : "Delete My Account"}
             </Button>

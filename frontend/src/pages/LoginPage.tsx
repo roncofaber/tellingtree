@@ -6,8 +6,8 @@ import { ApiRequestError } from "@/api/client";
 import { LoadingSpinner } from "@/components/common/LoadingSpinner";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
-import { Label } from "@/components/ui/label";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
+import { FormField } from "@/components/common/FormField";
 
 export function LoginPage() {
   const { login, isAuthenticated, isLoading } = useAuth();
@@ -80,17 +80,15 @@ export function LoginPage() {
             {error && (
               <p className="text-sm text-destructive">{error}</p>
             )}
-            <div className="space-y-2">
-              <Label htmlFor="username">Username</Label>
+            <FormField label="Username">
               <Input
                 id="username"
                 value={username}
                 onChange={(e) => setUsername(e.target.value)}
                 required
               />
-            </div>
-            <div className="space-y-2">
-              <Label htmlFor="password">Password</Label>
+            </FormField>
+            <FormField label="Password">
               <Input
                 id="password"
                 type="password"
@@ -98,7 +96,7 @@ export function LoginPage() {
                 onChange={(e) => setPassword(e.target.value)}
                 required
               />
-            </div>
+            </FormField>
             <Button type="submit" className="w-full" disabled={loading}>
               {loading ? "Signing in..." : "Sign in"}
             </Button>

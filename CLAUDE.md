@@ -73,7 +73,10 @@ Open-source genealogy app focused on storytelling and memories.
 - **Queries**: Define them once in `lib/queries.ts` and call `useQuery(personsQuery(treeId))`; they wait while an id is undefined
 - **Mutations**: Use `useTreeMutation(treeId, { mutationFn, successMessage })` for changes in a tree, and `useMutation` with `meta: { successMessage, invalidates }` elsewhere. Errors are shown by the global handler, so add no `onError` toast
 - **No deprecation suppression**: Always fix the root cause; never use `ignoreDeprecations`
-- **Utility functions**: `lib/person.ts` exports `getFullName()`, `getInitials()`, `genderColor()`, `userInitials()`. `lib/dates.ts` exports `formatRelativeTime()`. `lib/graphSettings.ts` exports `buildCardHtml()`, `genderIcon()`. Use these instead of inlining.
+- **Utility functions**: `lib/person.ts` exports `getFullName()`, `getInitials()`, `genderColor()`, `userInitials()`, `matchesName()` (search) and `nameKey()` (sorting and duplicates, empty for unnamed people). `lib/dates.ts` exports `formatRelativeTime()`. `lib/graphSettings.ts` exports `buildCardHtml()`, `genderIcon()`. Use these instead of inlining.
+- **Forms**: Wrap one control in `FormField` and several in `FormGroup` (`components/common/FormField.tsx`), so that labels are linked without ids
+- **Choosing people**: Use `PersonPicker`; for other suggestions build on `components/ui/combobox.tsx`
+- **Paged lists**: Use `usePagination` with `Pagination`, and `ScrollTable` for tables that fill the page
 - **Delete confirmations**: All destructive actions must use `ConfirmDialog` component. All delete buttons must have `disabled={mut.isPending}`.
 - **Permissions in the UI**: `useTreeRole()` gives `canEdit` and `canManage`; hide controls the user's role does not allow.
 - **Unsaved changes**: Render `UnsavedChangesGuard` in edit forms.

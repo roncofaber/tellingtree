@@ -10,7 +10,6 @@ import { ConfirmDialog } from "@/components/common/ConfirmDialog";
 import { queryKeys } from "@/lib/queryKeys";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
-import { Label } from "@/components/ui/label";
 import { Badge } from "@/components/ui/badge";
 import { Dialog, DialogContent, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
@@ -20,6 +19,8 @@ import { LoadingSpinner } from "@/components/common/LoadingSpinner";
 import { EditIcon, DeleteIcon } from "@/components/common/ActionIcons";
 import { PickerMap } from "@/components/tree/PlacesMap";
 import type { Place } from "@/types/place";
+import { getFullName } from "@/lib/person";
+import { FormField } from "@/components/common/FormField";
 
 // ─── Edit dialog ──────────────────────────────────────────────────────────────
 
@@ -65,7 +66,7 @@ function EditPlaceDialog({ place, treeId, onClose }: { place: Place | null; tree
     if (!place) return [];
     const rows: { personId: string; name: string; rawString: string | null; field: "birth" | "death" }[] = [];
     for (const p of persons) {
-      const name = [p.given_name, p.family_name].filter(Boolean).join(" ") || "Unnamed";
+      const name = getFullName(p);
       if (p.birth_place_id === place.id) rows.push({ personId: p.id, name, rawString: p.birth_location ?? null, field: "birth" });
       if (p.death_place_id === place.id) rows.push({ personId: p.id, name, rawString: p.death_location ?? null, field: "death" });
     }
@@ -140,15 +141,15 @@ function EditPlaceDialog({ place, treeId, onClose }: { place: Place | null; tree
         </div>
 
         <form onSubmit={e => { e.preventDefault(); saveMut.mutate(); }} className="space-y-3">
-          <div className="space-y-1"><Label className="text-xs">Display Name</Label><Input value={displayName} onChange={e => setDisplayName(e.target.value)} required /></div>
+          <FormField label="Display Name" small><Input value={displayName} onChange={e => setDisplayName(e.target.value)} required /></FormField>
           <div className="grid grid-cols-1 sm:grid-cols-3 gap-2">
-            <div className="space-y-1"><Label className="text-xs">City</Label><Input value={city} onChange={e => setCity(e.target.value)} /></div>
-            <div className="space-y-1"><Label className="text-xs">Region</Label><Input value={region} onChange={e => setRegion(e.target.value)} /></div>
-            <div className="space-y-1"><Label className="text-xs">Country</Label><Input value={country} onChange={e => setCountry(e.target.value)} /></div>
+            <FormField label="City" small><Input value={city} onChange={e => setCity(e.target.value)} /></FormField>
+            <FormField label="Region" small><Input value={region} onChange={e => setRegion(e.target.value)} /></FormField>
+            <FormField label="Country" small><Input value={country} onChange={e => setCountry(e.target.value)} /></FormField>
           </div>
           <div className="space-y-1">
             <div className="flex items-center justify-between">
-              <Label className="text-xs">Coordinates</Label>
+              <span className="text-xs font-medium">Coordinates</span>
               <button
                 type="button"
                 className="text-xs text-primary hover:underline"
@@ -158,8 +159,8 @@ function EditPlaceDialog({ place, treeId, onClose }: { place: Place | null; tree
               </button>
             </div>
             <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
-              <Input value={lat} onChange={e => setLat(e.target.value)} placeholder="45.8674" />
-              <Input value={lon} onChange={e => setLon(e.target.value)} placeholder="8.9821" />
+              <Input value={lat} onChange={e => setLat(e.target.value)} aria-label="Latitude" placeholder="45.8674" />
+              <Input value={lon} onChange={e => setLon(e.target.value)} aria-label="Longitude" placeholder="8.9821" />
             </div>
             {showPicker && (
               <div className="mt-2 rounded-lg overflow-hidden border">

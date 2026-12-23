@@ -1,6 +1,5 @@
-import { useEffect, useMemo, useRef, useState } from "react";
+import { useMemo, useState } from "react";
 
-const normalize = (s: string) => s.normalize("NFD").replace(/[̀-ͯ]/g, "").toLowerCase();
 import { Link, useParams } from "react-router-dom";
 import { useQuery } from "@tanstack/react-query";
 import { personsQuery, relationshipsQuery, storiesQuery, tagsQuery } from "@/lib/queries";
@@ -9,7 +8,6 @@ import { EMPTY_LIST } from "@/lib/constants";
 import { createStory, deleteStory } from "@/api/stories";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
-import { Label } from "@/components/ui/label";
 import { Select, SelectContent, SelectItem, SelectTrigger } from "@/components/ui/select";
 import { Dialog, DialogContent, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { Badge } from "@/components/ui/badge";
@@ -21,9 +19,13 @@ import { extractMentionPersonIds } from "@/components/editor/storyContent";
 import { LocationInput } from "@/components/common/LocationInput";
 import { loadGraphSettings } from "@/lib/graphSettings";
 import { useTreeRole } from "@/hooks/useTreeRole";
-import { usePage } from "@/hooks/usePage";
+import { usePagination } from "@/hooks/usePagination";
 import { UnsavedChangesGuard } from "@/components/common/UnsavedChangesGuard";
 import type { Story } from "@/types/story";
+import { PersonPicker } from "@/components/common/PersonPicker";
+import { Pagination } from "@/components/common/Pagination";
+import { getFullName, normalizeText } from "@/lib/person";
+import { FormField, FormGroup } from "@/components/common/FormField";
 
 /** Whether the editor state holds any text or image: an untouched editor also reports a value. */
 function hasContent(editorState: string): boolean {
@@ -50,20 +52,8 @@ export function StoriesTab({ treeId }: { treeId: string }) {
   const [search, setSearch] = useState("");
   const [confirmDeleteId, setConfirmDeleteId] = useState<string | null>(null);
   const [sort,   setSort]   = useState<SortKey>("event-desc");
-  const PAGE_SIZE = 20;
   const [tagFilter, setTagFilter] = useState<string>("all");
   const [personFilter, setPersonFilter] = useState<string>("all");
-  const [personSearch, setPersonSearch] = useState("");
-  const [personDropOpen, setPersonDropOpen] = useState(false);
-  const personDropRef = useRef<HTMLDivElement>(null);
-
-  useEffect(() => {
-    function handler(e: MouseEvent) {
-      if (personDropRef.current && !personDropRef.current.contains(e.target as Node)) setPersonDropOpen(false);
-    }
-    document.addEventListener("mousedown", handler);
-    return () => document.removeEventListener("mousedown", handler);
-  }, []);
   const [dialogOpen, setDialogOpen] = useState(false);
   const [title,         setTitle]         = useState("");
   const [editorContent, setEditorContent] = useState<string | null>(null);
@@ -81,7 +71,7 @@ export function StoriesTab({ treeId }: { treeId: string }) {
   const personMap = useMemo(() => {
     const m = new Map<string, string>();
     for (const p of persons) {
-      m.set(p.id, [p.given_name, p.family_name].filter(Boolean).join(" ") || "Unnamed");
+      m.set(p.id, getFullName(p));
     }
     return m;
   }, [persons]);
@@ -127,16 +117,14 @@ export function StoriesTab({ treeId }: { treeId: string }) {
 
   const filtered = useMemo(() => {
     let items = data ?? [];
-    const q = normalize(search.trim());
-    if (q) items = items.filter(s => normalize(s.title).includes(q) || normalize(s.content ?? "").includes(q));
+    const q = normalizeText(search.trim());
+    if (q) items = items.filter(s => normalizeText(s.title).includes(q) || normalizeText(s.content ?? "").includes(q));
     if (tagFilter !== "all") items = items.filter(s => s.tag_ids.includes(tagFilter));
     if (personFilter !== "all") items = items.filter(s => s.person_ids.includes(personFilter));
     return sortStories(items, sort);
   }, [data, search, sort, tagFilter, personFilter]);
 
-  const totalPages = Math.ceil(filtered.length / PAGE_SIZE);
-  const [page, setPage] = usePage(`${search}|${sort}|${tagFilter}|${personFilter}`, totalPages);
-  const paginated = filtered.slice(page * PAGE_SIZE, (page + 1) * PAGE_SIZE);
+  const { pageItems, ...paging } = usePagination(filtered, 20, `${search}|${sort}|${tagFilter}|${personFilter}`);
 
   if (isLoading) return <StoryListSkeleton rows={5} />;
 
@@ -163,59 +151,14 @@ export function StoriesTab({ treeId }: { treeId: string }) {
               </SelectContent>
             </Select>
           )}
-          {/* Person filter combobox */}
-          <div className="relative" ref={personDropRef}>
-            {personFilter !== "all" ? (
-              <button
-                onClick={() => { setPersonFilter("all"); setPersonSearch(""); }}
-                className="h-8 flex items-center gap-1.5 rounded-md border border-input bg-primary/10 text-primary px-2.5 text-sm hover:bg-primary/20 transition-colors"
-              >
-                {personMap.get(personFilter) ?? "Person"}
-                <span className="text-xs">×</span>
-              </button>
-            ) : (
-              <button
-                onClick={() => setPersonDropOpen(o => !o)}
-                className="h-8 flex items-center gap-1.5 rounded-md border border-input bg-background px-2.5 text-sm text-muted-foreground hover:bg-accent hover:text-accent-foreground transition-colors"
-              >
-                All people
-              </button>
-            )}
-            {personDropOpen && personFilter === "all" && (
-              <div className="absolute top-full mt-1 left-0 z-50 w-56 rounded-lg border bg-popover shadow-lg overflow-hidden">
-                <div className="p-1.5 border-b">
-                  <input
-                    autoFocus
-                    type="text"
-                    value={personSearch}
-                    onChange={e => setPersonSearch(e.target.value)}
-                    placeholder="Search person…"
-                    className="w-full h-7 px-2 text-sm bg-transparent outline-none placeholder:text-muted-foreground"
-                  />
-                </div>
-                <div className="max-h-48 overflow-y-auto">
-                  {persons
-                    .filter(p => !personSearch || normalize([p.given_name, p.family_name].filter(Boolean).join(" ")).includes(normalize(personSearch)))
-                    .slice(0, 30)
-                    .map(p => {
-                      const name = [p.given_name, p.family_name].filter(Boolean).join(" ") || "Unnamed";
-                      return (
-                        <button
-                          key={p.id}
-                          onClick={() => { setPersonFilter(p.id); setPersonDropOpen(false); setPersonSearch(""); }}
-                          className="flex w-full items-center px-3 py-1.5 text-sm hover:bg-muted text-left"
-                        >
-                          {name}
-                        </button>
-                      );
-                    })}
-                  {persons.filter(p => !personSearch || normalize([p.given_name, p.family_name].filter(Boolean).join(" ")).includes(normalize(personSearch))).length === 0 && (
-                    <p className="text-xs text-muted-foreground text-center py-3">No people found</p>
-                  )}
-                </div>
-              </div>
-            )}
-          </div>
+          <PersonPicker
+            persons={persons}
+            value={personFilter === "all" ? null : personFilter}
+            onSelect={p => setPersonFilter(p?.id ?? "all")}
+            placeholder="All people"
+            aria-label="Filter by person"
+            className={personFilter === "all" ? "w-44" : "w-44 bg-primary/10 text-primary"}
+          />
 
           <Select value={sort} onValueChange={v => { if (v !== null) setSort(v as SortKey); }}>
             <SelectTrigger className="h-8 w-40">
@@ -235,9 +178,8 @@ export function StoriesTab({ treeId }: { treeId: string }) {
           <DialogContent className="sm:max-w-4xl max-h-[90vh] overflow-y-auto">
             <DialogHeader><DialogTitle>Write a Story</DialogTitle></DialogHeader>
             <form onSubmit={e => { e.preventDefault(); createMut.mutate(); }} className="space-y-4">
-              <div className="space-y-2"><Label>Title</Label><Input value={title} onChange={e => setTitle(e.target.value)} required autoFocus /></div>
-              <div className="space-y-2">
-                <Label>Content</Label>
+              <FormField label="Title"><Input value={title} onChange={e => setTitle(e.target.value)} required autoFocus /></FormField>
+              <FormGroup label="Content">
                 <StoryEditor
                   initialContent={null}
                   onChange={setEditorContent}
@@ -246,10 +188,10 @@ export function StoriesTab({ treeId }: { treeId: string }) {
                   relationships={relationships}
                   myPersonId={myPersonId}
                 />
-              </div>
+              </FormGroup>
               <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 sm:gap-4">
-                <div className="space-y-2"><Label>Event Date</Label><Input type="date" value={eventDate} onChange={e => setEventDate(e.target.value)} /></div>
-                <div className="space-y-2"><Label>Location</Label><LocationInput value={eventLocation} onChange={(v) => setEventLocation(v)} /></div>
+                <FormField label="Event Date"><Input type="date" value={eventDate} onChange={e => setEventDate(e.target.value)} /></FormField>
+                <FormField label="Location"><LocationInput value={eventLocation} onChange={(v) => setEventLocation(v)} /></FormField>
               </div>
               <Button type="submit" className="w-full" disabled={createMut.isPending}>{createMut.isPending ? "Saving…" : "Save Story"}</Button>
             </form>
@@ -270,7 +212,7 @@ export function StoriesTab({ treeId }: { treeId: string }) {
         </div>
       ) : (
         <div className="space-y-2">
-          {paginated.map(s => (
+          {pageItems.map(s => (
             <div key={s.id} className="flex items-start gap-3 rounded-lg border px-4 py-3 hover:bg-muted/50 transition-colors">
               <div className="flex-1 min-w-0">
                 <Link to={`/trees/${treeSlug}/stories/${s.id}`} className="font-medium text-sm hover:text-primary hover:underline">{s.title}</Link>
@@ -307,17 +249,7 @@ export function StoriesTab({ treeId }: { treeId: string }) {
         </div>
       )}
 
-      {totalPages > 1 && (
-        <div className="flex items-center justify-between px-1">
-          <span className="text-xs text-muted-foreground">Page {page + 1} of {totalPages}</span>
-          <div className="flex gap-1">
-            <Button variant="outline" size="sm" className="h-7 px-2 text-xs" disabled={page === 0} onClick={() => setPage(0)}>«</Button>
-            <Button variant="outline" size="sm" className="h-7 px-2 text-xs" disabled={page === 0} onClick={() => setPage(p => p - 1)}>‹ Prev</Button>
-            <Button variant="outline" size="sm" className="h-7 px-2 text-xs" disabled={page >= totalPages - 1} onClick={() => setPage(p => p + 1)}>Next ›</Button>
-            <Button variant="outline" size="sm" className="h-7 px-2 text-xs" disabled={page >= totalPages - 1} onClick={() => setPage(totalPages - 1)}>»</Button>
-          </div>
-        </div>
-      )}
+      <Pagination {...paging} />
 
       <UnsavedChangesGuard when={dirty} />
       <ConfirmDialog

@@ -13,7 +13,7 @@ const DATE_QUALIFIERS = [
 export function QualifierSelect({ value, onChange }: { value: string; onChange: (v: string) => void }) {
   return (
     <Select value={value} onValueChange={(v) => { if (v !== null) onChange(v); }}>
-      <SelectTrigger className="w-28 shrink-0 h-8 text-xs">
+      <SelectTrigger aria-label="Date qualifier" className="w-28 shrink-0 h-8 text-xs">
         <span className="text-xs">{DATE_QUALIFIERS.find(q => q.value === value)?.label ?? "Exact"}</span>
       </SelectTrigger>
       <SelectContent>

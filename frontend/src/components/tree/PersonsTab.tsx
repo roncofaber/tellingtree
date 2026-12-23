@@ -11,21 +11,21 @@ import { formatFlexDate } from "@/lib/dates";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Select, SelectContent, SelectItem, SelectTrigger } from "@/components/ui/select";
-import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import { TableRowsSkeleton } from "@/components/common/Skeleton";
 import { useTreeRole } from "@/hooks/useTreeRole";
-import { usePage } from "@/hooks/usePage";
+import { usePagination } from "@/hooks/usePagination";
 import { AddPersonDialog } from "@/components/common/AddPersonDialog";
 import type { Person } from "@/types/person";
+import { getFullName, matchesName, nameKey } from "@/lib/person";
+import { Pagination } from "@/components/common/Pagination";
+import { ScrollTable } from "@/components/common/ScrollTable";
 
 type SortKey = "name-asc" | "name-desc" | "birth-asc" | "birth-desc" | "added-desc";
 
-const normalize = (s: string) => s.normalize("NFD").replace(/[̀-ͯ]/g, "").toLowerCase();
-
 function sortPersons(persons: Person[], sort: SortKey): Person[] {
   return [...persons].sort((a, b) => {
-    const nameA = [a.given_name, a.family_name].filter(Boolean).join(" ").toLowerCase();
-    const nameB = [b.given_name, b.family_name].filter(Boolean).join(" ").toLowerCase();
+    const nameA = nameKey(a);
+    const nameB = nameKey(b);
     switch (sort) {
       case "name-asc":   return nameA.localeCompare(nameB);
       case "name-desc":  return nameB.localeCompare(nameA);
@@ -55,13 +55,15 @@ export function PersonsTab({ treeId }: { treeId: string }) {
 
   const { data: relationships = EMPTY_LIST } = useQuery(relationshipsQuery(treeId));
 
-  const connectionCounts = useMemo(() => {
-    const counts = new Map<string, number>();
+  // A relationship can be stored once in each direction
+  const connections = useMemo(() => {
+    const byPerson = new Map<string, Set<string>>();
+    const add = (id: string, other: string) => byPerson.set(id, (byPerson.get(id) ?? new Set()).add(other));
     for (const r of relationships) {
-      counts.set(r.person_a_id, (counts.get(r.person_a_id) ?? 0) + 1);
-      counts.set(r.person_b_id, (counts.get(r.person_b_id) ?? 0) + 1);
+      add(r.person_a_id, r.person_b_id);
+      add(r.person_b_id, r.person_a_id);
     }
-    return counts;
+    return byPerson;
   }, [relationships]);
 
   const deleteMut = useTreeMutation(treeId, {
@@ -72,20 +74,14 @@ export function PersonsTab({ treeId }: { treeId: string }) {
   // Client-side filter + sort
   const filtered = useMemo(() => {
     let items = data ?? [];
-    const q = normalize(search.trim());
-    if (q) items = items.filter((p) => {
-      const name = normalize([p.given_name, p.family_name, p.nickname, p.maiden_name].filter(Boolean).join(" "));
-      return name.includes(q);
-    });
+    if (search.trim()) items = items.filter(p => matchesName(p, search));
     if (sexFilter !== "all") items = items.filter((p) => (p.gender ?? "unknown") === sexFilter);
     if (livingFilter === "living") items = items.filter((p) => p.is_living === true);
     if (livingFilter === "deceased") items = items.filter((p) => p.is_living === false);
     return sortPersons(items, sort);
   }, [data, search, sexFilter, livingFilter, sort]);
 
-  const totalPages = Math.ceil(filtered.length / pageSize);
-  const [page, setPage] = usePage(`${search}|${sexFilter}|${livingFilter}|${sort}`, totalPages);
-  const paginated = filtered.slice(page * pageSize, (page + 1) * pageSize);
+  const { pageItems, ...paging } = usePagination(filtered, pageSize, `${search}|${sexFilter}|${livingFilter}|${sort}`);
 
   if (isLoading) return <TableRowsSkeleton rows={8} />;
 
@@ -141,102 +137,59 @@ export function PersonsTab({ treeId }: { treeId: string }) {
         <AddPersonDialog open={addDialogOpen} treeId={treeId} onClose={() => setAddDialogOpen(false)} />
       </div>
 
-      <div className="border rounded-lg flex flex-col min-h-0 flex-1">
-        <Table className="table-fixed">
-          <colgroup>
-            <col className="w-[25%]" />
-            <col className="hidden sm:table-column w-[15%]" />
-            <col className="hidden sm:table-column w-[15%]" />
-            <col className="hidden md:table-column w-[8%]" />
-            <col className="hidden md:table-column w-[15%]" />
-            <col className="hidden lg:table-column w-[8%]" />
-            <col className="w-[14%]" />
-          </colgroup>
-          <TableHeader className="bg-muted/50">
-            <TableRow>
-              <TableHead>Name</TableHead>
-              <TableHead className="hidden sm:table-cell">Born</TableHead>
-              <TableHead className="hidden sm:table-cell">Died</TableHead>
-              <TableHead className="hidden md:table-cell">Sex</TableHead>
-              <TableHead className="hidden md:table-cell">Occupation</TableHead>
-              <TableHead className="hidden lg:table-cell">Links</TableHead>
-              <TableHead>Actions</TableHead>
-            </TableRow>
-          </TableHeader>
-        </Table>
-        <div className="overflow-auto flex-1 min-h-0">
-        <Table className="table-fixed">
-          <colgroup>
-            <col className="w-[25%]" />
-            <col className="hidden sm:table-column w-[15%]" />
-            <col className="hidden sm:table-column w-[15%]" />
-            <col className="hidden md:table-column w-[8%]" />
-            <col className="hidden md:table-column w-[15%]" />
-            <col className="hidden lg:table-column w-[8%]" />
-            <col className="w-[14%]" />
-          </colgroup>
-          <TableBody>
-          {paginated.map((p) => {
-            const name = [p.given_name, p.family_name].filter(Boolean).join(" ") || "Unnamed";
-            const born = formatFlexDate(p.birth_date, p.birth_date_qualifier, p.birth_date_2, p.birth_date_original, p.birth_date_precision, p.birth_date_2_precision);
-            const died = formatFlexDate(p.death_date, p.death_date_qualifier, p.death_date_2, p.death_date_original, p.death_date_precision, p.death_date_2_precision);
-            return (
-              <TableRow key={p.id}>
-                <TableCell className="max-w-[250px]">
-                  <Link to={`/trees/${treeSlug}/people/${p.id}`} className="text-primary hover:underline font-medium truncate block" title={name}>
-                    {name}
-                  </Link>
-                  {p.nickname && <span className="text-xs text-muted-foreground truncate block">"{p.nickname}"</span>}
-                </TableCell>
-                <TableCell className="text-sm hidden sm:table-cell">{born ?? "—"}</TableCell>
-                <TableCell className="text-sm hidden sm:table-cell">{died ?? "—"}</TableCell>
-                <TableCell className="text-sm capitalize hidden md:table-cell">{p.gender ?? "—"}</TableCell>
-                <TableCell className="text-sm hidden md:table-cell">{p.occupation ?? "—"}</TableCell>
-                <TableCell className="text-sm text-muted-foreground hidden lg:table-cell">{connectionCounts.get(p.id) ?? 0}</TableCell>
-                <TableCell>
-                  <div className="flex gap-1.5">
-                    {canEdit && <EditIcon href={`/trees/${treeSlug}/people/${p.id}`} />}
-                    {canEdit && <DeleteIcon onClick={() => setDeleteId(p.id)} disabled={deleteMut.isPending} />}
-                  </div>
-                </TableCell>
-              </TableRow>
-            );
-          })}
-          {filtered.length === 0 && (
-            <TableRow>
-              <TableCell colSpan={7} className="text-center text-muted-foreground py-8">
-                {search || sexFilter !== "all" || livingFilter !== "all" ? "No people match the current filters." : "No people yet."}
-              </TableCell>
-            </TableRow>
-          )}
-          </TableBody>
-        </Table>
-        </div>
-      </div>
+      <ScrollTable
+        items={pageItems}
+        rowKey={p => p.id}
+        emptyMessage={search || sexFilter !== "all" || livingFilter !== "all" ? "No people match the current filters." : "No people yet."}
+        columns={[
+          {
+            header: "Name", width: "w-[25%]", className: "max-w-[250px]",
+            cell: p => (
+              <>
+                <Link to={`/trees/${treeSlug}/people/${p.id}`} className="text-primary hover:underline font-medium truncate block" title={getFullName(p)}>
+                  {getFullName(p)}
+                </Link>
+                {p.nickname && <span className="text-xs text-muted-foreground truncate block">"{p.nickname}"</span>}
+              </>
+            ),
+          },
+          {
+            header: "Born", width: "w-[15%]", from: "sm", className: "text-sm",
+            cell: p => formatFlexDate(p.birth_date, p.birth_date_qualifier, p.birth_date_2, p.birth_date_original, p.birth_date_precision, p.birth_date_2_precision) ?? "—",
+          },
+          {
+            header: "Died", width: "w-[15%]", from: "sm", className: "text-sm",
+            cell: p => formatFlexDate(p.death_date, p.death_date_qualifier, p.death_date_2, p.death_date_original, p.death_date_precision, p.death_date_2_precision) ?? "—",
+          },
+          { header: "Sex", width: "w-[8%]", from: "md", className: "text-sm capitalize", cell: p => p.gender ?? "—" },
+          { header: "Occupation", width: "w-[15%]", from: "md", className: "text-sm", cell: p => p.occupation ?? "—" },
+          { header: "Links", width: "w-[8%]", from: "lg", className: "text-sm text-muted-foreground", cell: p => connections.get(p.id)?.size ?? 0 },
+          {
+            header: "Actions", width: "w-[14%]",
+            cell: p => canEdit && (
+              <div className="flex gap-1.5">
+                <EditIcon href={`/trees/${treeSlug}/people/${p.id}`} />
+                <DeleteIcon onClick={() => setDeleteId(p.id)} disabled={deleteMut.isPending} />
+              </div>
+            ),
+          },
+        ]}
+      />
 
-      {(totalPages > 1 || filtered.length > 25) && (
-        <div className="flex items-center justify-between shrink-0 px-1">
-          <div className="flex items-center gap-2">
-            <span className="text-xs text-muted-foreground">Page {page + 1} of {totalPages}</span>
-            <Select value={String(pageSize)} onValueChange={(v) => { if (v !== null) { setPageSize(Number(v)); setPage(0); } }}>
-              <SelectTrigger className="h-7 w-24 text-xs">
-                <span className="text-xs">Show {pageSize}</span>
-              </SelectTrigger>
-              <SelectContent>
-                <SelectItem value="25">Show 25</SelectItem>
-                <SelectItem value="50">Show 50</SelectItem>
-                <SelectItem value="100">Show 100</SelectItem>
-              </SelectContent>
-            </Select>
-          </div>
-          <div className="flex gap-1">
-            <Button variant="outline" size="sm" className="h-7 px-2 text-xs" disabled={page === 0} onClick={() => setPage(0)}>«</Button>
-            <Button variant="outline" size="sm" className="h-7 px-2 text-xs" disabled={page === 0} onClick={() => setPage(p => p - 1)}>‹ Prev</Button>
-            <Button variant="outline" size="sm" className="h-7 px-2 text-xs" disabled={page >= totalPages - 1} onClick={() => setPage(p => p + 1)}>Next ›</Button>
-            <Button variant="outline" size="sm" className="h-7 px-2 text-xs" disabled={page >= totalPages - 1} onClick={() => setPage(totalPages - 1)}>»</Button>
-          </div>
-        </div>
-      )}
+      <Pagination {...paging}>
+        {filtered.length > 25 && (
+          <Select value={String(pageSize)} onValueChange={(v) => { if (v !== null) { setPageSize(Number(v)); paging.setPage(0); } }}>
+            <SelectTrigger aria-label="People per page" className="h-7 w-24 text-xs">
+              <span className="text-xs">Show {pageSize}</span>
+            </SelectTrigger>
+            <SelectContent>
+              <SelectItem value="25">Show 25</SelectItem>
+              <SelectItem value="50">Show 50</SelectItem>
+              <SelectItem value="100">Show 100</SelectItem>
+            </SelectContent>
+          </Select>
+        )}
+      </Pagination>
 
       <ConfirmDialog
         open={!!deleteId}

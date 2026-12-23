@@ -20,6 +20,7 @@ export const queryKeys = {
     tags:          (treeId: string | undefined) => ["tree", treeId, "tags"] as const,
     places:        (treeId: string | undefined) => ["tree", treeId, "places"] as const,
     placeDetails:  (treeId: string | undefined) => ["tree", treeId, "places", "details"] as const,
+    search:        (treeId: string | undefined, q: string) => ["tree", treeId, "search", q] as const,
     trash:         (treeId: string | undefined) => ["tree", treeId, "trash"] as const,
   },
   places: {

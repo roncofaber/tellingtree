@@ -13,11 +13,11 @@ test("a person keeps a date without a day, and a photo", async ({ page }) => {
   await page.goto(`${page.url()}/people`);
   await page.getByRole("button", { name: /add person/i }).first().click();
   const dialog = page.getByRole("dialog");
-  const names = dialog.getByRole("group", { name: "Names" }).getByRole("textbox");
-  await names.nth(0).fill("Ada");
-  await names.nth(1).fill("Rossi");
-  await dialog.getByLabel("Year").first().fill("1900");
-  await dialog.getByLabel("Month").first().click();
+  await dialog.getByLabel("First Name").fill("Ada");
+  await dialog.getByLabel("Last Name").fill("Rossi");
+  const birth = dialog.getByRole("group", { name: "Birth Date" });
+  await birth.getByLabel("Year").fill("1900");
+  await birth.getByLabel("Month").click();
   await page.getByRole("option", { name: "May" }).click();
   await dialog.getByRole("button", { name: "Add", exact: true }).click();
   await expect(dialog).toBeHidden();
@@ -60,7 +60,7 @@ test("a deleted person shows up in a trash that was already open before", async 
   await page.getByRole("tab", { name: "People" }).click();
   await page.getByRole("button", { name: /add person/i }).first().click();
   const dialog = page.getByRole("dialog");
-  await dialog.getByRole("group", { name: "Names" }).getByRole("textbox").first().fill("Ada");
+  await dialog.getByLabel("First Name").fill("Ada");
   await dialog.getByRole("button", { name: "Add", exact: true }).click();
   await expect(dialog).toBeHidden();
   const person = page.getByRole("link", { name: "Ada" }).first();
@@ -79,4 +79,35 @@ test("a deleted person shows up in a trash that was already open before", async 
   await expect(page.getByText("Person deleted")).toBeVisible();
   await openTrash();
   await expect(page.getByText("Ada", { exact: true })).toBeVisible();
+});
+
+test("two people are linked by searching for them without accents", async ({ page }) => {
+  await createTree(page, "Search");
+  await page.getByRole("tab", { name: "People" }).click();
+  for (const name of ["Zoë", "Émile"]) {
+    await page.getByRole("button", { name: /add person/i }).first().click();
+    const dialog = page.getByRole("dialog");
+    await dialog.getByLabel("First Name").fill(name);
+    await dialog.getByRole("button", { name: "Add", exact: true }).click();
+    await expect(dialog).toBeHidden();
+  }
+
+  await page.getByRole("link", { name: "Zoë" }).click();
+  await page.getByRole("button", { name: /spouse/i }).first().click();
+  const dialog = page.getByRole("dialog");
+  await dialog.getByRole("button", { name: "Link existing person" }).click();
+  await dialog.getByLabel("Search person").fill("emi");
+  await expect(page.getByRole("option", { name: "Émile" })).toBeVisible();
+  await page.keyboard.press("Enter");
+  await expect(dialog.getByLabel("Search person")).toHaveValue("Émile");
+  await dialog.getByRole("button", { name: "Link", exact: true }).click();
+  await expect(dialog).toBeHidden();
+  await expect(page.getByRole("link", { name: "Émile" }).first()).toBeVisible();
+
+  await page.goBack();
+  await expect(page.getByRole("row", { name: /Zoë/ }).getByRole("cell").nth(5)).toHaveText("1");
+  const search = page.getByLabel("Search people and stories");
+  await search.fill("zo");
+  await page.getByRole("option", { name: "Zoë" }).click();
+  await expect(page).toHaveURL(/\/people\/[^/]+$/);
 });

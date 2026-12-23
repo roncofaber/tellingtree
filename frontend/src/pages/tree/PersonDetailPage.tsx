@@ -20,7 +20,6 @@ import { NO_DATE, effectivePrecision, formatFlexDate, toFlexDate, type DatePreci
 import { queryKeys } from "@/lib/queryKeys";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
-import { Label } from "@/components/ui/label";
 import { Textarea } from "@/components/ui/textarea";
 import { Select, SelectContent, SelectItem, SelectTrigger } from "@/components/ui/select";
 import { Dialog, DialogContent, DialogHeader, DialogTitle } from "@/components/ui/dialog";
@@ -38,6 +37,9 @@ import { FlexDateInput } from "@/components/common/FlexDateInput";
 import { UnsavedChangesGuard } from "@/components/common/UnsavedChangesGuard";
 import { useTreeRole } from "@/hooks/useTreeRole";
 import { QualifierSelect } from "@/components/common/QualifierSelect";
+import { PersonPicker } from "@/components/common/PersonPicker";
+import { getFullName, getInitials } from "@/lib/person";
+import { FormField, FormGroup } from "@/components/common/FormField";
 
 type FormState = {
   given_name: string; family_name: string; maiden_name: string; nickname: string;
@@ -155,7 +157,6 @@ export function PersonDetailPage() {
   const [confirmDelete, setConfirmDelete] = useState(false);
   const [isMeOverride, setIsMe] = useState<boolean | null>(null);
   const [mergeOpen, setMergeOpen] = useState(false);
-  const [mergeSearch, setMergeSearch] = useState("");
   const [mergeTargetId, setMergeTargetId] = useState<string | null>(null);
   const [form, setForm] = useState<FormState>(EMPTY_FORM);
   const set = (k: keyof FormState) => (e: React.ChangeEvent<HTMLInputElement | HTMLTextAreaElement>) =>
@@ -187,11 +188,11 @@ export function PersonDetailPage() {
 
   const resolvePersonName = (id: string) => {
     const p = persons.find((p) => p.id === id);
-    return p ? [p.given_name, p.family_name].filter(Boolean).join(" ") || "Unnamed" : "Unknown";
+    return p ? getFullName(p) : "Unknown";
   };
   const resolveInitials = (id: string) => {
     const p = persons.find((p) => p.id === id);
-    return ((p?.given_name?.[0] ?? "") + (p?.family_name?.[0] ?? "")).toUpperCase() || "?";
+    return p ? getInitials(p) : "?";
   };
 
   const relDateRange = (rel: Relationship) => {
@@ -264,7 +265,6 @@ export function PersonDetailPage() {
     onSuccess: () => {
       setMergeOpen(false);
       setMergeTargetId(null);
-      setMergeSearch("");
     },
     successMessage: "Persons merged",
   });
@@ -315,8 +315,8 @@ export function PersonDetailPage() {
     setEditing(true);
   };
 
-  const name     = [person.given_name, person.family_name].filter(Boolean).join(" ") || "Unnamed";
-  const initials = ((person.given_name?.[0] ?? "") + (person.family_name?.[0] ?? "")).toUpperCase() || "?";
+  const name     = getFullName(person);
+  const initials = getInitials(person);
 
   const toggleMe = () => {
     if (!treeId) return;
@@ -352,18 +352,17 @@ export function PersonDetailPage() {
         {/* Names */}
         <SectionCard title="Names">
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 sm:gap-4">
-            <div className="space-y-1"><Label className="text-xs">First Name</Label><Input value={form.given_name} onChange={set("given_name")} /></div>
-            <div className="space-y-1"><Label className="text-xs">Last Name</Label><Input value={form.family_name} onChange={set("family_name")} /></div>
-            <div className="space-y-1"><Label className="text-xs">Maiden / Birth Name</Label><Input value={form.maiden_name} onChange={set("maiden_name")} placeholder="Birth surname" /></div>
-            <div className="space-y-1"><Label className="text-xs">Nickname</Label><Input value={form.nickname} onChange={set("nickname")} placeholder='e.g. "Bud"' /></div>
+            <FormField label="First Name" small><Input value={form.given_name} onChange={set("given_name")} /></FormField>
+            <FormField label="Last Name" small><Input value={form.family_name} onChange={set("family_name")} /></FormField>
+            <FormField label="Maiden / Birth Name" small><Input value={form.maiden_name} onChange={set("maiden_name")} placeholder="Birth surname" /></FormField>
+            <FormField label="Nickname" small><Input value={form.nickname} onChange={set("nickname")} placeholder='e.g. "Bud"' /></FormField>
           </div>
         </SectionCard>
 
         {/* Dates & places */}
         <SectionCard title="Dates & Places">
           <div className="space-y-3">
-            <div className="space-y-1">
-              <Label className="text-xs">Birth Date</Label>
+            <FormGroup label="Birth Date" small>
               <div className="flex gap-2">
                 <QualifierSelect value={form.birth_date_qualifier} onChange={(v) => setForm(f => ({ ...f, birth_date_qualifier: v }))} />
                 <FlexDateInput date={form.birth_date} precision={form.birth_date_precision} onChange={(d, p) => setForm(f => ({ ...f, birth_date: d, birth_date_precision: p }))} />
@@ -375,11 +374,10 @@ export function PersonDetailPage() {
                   <button type="button" className="text-primary hover:underline" onClick={() => setForm(f => ({ ...f, birth_date_original: "" }))}>Clear</button>
                 </p>
               )}
-            </div>
-            <div className="space-y-1">
-              <Label className="text-xs">Birth Location</Label>
+            </FormGroup>
+            <FormField label="Birth Location" small>
               <LocationInput value={form.birth_location} onChange={(v, pid) => setForm(f => ({ ...f, birth_location: v, birth_place_id: pid }))} />
-            </div>
+            </FormField>
             <div className="space-y-1">
               <label className="flex items-center gap-2 cursor-pointer">
                 <input
@@ -396,8 +394,7 @@ export function PersonDetailPage() {
             </div>
             {form.is_living === "false" && (
               <>
-                <div className="space-y-1">
-                  <Label className="text-xs">Death Date</Label>
+                <FormGroup label="Death Date" small>
                   <div className="flex gap-2">
                     <QualifierSelect value={form.death_date_qualifier} onChange={(v) => setForm(f => ({ ...f, death_date_qualifier: v }))} />
                     <FlexDateInput date={form.death_date} precision={form.death_date_precision} onChange={(d, p) => setForm(f => ({ ...f, death_date: d, death_date_precision: p }))} />
@@ -409,11 +406,10 @@ export function PersonDetailPage() {
                       <button type="button" className="text-primary hover:underline" onClick={() => setForm(f => ({ ...f, death_date_original: "" }))}>Clear</button>
                     </p>
                   )}
-                </div>
-                <div className="space-y-1">
-                  <Label className="text-xs">Death Location</Label>
+                </FormGroup>
+                <FormField label="Death Location" small>
                   <LocationInput value={form.death_location} onChange={(v, pid) => setForm(f => ({ ...f, death_location: v, death_place_id: pid }))} />
-                </div>
+                </FormField>
               </>
             )}
           </div>
@@ -422,16 +418,15 @@ export function PersonDetailPage() {
         {/* Identity */}
         <SectionCard title="Identity">
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 sm:gap-4">
-            <div className="space-y-1">
-              <Label className="text-xs">Sex</Label>
+            <FormField label="Sex" small>
               <Select value={form.gender} onValueChange={(v) => { if (v !== null) setForm(f => ({ ...f, gender: v })); }}>
                 <SelectTrigger className="w-full"><span className={form.gender ? undefined : "text-muted-foreground"}>{form.gender ? form.gender.charAt(0).toUpperCase() + form.gender.slice(1) : "Select sex"}</span></SelectTrigger>
                 <SelectContent><SelectItem value="male">Male</SelectItem><SelectItem value="female">Female</SelectItem><SelectItem value="other">Other</SelectItem><SelectItem value="unknown">Unknown</SelectItem></SelectContent>
               </Select>
-            </div>
-            <div className="space-y-1"><Label className="text-xs">Occupation</Label><Input value={form.occupation} onChange={set("occupation")} /></div>
-            <div className="space-y-1"><Label className="text-xs">Nationalities</Label><Input value={form.nationalities} onChange={set("nationalities")} placeholder="e.g. Italian, French" /></div>
-            <div className="space-y-1 col-span-2"><Label className="text-xs">Education</Label><Input value={form.education} onChange={set("education")} /></div>
+            </FormField>
+            <FormField label="Occupation" small><Input value={form.occupation} onChange={set("occupation")} /></FormField>
+            <FormField label="Nationalities" small><Input value={form.nationalities} onChange={set("nationalities")} placeholder="e.g. Italian, French" /></FormField>
+            <FormField label="Education" small className="col-span-2"><Input value={form.education} onChange={set("education")} /></FormField>
           </div>
         </SectionCard>
 
@@ -539,46 +534,24 @@ export function PersonDetailPage() {
       />
 
       {/* Merge dialog */}
-      <Dialog open={mergeOpen} onOpenChange={o => { if (!o) { setMergeOpen(false); setMergeSearch(""); setMergeTargetId(null); } }}>
+      <Dialog open={mergeOpen} onOpenChange={o => { if (!o) { setMergeOpen(false); setMergeTargetId(null); } }}>
         <DialogContent>
           <DialogHeader><DialogTitle>Merge with another person</DialogTitle></DialogHeader>
           <p className="text-sm text-muted-foreground">
             Keep <span className="font-medium text-foreground">{name}</span> and merge data from another person into them. The other person will be removed.
           </p>
           <div className="space-y-3">
-            <Input
+            <PersonPicker
+              persons={persons.filter(p => p.id !== personId)}
+              value={mergeTargetId}
+              onSelect={p => setMergeTargetId(p?.id ?? null)}
               placeholder="Search for duplicate…"
-              value={mergeSearch}
-              onChange={e => setMergeSearch(e.target.value)}
               autoFocus
             />
-            {mergeSearch.trim() && (
-              <div className="max-h-[200px] overflow-y-auto space-y-0.5">
-                {persons
-                  .filter(p => {
-                    if (p.id === personId) return false;
-                    const n = [p.given_name, p.family_name].filter(Boolean).join(" ").toLowerCase();
-                    return n.includes(mergeSearch.trim().toLowerCase());
-                  })
-                  .slice(0, 8)
-                  .map(p => {
-                    const pName = [p.given_name, p.family_name].filter(Boolean).join(" ") || "Unnamed";
-                    const year = p.birth_date?.slice(0, 4);
-                    const selected = mergeTargetId === p.id;
-                    return (
-                      <button key={p.id} type="button" onClick={() => setMergeTargetId(p.id)}
-                        className={`flex w-full items-center gap-2 px-3 py-2 text-sm text-left rounded-md transition-colors ${selected ? "bg-primary/10 text-primary ring-1 ring-primary/30" : "hover:bg-muted"}`}>
-                        <span className="font-medium truncate">{pName}</span>
-                        {year && <span className="text-xs text-muted-foreground ml-auto">b. {year}</span>}
-                      </button>
-                    );
-                  })}
-              </div>
-            )}
             {mergeTargetId && (() => {
               const target = persons.find(p => p.id === mergeTargetId);
               if (!target) return null;
-              const tName = [target.given_name, target.family_name].filter(Boolean).join(" ") || "Unnamed";
+              const tName = getFullName(target);
               return (
                 <div className="rounded-lg border bg-muted/50 p-3 text-sm space-y-1">
                   <p>Merge <span className="font-semibold">{tName}</span> into <span className="font-semibold">{name}</span></p>
@@ -788,8 +761,7 @@ export function PersonDetailPage() {
         <DialogContent>
           <DialogHeader><DialogTitle>Edit Relationship</DialogTitle></DialogHeader>
           <form onSubmit={e => { e.preventDefault(); updateRelMut.mutate(); }} className="space-y-4">
-            <div className="space-y-2">
-              <Label className="text-xs">Type</Label>
+            <FormField label="Type" small className="space-y-2">
               <Select value={relType} onValueChange={v => { if (v !== null) setRelType(v); }}>
                 <SelectTrigger className="w-full"><span>{relType || "Select type"}</span></SelectTrigger>
                 <SelectContent>
@@ -798,10 +770,10 @@ export function PersonDetailPage() {
                   <SelectItem value="partner">Partner</SelectItem>
                 </SelectContent>
               </Select>
-            </div>
+            </FormField>
             {(relType === "spouse" || relType === "partner") && (
               <div className="space-y-3">
-                <div className="space-y-1"><Label className="text-xs">Start Date</Label><FlexDateInput {...relStart} onChange={(date, precision) => setRelStart({ date, precision })} /></div>
+                <FormGroup label="Start Date" small><FlexDateInput {...relStart} onChange={(date, precision) => setRelStart({ date, precision })} /></FormGroup>
                 <div className="space-y-1">
                   <label className="flex items-center gap-2 cursor-pointer">
                     <input
@@ -814,7 +786,7 @@ export function PersonDetailPage() {
                   </label>
                 </div>
                 {relEnded && (
-                  <div className="space-y-1"><Label className="text-xs">End Date</Label><FlexDateInput {...relEnd} onChange={(date, precision) => setRelEnd({ date, precision })} /></div>
+                  <FormGroup label="End Date" small><FlexDateInput {...relEnd} onChange={(date, precision) => setRelEnd({ date, precision })} /></FormGroup>
                 )}
               </div>
             )}

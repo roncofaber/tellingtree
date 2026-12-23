@@ -10,6 +10,7 @@ import { TextNode } from "lexical";
 import { $createMentionNode } from "../nodes/MentionNode";
 import type { Person } from "@/types/person";
 import type { Relationship } from "@/types/relationship";
+import { getFullName, matchesName } from "@/lib/person";
 
 class MentionOption extends MenuOption {
   person: Person;
@@ -17,9 +18,7 @@ class MentionOption extends MenuOption {
   shortcut?: string;
 
   constructor(person: Person, shortcut?: string) {
-    const name =
-      [person.given_name, person.family_name].filter(Boolean).join(" ") ||
-      "Unnamed";
+    const name = getFullName(person);
     super(shortcut ?? name);
     this.person = person;
     this.displayName = name;
@@ -225,8 +224,7 @@ export function MentionPlugin({ persons, myPersonId, relationships = [] }: Menti
     // Regular person search
     for (const p of persons) {
       if (seen.has(p.id)) continue;
-      const full = [p.given_name, p.family_name].filter(Boolean).join(" ").toLowerCase();
-      if (!full.includes(q)) continue;
+      if (!matchesName(p, q)) continue;
       seen.add(p.id);
       results.push(new MentionOption(p));
       if (results.length >= 10) break;

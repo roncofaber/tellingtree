@@ -11,7 +11,6 @@ import type { MemberRole } from "@/types/tree";
 import { ROLE_LABELS } from "@/lib/constants";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
-import { Label } from "@/components/ui/label";
 import {
   Dialog, DialogContent, DialogHeader, DialogTitle, DialogTrigger,
 } from "@/components/ui/dialog";
@@ -26,6 +25,7 @@ import { LoadingSpinner } from "@/components/common/LoadingSpinner";
 import { ConfirmDialog } from "@/components/common/ConfirmDialog";
 import { UserAvatar } from "@/components/common/UserAvatar";
 import { userInitials } from "@/lib/person";
+import { FormField } from "@/components/common/FormField";
 
 const inviteUrl = (token: string) => `${window.location.origin}/invite/${token}`;
 
@@ -117,8 +117,7 @@ export function MembersTab({ treeId, canManage }: Props) {
               }}
               className="space-y-4"
             >
-              <div className="space-y-2">
-                <Label>Username</Label>
+              <FormField label="Username">
                 <Input
                   value={username}
                   onChange={(e) => setUsername(e.target.value)}
@@ -149,9 +148,8 @@ export function MembersTab({ treeId, canManage }: Props) {
                 {lookup.isError && !lookupLoading && lookupName.length >= 2 && (
                   <p className="text-xs text-destructive">User not found</p>
                 )}
-              </div>
-              <div className="space-y-2">
-                <Label>Role</Label>
+              </FormField>
+              <FormField label="Role">
                 <Select value={role} onValueChange={(v) => { if (v !== null) setRole(v); }}>
                   <SelectTrigger><SelectValue /></SelectTrigger>
                   <SelectContent>
@@ -160,7 +158,7 @@ export function MembersTab({ treeId, canManage }: Props) {
                     <SelectItem value="admin">{ROLE_LABELS.admin}</SelectItem>
                   </SelectContent>
                 </Select>
-              </div>
+              </FormField>
               {addMut.error && (
                 <p className="text-sm text-destructive">
                   {getErrorMessage(addMut.error)}

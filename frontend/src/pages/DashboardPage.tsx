@@ -23,12 +23,12 @@ import { formatRelativeTime } from "@/lib/dates";
 import { useAuth } from "@/hooks/useAuth";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
-import { Label } from "@/components/ui/label";
 import { Card, CardContent } from "@/components/ui/card";
 import { Dialog, DialogContent, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { ErrorMessage } from "@/components/common/ErrorMessage";
 import { Skeleton } from "@/components/common/Skeleton";
 import type { Tree } from "@/types/tree";
+import { FormField, FormGroup } from "@/components/common/FormField";
 
 // ─── Sortable card (grid view) ────────────────────────────────────────────────
 
@@ -268,8 +268,7 @@ export function DashboardPage() {
                 <form onSubmit={(e) => { e.preventDefault(); handleCreate(); }} className="space-y-4">
 
                   {/* Start from */}
-                  <div className="space-y-2">
-                    <Label className="text-xs">Start from</Label>
+                  <FormGroup label="Start from" small className="space-y-2">
                     <div className="grid grid-cols-3 gap-2">
                       {([
                         { value: "empty",  label: "Empty tree" },
@@ -291,13 +290,10 @@ export function DashboardPage() {
                         </button>
                       ))}
                     </div>
-                  </div>
+                  </FormGroup>
 
                   {/* Name — optional for ZIP (falls back to backup name) */}
-                  <div className="space-y-2">
-                    <Label htmlFor="treeName">
-                      Name {startFrom === "zip" && <span className="text-muted-foreground font-normal">(optional — defaults to backup name)</span>}
-                    </Label>
+                  <FormField label={<>Name {startFrom === "zip" && <span className="text-muted-foreground font-normal">(optional — defaults to backup name)</span>}</>}>
                     <Input
                       id="treeName"
                       value={newTreeName}
@@ -306,45 +302,41 @@ export function DashboardPage() {
                       required={startFrom !== "zip"}
                       disabled={creating}
                     />
-                  </div>
+                  </FormField>
 
                   {/* Description + Icon — only for empty/GEDCOM */}
                   {startFrom !== "zip" && (
                     <>
-                      <div className="space-y-2">
-                        <Label htmlFor="treeDesc">Description</Label>
+                      <FormField label="Description">
                         <Input id="treeDesc" value={newTreeDescription} onChange={(e) => setNewTreeDescription(e.target.value)} placeholder="Our family history and stories" disabled={creating} />
-                      </div>
-                      <div className="space-y-2">
-                        <Label className="text-xs">Icon</Label>
+                      </FormField>
+                      <FormGroup label="Icon" small className="space-y-2">
                         <TreeIconPicker value={newTreeIcon} onChange={setNewTreeIcon} />
-                      </div>
+                      </FormGroup>
                     </>
                   )}
 
                   {/* GEDCOM file picker */}
                   {startFrom === "gedcom" && (
-                    <div className="space-y-2">
-                      <Label className="text-xs">GEDCOM file</Label>
+                    <FormGroup label="GEDCOM file" small className="space-y-2">
                       <input ref={gedcomRef} type="file" accept=".ged,.gedcom" className="hidden" onChange={(e) => { setGedcomFile(e.target.files?.[0] ?? null); e.target.value = ""; }} />
                       <div className="flex items-center gap-3">
                         <Button type="button" variant="outline" size="sm" onClick={() => gedcomRef.current?.click()} disabled={creating}>Choose file</Button>
                         <span className="text-xs text-muted-foreground truncate">{gedcomFile?.name ?? "No file selected"}</span>
                       </div>
-                    </div>
+                    </FormGroup>
                   )}
 
                   {/* ZIP file picker */}
                   {startFrom === "zip" && (
-                    <div className="space-y-2">
-                      <Label className="text-xs">Backup file</Label>
+                    <FormGroup label="Backup file" small className="space-y-2">
                       <input ref={zipRef} type="file" accept=".zip" className="hidden" onChange={(e) => { setZipFile(e.target.files?.[0] ?? null); e.target.value = ""; }} />
                       <div className="flex items-center gap-3">
                         <Button type="button" variant="outline" size="sm" onClick={() => zipRef.current?.click()} disabled={creating}>Choose file</Button>
                         <span className="text-xs text-muted-foreground truncate">{zipFile?.name ?? "No file selected"}</span>
                       </div>
                       <p className="text-xs text-muted-foreground">All people, stories, and media will be restored into a new tree.</p>
-                    </div>
+                    </FormGroup>
                   )}
 
                   {/* Progress */}

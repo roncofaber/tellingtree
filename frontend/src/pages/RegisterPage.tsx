@@ -5,11 +5,11 @@ import { useAuth } from "@/hooks/useAuth";
 import { validateRegistrationInvite, type InviteValidation } from "@/api/auth";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
-import { Label } from "@/components/ui/label";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { LoadingSpinner } from "@/components/common/LoadingSpinner";
 import { PasswordFields } from "@/components/common/PasswordFields";
 import { passwordStrength, MIN_PASSWORD_SCORE } from "@/lib/password";
+import { FormField } from "@/components/common/FormField";
 
 export function RegisterPage() {
   const { register } = useAuth();
@@ -187,21 +187,18 @@ function RegisterForm(p: FormProps) {
   return (
     <form onSubmit={p.onSubmit} className="space-y-4">
       {p.error && <p className="text-sm text-destructive">{p.error}</p>}
-      <div className="space-y-2">
-        <Label htmlFor="email">Email</Label>
+      <FormField label="Email">
         <Input id="email" type="email" value={p.email}
           onChange={(e) => p.setEmail(e.target.value)} required disabled={p.emailLocked} />
         {p.emailLocked && <p className="text-xs text-muted-foreground">Locked by your invite.</p>}
-      </div>
-      <div className="space-y-2">
-        <Label htmlFor="username">Username</Label>
+      </FormField>
+      <FormField label="Username">
         <Input id="username" value={p.username}
           onChange={(e) => p.setUsername(e.target.value)} required minLength={3} />
-      </div>
-      <div className="space-y-2">
-        <Label htmlFor="fullName">Full Name</Label>
+      </FormField>
+      <FormField label="Full Name">
         <Input id="fullName" value={p.fullName} onChange={(e) => p.setFullName(e.target.value)} />
-      </div>
+      </FormField>
       <PasswordFields
         password={p.password} confirm={p.confirm}
         onPasswordChange={p.setPassword} onConfirmChange={p.setConfirm}

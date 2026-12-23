@@ -9,7 +9,7 @@ import { listPersonRelationships, listRelationships } from "@/api/relationships"
 import { getStory, listStories } from "@/api/stories";
 import { listTags } from "@/api/tags";
 import { listTrash } from "@/api/trash";
-import { getTree, listMembers, listTrees } from "@/api/trees";
+import { getTree, listMembers, listTrees, searchTree } from "@/api/trees";
 import { lookupUser } from "@/api/users";
 import { queryKeys } from "./queryKeys";
 
@@ -29,6 +29,11 @@ export const treesQuery = () => queryOptions({
 export const treeQuery = (slug: Id) => queryOptions({
   queryKey: queryKeys.trees.detail(slug),
   queryFn: slug ? () => getTree(slug) : skipToken,
+});
+
+export const treeSearchQuery = (tree: { id: string; slug: string }, q: string) => queryOptions({
+  queryKey: queryKeys.tree.search(tree.id, q),
+  queryFn: q.length >= 2 ? () => searchTree(tree.slug, q) : skipToken,
 });
 
 export const membersQuery = (treeId: Id) => queryOptions({
