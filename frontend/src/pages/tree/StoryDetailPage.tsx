@@ -9,7 +9,9 @@ import { createTag, updateTag, deleteTag } from "@/api/tags";
 import { useTreeRole } from "@/hooks/useTreeRole";
 import { UnsavedChangesGuard } from "@/components/common/UnsavedChangesGuard";
 import { queryKeys } from "@/lib/queryKeys";
+import { formatDateRange } from "@/lib/dates";
 import { loadGraphSettings } from "@/lib/graphSettings";
+import { tagStyle } from "@/lib/tags";
 import { Link } from "react-router-dom";
 import { Plus, X, Pencil, Trash2, Check } from "lucide-react";
 import { Button } from "@/components/ui/button";
@@ -170,7 +172,7 @@ function StoryTags({ treeId, storyId, tagIds, canEdit }: { treeId: string; story
           <span
             key={tag.id}
             className={`inline-flex items-center gap-1 rounded-full pl-2.5 ${canEdit ? "pr-1" : "pr-2.5"} py-0.5 text-xs font-medium group`}
-            style={tag.color ? { backgroundColor: `${tag.color}20`, color: tag.color } : undefined}
+            style={tagStyle(tag.color)}
           >
             {tag.name}
             {canEdit && <><button
@@ -423,7 +425,7 @@ export function StoryDetailPage() {
             </div>
             {(story.event_date || story.event_location) && (
               <div className="flex gap-2 flex-wrap">
-                {story.event_date && <Badge variant="secondary">{story.event_date}{story.event_end_date ? ` – ${story.event_end_date}` : ""}</Badge>}
+                {story.event_date && <Badge variant="secondary">{formatDateRange(story.event_date, story.event_end_date)}</Badge>}
                 {story.event_location && <Badge variant="outline">{story.event_location}</Badge>}
               </div>
             )}

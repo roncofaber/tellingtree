@@ -24,7 +24,7 @@ export function GraphToolbar({
   onToggleFullscreen: () => void;
 }) {
   return (
-    <div className="absolute top-2 right-2 z-10 bg-background/90 backdrop-blur-sm border border-border rounded-lg px-2.5 py-1.5 shadow-sm flex items-center gap-2">
+    <div className="absolute top-2 right-2 z-10 bg-background/90 backdrop-blur-sm border border-border rounded-lg px-2.5 py-1.5 shadow-sm max-w-[calc(100%-1rem)] flex flex-wrap items-center gap-2">
       <div className="flex items-center gap-1.5">
         <span className="text-[10px] text-muted-foreground font-medium">Depth</span>
         {[1, 2, 3, 4, 5, 0].map(d => {
@@ -32,9 +32,10 @@ export function GraphToolbar({
           return (
             <button key={d} onClick={() => onDepthChange(d)}
               title={beyond ? `Max available: ${maxDepth}` : undefined}
+              aria-label={d === 0 ? "All generations" : undefined}
               className={`w-5 h-5 rounded text-[10px] font-semibold transition-colors ${
                 depth === d ? "bg-primary text-primary-foreground" :
-                beyond ? "bg-muted text-muted-foreground/30 cursor-default" :
+                beyond ? "bg-muted text-muted-foreground/60 cursor-default" :
                 "bg-muted text-muted-foreground hover:bg-muted/80"
               }`}>
               {d === 0 ? "∞" : d}

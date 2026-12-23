@@ -31,7 +31,7 @@ export function GeneralSettings({ tree, draft, onDraftChange }: {
         <div className="pt-4">
           <div className="flex items-center gap-3 mb-3 px-1">
             <div className="h-px flex-1 bg-destructive/20" />
-            <span className="text-xs font-semibold uppercase tracking-widest text-destructive/60">Danger zone</span>
+            <span className="text-xs font-semibold uppercase tracking-widest text-destructive">Danger zone</span>
             <div className="h-px flex-1 bg-destructive/20" />
           </div>
           <div className="space-y-3">

@@ -9,7 +9,6 @@ import { EditIcon, DeleteIcon } from "@/components/common/ActionIcons";
 import { ConfirmDialog } from "@/components/common/ConfirmDialog";
 import { formatFlexDate } from "@/lib/dates";
 import { Button } from "@/components/ui/button";
-import { Input } from "@/components/ui/input";
 import { Select, SelectContent, SelectItem, SelectTrigger } from "@/components/ui/select";
 import { TableRowsSkeleton } from "@/components/common/Skeleton";
 import { useTreeRole } from "@/hooks/useTreeRole";
@@ -17,10 +16,30 @@ import { usePagination } from "@/hooks/usePagination";
 import { AddPersonDialog } from "@/components/common/AddPersonDialog";
 import type { PersonSummary } from "@/types/person";
 import { getFullName, matchesName, nameKey } from "@/lib/person";
+import { FilterBar, FilterSelect } from "@/components/common/FilterBar";
 import { Pagination } from "@/components/common/Pagination";
 import { ScrollTable } from "@/components/common/ScrollTable";
 
 type SortKey = "name-asc" | "name-desc" | "birth-asc" | "birth-desc" | "added-desc";
+
+const SEX_OPTIONS = [
+  { value: "all", label: "All sexes" },
+  { value: "male", label: "Male" },
+  { value: "female", label: "Female" },
+  { value: "unknown", label: "Unknown" },
+];
+const LIVING_OPTIONS = [
+  { value: "all", label: "All status" },
+  { value: "living", label: "Living" },
+  { value: "deceased", label: "Deceased" },
+];
+const SORT_OPTIONS: { value: SortKey; label: string }[] = [
+  { value: "name-asc", label: "Name A→Z" },
+  { value: "name-desc", label: "Name Z→A" },
+  { value: "birth-asc", label: "Birth (oldest)" },
+  { value: "birth-desc", label: "Birth (newest)" },
+  { value: "added-desc", label: "Recently added" },
+];
 
 function sortPersons(persons: PersonSummary[], sort: SortKey): PersonSummary[] {
   return [...persons].sort((a, b) => {
@@ -88,54 +107,16 @@ export function PersonsTab({ treeId }: { treeId: string }) {
   return (
     <div className="flex flex-col h-full min-h-0 gap-3">
       {/* Toolbar */}
-      <div className="flex flex-wrap gap-2 items-center justify-between shrink-0">
-        <div className="flex flex-wrap gap-2 items-center flex-1 min-w-0">
-          <Input
-            placeholder="Search by name…"
-            value={search}
-            onChange={(e) => setSearch(e.target.value)}
-            className="h-8 w-full sm:w-48"
-          />
-          <Select value={sexFilter} onValueChange={(v) => { if (v !== null) setSexFilter(v); }}>
-            <SelectTrigger className="h-8 w-36">
-              <span className="text-sm">{sexFilter === "all" ? "All sexes" : sexFilter.charAt(0).toUpperCase() + sexFilter.slice(1)}</span>
-            </SelectTrigger>
-            <SelectContent>
-              <SelectItem value="all">All sexes</SelectItem>
-              <SelectItem value="male">Male</SelectItem>
-              <SelectItem value="female">Female</SelectItem>
-              <SelectItem value="unknown">Unknown</SelectItem>
-            </SelectContent>
-          </Select>
-          <Select value={livingFilter} onValueChange={(v) => { if (v !== null) setLivingFilter(v); }}>
-            <SelectTrigger className="h-8 w-36">
-              <span className="text-sm">{livingFilter === "all" ? "All status" : livingFilter === "living" ? "Living" : "Deceased"}</span>
-            </SelectTrigger>
-            <SelectContent>
-              <SelectItem value="all">All status</SelectItem>
-              <SelectItem value="living">Living</SelectItem>
-              <SelectItem value="deceased">Deceased</SelectItem>
-            </SelectContent>
-          </Select>
-          <Select value={sort} onValueChange={(v) => { if (v !== null) setSort(v as SortKey); }}>
-            <SelectTrigger className="h-8 w-40">
-              <span className="text-sm">{sort === "name-asc" ? "Name A→Z" : sort === "name-desc" ? "Name Z→A" : sort === "birth-asc" ? "Birth (oldest)" : sort === "birth-desc" ? "Birth (newest)" : "Recently added"}</span>
-            </SelectTrigger>
-            <SelectContent>
-              <SelectItem value="name-asc">Name A→Z</SelectItem>
-              <SelectItem value="name-desc">Name Z→A</SelectItem>
-              <SelectItem value="birth-asc">Birth (oldest)</SelectItem>
-              <SelectItem value="birth-desc">Birth (newest)</SelectItem>
-              <SelectItem value="added-desc">Recently added</SelectItem>
-            </SelectContent>
-          </Select>
-          <span className="text-xs text-muted-foreground whitespace-nowrap">
-            {filtered.length} / {data?.length ?? 0} people
-          </span>
-        </div>
-        {canEdit && <Button className="h-8 shrink-0" onClick={() => setAddDialogOpen(true)}>+ Add Person</Button>}
-        <AddPersonDialog open={addDialogOpen} treeId={treeId} onClose={() => setAddDialogOpen(false)} />
-      </div>
+      <FilterBar
+        search={search} onSearch={setSearch} placeholder="Search by name…"
+        count={`${filtered.length} / ${data?.length ?? 0} people`}
+        action={canEdit && <Button onClick={() => setAddDialogOpen(true)}>+ Add Person</Button>}
+      >
+        <FilterSelect label="Sex" value={sexFilter} onChange={setSexFilter} options={SEX_OPTIONS} />
+        <FilterSelect label="Status" value={livingFilter} onChange={setLivingFilter} options={LIVING_OPTIONS} />
+        <FilterSelect label="Sort by" value={sort} onChange={setSort} options={SORT_OPTIONS} />
+      </FilterBar>
+      <AddPersonDialog open={addDialogOpen} treeId={treeId} onClose={() => setAddDialogOpen(false)} />
 
       <ScrollTable
         items={pageItems}

@@ -34,22 +34,23 @@ export interface GraphSettings {
   cardStyle?: "card" | "bubble";
 }
 
+/** Colors come from `index.css`, so that they follow light and dark mode. */
 export const DEFAULT_STYLE: GraphStyle = {
-  maleColor: "rgb(147, 197, 253)",
-  femaleColor: "rgb(253, 164, 175)",
-  otherColor: "rgb(253, 224, 138)",
-  unknownColor: "rgb(203, 213, 225)",
-  maleAccent: "#3b82f6",
-  femaleAccent: "#e11d48",
-  otherAccent: "#d97706",
-  unknownAccent: "#64748b",
-  linkColor: "#94a3b8",
+  maleColor: "var(--graph-male)",
+  femaleColor: "var(--graph-female)",
+  otherColor: "var(--graph-other)",
+  unknownColor: "var(--graph-unknown)",
+  maleAccent: "var(--graph-male-accent)",
+  femaleAccent: "var(--graph-female-accent)",
+  otherAccent: "var(--graph-other-accent)",
+  unknownAccent: "var(--graph-unknown-accent)",
+  linkColor: "var(--graph-link)",
   linkWidth: 1.5,
-  pathAccent: "#3b82f6",
-  bgColor: "#f8fafc",
-  cardBg: "#fafafa",
-  textColor: "#1e293b",
-  mutedColor: "#94a3b8",
+  pathAccent: "var(--graph-path)",
+  bgColor: "var(--graph-background)",
+  cardBg: "var(--graph-card)",
+  textColor: "var(--graph-text)",
+  mutedColor: "var(--graph-muted)",
 };
 
 export const DEFAULT_LAYOUT: GraphLayout = {

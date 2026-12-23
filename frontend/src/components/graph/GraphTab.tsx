@@ -178,7 +178,7 @@ export function GraphTab({ treeId }: { treeId: string }) {
           onToggleFullscreen={toggleFullscreen}
         />
 
-        <p className="absolute bottom-2 right-2 text-xs text-muted-foreground/50 pointer-events-none select-none z-10">
+        <p className="absolute bottom-2 right-2 hidden sm:block text-xs text-muted-foreground pointer-events-none select-none">
           Click to inspect · Dbl-click or Ctrl+click to re-center · Scroll to zoom · Drag to pan
         </p>
 

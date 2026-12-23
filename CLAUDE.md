@@ -81,6 +81,8 @@ Open-source genealogy app focused on storytelling and memories.
 - **People lists**: `personsQuery` returns `PersonSummary`; use `personQuery` where the biography or education is shown
 - **Choosing people**: Use `PersonPicker`; for other suggestions build on `components/ui/combobox.tsx`
 - **Paged lists**: Use `usePagination` with `Pagination`, and `ScrollTable` for tables that fill the page
+- **List filters**: Use `FilterBar` and `FilterSelect` (`components/common/FilterBar.tsx`)
+- **Icon buttons**: Give every button or field without visible text an `aria-label`
 - **Delete confirmations**: All destructive actions must use `ConfirmDialog` component. All delete buttons must have `disabled={mut.isPending}`.
 - **Permissions in the UI**: `useTreeRole()` gives `canEdit` and `canManage`; hide controls the user's role does not allow.
 - **Unsaved changes**: Render `UnsavedChangesGuard` in edit forms.

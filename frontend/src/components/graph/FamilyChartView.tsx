@@ -177,13 +177,13 @@ export function FamilyChartView({
             btn.className = "tt-add-btn";
             btn.innerHTML = `<svg width="10" height="10" viewBox="0 0 10 10"><line x1="5" y1="1" x2="5" y2="9" stroke="currentColor" stroke-width="1.5" stroke-linecap="round"/><line x1="1" y1="5" x2="9" y2="5" stroke="currentColor" stroke-width="1.5" stroke-linecap="round"/></svg>`;
             btn.title = title;
-            btn.style.cssText = `position:absolute;${css}width:20px;height:20px;border-radius:50%;border:1.5px solid #d1d5db;background:#fff;color:#9ca3af;cursor:pointer;display:flex;align-items:center;justify-content:center;opacity:0;transition:all 0.15s;pointer-events:auto;z-index:10;box-shadow:0 1px 3px rgba(0,0,0,0.08);padding:0;`;
+            btn.style.cssText = `position:absolute;${css}width:20px;height:20px;border-radius:50%;border:1.5px solid var(--border);background:var(--popover);color:var(--muted-foreground);cursor:pointer;display:flex;align-items:center;justify-content:center;opacity:0;transition:all 0.15s;pointer-events:auto;z-index:10;box-shadow:0 1px 3px rgba(0,0,0,0.08);padding:0;`;
             btn.addEventListener("click", (e) => {
               e.stopPropagation();
               cbRef.current.onAddRelative?.({ anchorId: id, anchorName: personName, relation: rel as RelativeKind });
             });
-            btn.addEventListener("mouseenter", () => { btn.style.background = accent; btn.style.color = "#fff"; btn.style.borderColor = accent; btn.style.transform += " scale(1.15)"; });
-            btn.addEventListener("mouseleave", () => { btn.style.background = "#fff"; btn.style.color = "#9ca3af"; btn.style.borderColor = "#d1d5db"; btn.style.transform = btn.style.transform.replace(/ scale\(1\.15\)/, ""); });
+            btn.addEventListener("mouseenter", () => { btn.style.background = accent; btn.style.color = "var(--popover)"; btn.style.borderColor = accent; btn.style.transform += " scale(1.15)"; });
+            btn.addEventListener("mouseleave", () => { btn.style.background = "var(--popover)"; btn.style.color = "var(--muted-foreground)"; btn.style.borderColor = "var(--border)"; btn.style.transform = btn.style.transform.replace(/ scale\(1\.15\)/, ""); });
             cardEl.appendChild(btn);
           }
 

@@ -119,7 +119,7 @@ export function PersonEditForm({ treeId, person, onClose }: { treeId: string; pe
       <SectionCard title="Dates & Places">
         <div className="space-y-3">
           <FormGroup label="Birth Date" small>
-            <div className="flex gap-2">
+            <div className="flex flex-wrap gap-2">
               <QualifierSelect value={form.birth_date_qualifier} onChange={(v) => setForm(f => ({ ...f, birth_date_qualifier: v }))} />
               <FlexDateInput date={form.birth_date} precision={form.birth_date_precision} onChange={(d, p) => setForm(f => ({ ...f, birth_date: d, birth_date_precision: p }))} />
             </div>
@@ -151,7 +151,7 @@ export function PersonEditForm({ treeId, person, onClose }: { treeId: string; pe
           {form.is_living === "false" && (
             <>
               <FormGroup label="Death Date" small>
-                <div className="flex gap-2">
+                <div className="flex flex-wrap gap-2">
                   <QualifierSelect value={form.death_date_qualifier} onChange={(v) => setForm(f => ({ ...f, death_date_qualifier: v }))} />
                   <FlexDateInput date={form.death_date} precision={form.death_date_precision} onChange={(d, p) => setForm(f => ({ ...f, death_date: d, death_date_precision: p }))} />
                 </div>

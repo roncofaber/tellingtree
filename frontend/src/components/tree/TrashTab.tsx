@@ -3,7 +3,7 @@ import { useQuery } from "@tanstack/react-query";
 import { trashQuery } from "@/lib/queries";
 import { useTreeMutation } from "@/hooks/useTreeMutation";
 import { restorePerson, permanentDeletePerson, restoreStory, permanentDeleteStory } from "@/api/trash";
-import { formatFlexDate } from "@/lib/dates";
+import { formatDateRange, formatFlexDate } from "@/lib/dates";
 import { Button } from "@/components/ui/button";
 import { Dialog, DialogContent, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
@@ -99,7 +99,7 @@ function StoryDetailDialog({
         </DialogHeader>
 
         <div className="space-y-1 text-sm text-muted-foreground">
-          {story.event_date && <p>Event date: {story.event_date}</p>}
+          {story.event_date && <p>Event date: {formatDateRange(story.event_date, story.event_end_date)}</p>}
           {story.event_location && <p>Location: {story.event_location}</p>}
           {deletedAt && <p>Deleted: {deletedAt}</p>}
         </div>

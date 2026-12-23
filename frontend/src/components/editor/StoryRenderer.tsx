@@ -185,7 +185,7 @@ export function StoryRenderer({ content, persons, places, treeSlug }: StoryRende
       <LexicalComposer initialConfig={initialConfig}>
         <RichTextPlugin
           contentEditable={
-            <ContentEditable className="outline-none text-sm leading-relaxed" />
+            <ContentEditable ariaLabel="Story text" className="outline-none text-sm leading-relaxed" />
           }
           placeholder={null}
           ErrorBoundary={LexicalErrorBoundary}

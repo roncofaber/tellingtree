@@ -295,7 +295,7 @@ export function AddPersonDialog({ open, onClose, treeId, relationship }: Props) 
           ) : (
             /* ── Create new person ── */
             <>
-              <fieldset className="space-y-2">
+              <fieldset className="min-w-0 space-y-2">
                 <legend className="text-xs font-semibold uppercase tracking-wide text-muted-foreground">Names</legend>
                 <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
                   <FormField label="First Name" small>
@@ -311,10 +311,10 @@ export function AddPersonDialog({ open, onClose, treeId, relationship }: Props) 
                 {duplicateWarning && <p className="text-xs text-amber-600 bg-amber-50 dark:bg-amber-950/30 border border-amber-200 dark:border-amber-800 rounded px-2 py-1.5">{duplicateWarning}</p>}
               </fieldset>
 
-              <fieldset className="space-y-2">
+              <fieldset className="min-w-0 space-y-2">
                 <legend className="text-xs font-semibold uppercase tracking-wide text-muted-foreground">Dates & Places</legend>
                 <FormGroup label="Birth Date" small>
-                  <div className="flex gap-2">
+                  <div className="flex flex-wrap gap-2">
                     <QualifierSelect value={birthDateQ} onChange={setBirthDateQ} />
                     <FlexDateInput {...birthDate} onChange={(date, precision) => setBirthDate({ date, precision })} />
                   </div>
@@ -341,7 +341,7 @@ export function AddPersonDialog({ open, onClose, treeId, relationship }: Props) 
                 {isDeceased && (
                   <>
                     <FormGroup label="Death Date" small>
-                      <div className="flex gap-2">
+                      <div className="flex flex-wrap gap-2">
                         <QualifierSelect value={deathDateQ} onChange={setDeathDateQ} />
                         <FlexDateInput {...deathDate} onChange={(date, precision) => setDeathDate({ date, precision })} />
                       </div>
@@ -352,7 +352,7 @@ export function AddPersonDialog({ open, onClose, treeId, relationship }: Props) 
                 )}
               </fieldset>
 
-              <fieldset className="space-y-2">
+              <fieldset className="min-w-0 space-y-2">
                 <legend className="text-xs font-semibold uppercase tracking-wide text-muted-foreground">Identity</legend>
                 <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
                   <FormField label="Sex" small>
@@ -363,7 +363,7 @@ export function AddPersonDialog({ open, onClose, treeId, relationship }: Props) 
                   </FormField>
                   <FormField label="Occupation" small><Input value={occupation} onChange={e => setOccupation(e.target.value)} /></FormField>
                   <FormField label="Nationalities" small><Input value={nationalities} onChange={e => setNationalities(e.target.value)} placeholder="e.g. Italian, Swiss" /></FormField>
-                  <FormField label="Education" small className="col-span-2"><Input value={education} onChange={e => setEducation(e.target.value)} /></FormField>
+                  <FormField label="Education" small className="sm:col-span-2"><Input value={education} onChange={e => setEducation(e.target.value)} /></FormField>
                 </div>
               </fieldset>
 
@@ -373,7 +373,7 @@ export function AddPersonDialog({ open, onClose, treeId, relationship }: Props) 
 
           {/* Relationship options (spouse dates, sibling parent selection) */}
           {relationship?.relation === "spouse" && (
-            <fieldset className="space-y-2">
+            <fieldset className="min-w-0 space-y-2">
               <legend className="text-xs font-semibold uppercase tracking-wide text-muted-foreground">Relationship</legend>
               <FormField label="Type" small className="space-y-2">
                 <Select value={coupleType} onValueChange={(v) => { if (v !== null) setCoupleType(v as "spouse" | "partner"); }}>
@@ -404,7 +404,7 @@ export function AddPersonDialog({ open, onClose, treeId, relationship }: Props) 
           )}
 
           {relationship?.relation === "child" && anchorSpouses.length > 0 && (
-            <fieldset className="space-y-2">
+            <fieldset className="min-w-0 space-y-2">
               <legend className="text-xs font-semibold uppercase tracking-wide text-muted-foreground">Other Parent</legend>
               <p className="text-xs text-muted-foreground">Select which partner(s) of {relationship.anchorName} are also a parent.</p>
               <div className="space-y-1">
@@ -427,7 +427,7 @@ export function AddPersonDialog({ open, onClose, treeId, relationship }: Props) 
           )}
 
           {relationship?.relation === "sibling" && anchorParents.length > 0 && (
-            <fieldset className="space-y-2">
+            <fieldset className="min-w-0 space-y-2">
               <legend className="text-xs font-semibold uppercase tracking-wide text-muted-foreground">Shared Parents</legend>
               <p className="text-xs text-muted-foreground">Select which parent(s) are shared with {relationship.anchorName}.</p>
               <div className="space-y-1">

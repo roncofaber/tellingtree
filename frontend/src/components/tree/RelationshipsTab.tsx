@@ -8,7 +8,6 @@ import { useTreeMutation } from "@/hooks/useTreeMutation";
 import { createRelationship, deleteRelationship, updateRelationship } from "@/api/relationships";
 import type { Relationship } from "@/types/relationship";
 import { Button } from "@/components/ui/button";
-import { Input } from "@/components/ui/input";
 import {
   Dialog, DialogContent, DialogHeader, DialogTitle,
 } from "@/components/ui/dialog";
@@ -22,6 +21,7 @@ import { NO_DATE, toFlexDate, type FlexDate } from "@/lib/dates";
 import { usePagination } from "@/hooks/usePagination";
 import { EditIcon, DeleteIcon } from "@/components/common/ActionIcons";
 import { PersonPicker } from "@/components/common/PersonPicker";
+import { FilterBar, FilterSelect } from "@/components/common/FilterBar";
 import { Pagination } from "@/components/common/Pagination";
 import { ScrollTable } from "@/components/common/ScrollTable";
 import { getFullName, normalizeText } from "@/lib/person";
@@ -33,6 +33,7 @@ interface Props {
 
 const PRIMARY_TYPES = new Set(["parent", "spouse", "partner"]);
 const TYPE_LABELS: Record<string, string> = { parent: "Parent", spouse: "Spouse", partner: "Partner" };
+const TYPE_OPTIONS = [{ value: "all", label: "All types" }, ...Object.entries(TYPE_LABELS).map(([value, label]) => ({ value, label }))];
 const ROMANTIC_TYPES = new Set(["spouse", "partner"]);
 
 function EditRelDialog({ rel, treeId, onClose }: { rel: Relationship | null; treeId: string; onClose: () => void }) {
@@ -159,78 +160,69 @@ export function RelationshipsTab({ treeId }: Props) {
   return (
     <div className="flex flex-col h-full min-h-0 gap-3">
       {/* Toolbar */}
-      <div className="flex flex-wrap gap-2 items-center justify-between shrink-0">
-        <div className="flex flex-wrap gap-2 items-center flex-1 min-w-0">
-          <Input placeholder="Search by name…" value={search} onChange={e => setSearch(e.target.value)} className="h-8 w-full sm:w-48" />
-          <Select value={typeFilter} onValueChange={v => { if (v !== null) setTypeFilter(v); }}>
-            <SelectTrigger className="h-8 w-36"><span className="text-sm">{typeFilter === "all" ? "All types" : TYPE_LABELS[typeFilter] ?? typeFilter}</span></SelectTrigger>
-            <SelectContent>
-              <SelectItem value="all">All types</SelectItem>
-              <SelectItem value="parent">Parent</SelectItem>
-              <SelectItem value="spouse">Spouse</SelectItem>
-              <SelectItem value="partner">Partner</SelectItem>
-            </SelectContent>
-          </Select>
-          <span className="text-xs text-muted-foreground whitespace-nowrap">{displayedRels.length} / {rels?.length ?? 0}</span>
-        </div>
-        <Dialog open={dialogOpen} onOpenChange={setDialogOpen}>
-          <Button className="h-8 shrink-0" onClick={() => setDialogOpen(true)}>+ Add Relationship</Button>
-          <DialogContent>
-            <DialogHeader>
-              <DialogTitle>Add a Relationship</DialogTitle>
-            </DialogHeader>
-            <form
-              onSubmit={(e) => {
-                e.preventDefault();
-                if (isFormValid) createMut.mutate();
-              }}
-              className="space-y-4"
-            >
-              <FormField label="Person A">
-                <PersonPicker persons={persons} value={personA || null} onSelect={p => setPersonA(p?.id ?? "")} placeholder="Select person" />
-              </FormField>
+      <FilterBar
+        search={search} onSearch={setSearch} placeholder="Search by name…"
+        count={`${displayedRels.length} / ${rels?.length ?? 0}`}
+        action={<Button onClick={() => setDialogOpen(true)}>+ Add Relationship</Button>}
+      >
+        <FilterSelect label="Type" value={typeFilter} onChange={setTypeFilter} options={TYPE_OPTIONS} />
+      </FilterBar>
+      <Dialog open={dialogOpen} onOpenChange={setDialogOpen}>
+        <DialogContent>
+          <DialogHeader>
+            <DialogTitle>Add a Relationship</DialogTitle>
+          </DialogHeader>
+          <form
+            onSubmit={(e) => {
+              e.preventDefault();
+              if (isFormValid) createMut.mutate();
+            }}
+            className="space-y-4"
+          >
+            <FormField label="Person A">
+              <PersonPicker persons={persons} value={personA || null} onSelect={p => setPersonA(p?.id ?? "")} placeholder="Select person" />
+            </FormField>
 
-              <FormField label="Relationship">
-                <Select value={relType} onValueChange={(v) => { if (v !== null) setRelType(v); }}>
-                  <SelectTrigger className="w-full">
-                    <span className={relType ? undefined : "text-muted-foreground"}>
-                      {relType
-                        ? relType === "parent" ? "Parent (A is parent of B)"
-                          : relType === "spouse" ? "Spouse (mutual)"
-                          : "Partner (mutual)"
-                        : "Select type"}
-                    </span>
-                  </SelectTrigger>
-                  <SelectContent>
-                    <SelectItem value="parent">Parent (A is parent of B)</SelectItem>
-                    <SelectItem value="spouse">Spouse (mutual)</SelectItem>
-                    <SelectItem value="partner">Partner (mutual)</SelectItem>
-                  </SelectContent>
-                </Select>
-              </FormField>
+            <FormField label="Relationship">
+              <Select value={relType} onValueChange={(v) => { if (v !== null) setRelType(v); }}>
+                <SelectTrigger className="w-full">
+                  <span className={relType ? undefined : "text-muted-foreground"}>
+                    {relType
+                      ? relType === "parent" ? "Parent (A is parent of B)"
+                        : relType === "spouse" ? "Spouse (mutual)"
+                        : "Partner (mutual)"
+                      : "Select type"}
+                  </span>
+                </SelectTrigger>
+                <SelectContent>
+                  <SelectItem value="parent">Parent (A is parent of B)</SelectItem>
+                  <SelectItem value="spouse">Spouse (mutual)</SelectItem>
+                  <SelectItem value="partner">Partner (mutual)</SelectItem>
+                </SelectContent>
+              </Select>
+            </FormField>
 
-              {ROMANTIC_TYPES.has(relType) && (
-                <div className="space-y-3">
-                  <FormGroup label="Start Date">
-                    <FlexDateInput {...startDate} onChange={(date, precision) => setStartDate({ date, precision })} />
-                  </FormGroup>
-                  <FormGroup label={<>End Date <span className="text-muted-foreground text-xs">(if ended)</span></>}>
-                    <FlexDateInput {...endDate} onChange={(date, precision) => setEndDate({ date, precision })} />
-                  </FormGroup>
-                </div>
-              )}
+            {ROMANTIC_TYPES.has(relType) && (
+              <div className="space-y-3">
+                <FormGroup label="Start Date">
+                  <FlexDateInput {...startDate} onChange={(date, precision) => setStartDate({ date, precision })} />
+                </FormGroup>
+                <FormGroup label={<>End Date <span className="text-muted-foreground text-xs">(if ended)</span></>}>
+                  <FlexDateInput {...endDate} onChange={(date, precision) => setEndDate({ date, precision })} />
+                </FormGroup>
+              </div>
+            )}
 
-              <FormField label="Person B">
-                <PersonPicker persons={persons.filter(p => p.id !== personA)} value={personB || null} onSelect={p => setPersonB(p?.id ?? "")} placeholder="Select person" />
-              </FormField>
+            <FormField label="Person B">
+              <PersonPicker persons={persons.filter(p => p.id !== personA)} value={personB || null} onSelect={p => setPersonB(p?.id ?? "")} placeholder="Select person" />
+            </FormField>
 
-              <Button type="submit" className="w-full" disabled={createMut.isPending || !isFormValid}>
-                {createMut.isPending ? "Adding..." : "Add"}
-              </Button>
-            </form>
-          </DialogContent>
-        </Dialog>
-      </div>
+            <Button type="submit" className="w-full" disabled={createMut.isPending || !isFormValid}>
+              {createMut.isPending ? "Adding..." : "Add"}
+            </Button>
+          </form>
+        </DialogContent>
+      </Dialog>
 
       <ScrollTable
         items={pageItems}
@@ -250,7 +242,7 @@ export function RelationshipsTab({ treeId }: Props) {
               : "—",
           },
           {
-            header: "Actions", width: "w-[10%]",
+            header: "Actions", width: "w-[28%] sm:w-[10%]",
             cell: rel => (
               <div className="flex gap-1.5">
                 <EditIcon onClick={() => setEditing(rel)} />
