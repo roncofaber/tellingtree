@@ -290,6 +290,10 @@ This document tracks key design decisions and user suggestions for the project.
 ### One rule for finding people by name
 **Decision**: `matchesName` searches given name, family name, nickname and maiden name, ignoring case and accents.
 
+### Large pages split by feature
+**Decision**: The graph, person, tree settings and places screens are split into folders under `frontend/src/components/`: `graph/`, `person/`, `tree-settings/` and `places/`. A page loads its record and lays out the sections; each section holds its own dialogs and changes. Graph preferences go through `useGraphSettings`.
+**Rationale**: Each of these files had around 800 lines, with the state of every dialog in one component. The rule that sorts relationships into parents, spouses and children existed twice and is now in `lib/relationships.ts`.
+
 ## User Suggestions
 
 - (2026-12-23) Tackle performance, shared UI, consistency and industry standards together. Breaking changes are fine at this stage.

@@ -75,6 +75,8 @@ Open-source genealogy app focused on storytelling and memories.
 - **No deprecation suppression**: Always fix the root cause; never use `ignoreDeprecations`
 - **Utility functions**: `lib/person.ts` exports `getFullName()`, `getInitials()`, `genderColor()`, `userInitials()`, `matchesName()` (search) and `nameKey()` (sorting and duplicates, empty for unnamed people). `lib/dates.ts` exports `formatRelativeTime()`. `lib/graphSettings.ts` exports `buildCardHtml()`, `genderIcon()`. Use these instead of inlining.
 - **Forms**: Wrap one control in `FormField` and several in `FormGroup` (`components/common/FormField.tsx`), so that labels are linked without ids
+- **Page size**: A page loads its record and lays out sections from `components/<feature>/`; each section holds its own dialogs, state and mutations
+- **Graph preferences**: Read and change them with `useGraphSettings(treeId)` in React components
 - **Choosing people**: Use `PersonPicker`; for other suggestions build on `components/ui/combobox.tsx`
 - **Paged lists**: Use `usePagination` with `Pagination`, and `ScrollTable` for tables that fill the page
 - **Delete confirmations**: All destructive actions must use `ConfirmDialog` component. All delete buttons must have `disabled={mut.isPending}`.
@@ -94,7 +96,7 @@ Open-source genealogy app focused on storytelling and memories.
 /trees/:treeSlug/people                   → TreeDetailPage (People tab)
 /trees/:treeSlug/stories                  → TreeDetailPage (Stories tab)
 /trees/:treeSlug/media                    → TreeDetailPage (Media tab)
-/trees/:treeSlug/manage                   → TreeManagePage (Settings — General, Health, Graph, Places, Relationships, Data, Trash, Advanced)
+/trees/:treeSlug/manage                   → TreeManagePage (Settings: General, Appearance, Health, Places, Data & Trash)
 /trees/:treeSlug/people/:personId         → PersonDetailPage
 /trees/:treeSlug/stories/:storyId         → StoryDetailPage
 /settings                                 → SettingsPage
