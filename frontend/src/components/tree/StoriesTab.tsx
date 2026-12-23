@@ -1,4 +1,4 @@
-import { useMemo, useState } from "react";
+import { lazy, Suspense, useMemo, useState } from "react";
 
 import { Link, useParams } from "react-router-dom";
 import { useQuery } from "@tanstack/react-query";
@@ -14,8 +14,8 @@ import { Badge } from "@/components/ui/badge";
 import { StoryListSkeleton } from "@/components/common/Skeleton";
 import { DeleteIcon } from "@/components/common/ActionIcons";
 import { ConfirmDialog } from "@/components/common/ConfirmDialog";
-import { StoryEditor } from "@/components/editor/StoryEditor";
 import { extractMentionPersonIds } from "@/components/editor/storyContent";
+import { LoadingSpinner } from "@/components/common/LoadingSpinner";
 import { LocationInput } from "@/components/common/LocationInput";
 import { loadGraphSettings } from "@/lib/graphSettings";
 import { useTreeRole } from "@/hooks/useTreeRole";
@@ -26,6 +26,8 @@ import { PersonPicker } from "@/components/common/PersonPicker";
 import { Pagination } from "@/components/common/Pagination";
 import { getFullName, normalizeText } from "@/lib/person";
 import { FormField, FormGroup } from "@/components/common/FormField";
+
+const StoryEditor = lazy(() => import("@/components/editor/StoryEditor").then(m => ({ default: m.StoryEditor })));
 
 /** Whether the editor state holds any text or image: an untouched editor also reports a value. */
 function hasContent(editorState: string): boolean {
@@ -180,14 +182,16 @@ export function StoriesTab({ treeId }: { treeId: string }) {
             <form onSubmit={e => { e.preventDefault(); createMut.mutate(); }} className="space-y-4">
               <FormField label="Title"><Input value={title} onChange={e => setTitle(e.target.value)} required autoFocus /></FormField>
               <FormGroup label="Content">
-                <StoryEditor
-                  initialContent={null}
-                  onChange={setEditorContent}
-                  persons={persons}
-                  treeId={treeId}
-                  relationships={relationships}
-                  myPersonId={myPersonId}
-                />
+                <Suspense fallback={<div className="min-h-[300px] rounded-lg border"><LoadingSpinner /></div>}>
+                  <StoryEditor
+                    initialContent={null}
+                    onChange={setEditorContent}
+                    persons={persons}
+                    treeId={treeId}
+                    relationships={relationships}
+                    myPersonId={myPersonId}
+                  />
+                </Suspense>
               </FormGroup>
               <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 sm:gap-4">
                 <FormField label="Event Date"><Input type="date" value={eventDate} onChange={e => setEventDate(e.target.value)} /></FormField>

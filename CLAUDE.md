@@ -77,6 +77,8 @@ Open-source genealogy app focused on storytelling and memories.
 - **Forms**: Wrap one control in `FormField` and several in `FormGroup` (`components/common/FormField.tsx`), so that labels are linked without ids
 - **Page size**: A page loads its record and lays out sections from `components/<feature>/`; each section holds its own dialogs, state and mutations
 - **Graph preferences**: Read and change them with `useGraphSettings(treeId)` in React components
+- **Heavy libraries**: Load Leaflet, `family-chart` and Lexical editor components with `lazy()` and `Suspense`; add pages to `App.tsx` with the route's `lazy`
+- **People lists**: `personsQuery` returns `PersonSummary`; use `personQuery` where the biography or education is shown
 - **Choosing people**: Use `PersonPicker`; for other suggestions build on `components/ui/combobox.tsx`
 - **Paged lists**: Use `usePagination` with `Pagination`, and `ScrollTable` for tables that fill the page
 - **Delete confirmations**: All destructive actions must use `ConfirmDialog` component. All delete buttons must have `disabled={mut.isPending}`.

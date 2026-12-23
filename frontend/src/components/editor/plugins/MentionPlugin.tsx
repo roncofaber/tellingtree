@@ -8,16 +8,16 @@ import {
 } from "@lexical/react/LexicalTypeaheadMenuPlugin";
 import { TextNode } from "lexical";
 import { $createMentionNode } from "../nodes/MentionNode";
-import type { Person } from "@/types/person";
+import type { PersonSummary } from "@/types/person";
 import type { Relationship } from "@/types/relationship";
 import { getFullName, matchesName } from "@/lib/person";
 
 class MentionOption extends MenuOption {
-  person: Person;
+  person: PersonSummary;
   displayName: string;
   shortcut?: string;
 
-  constructor(person: Person, shortcut?: string) {
+  constructor(person: PersonSummary, shortcut?: string) {
     const name = getFullName(person);
     super(shortcut ?? name);
     this.person = person;
@@ -27,23 +27,23 @@ class MentionOption extends MenuOption {
 }
 
 interface MentionPluginProps {
-  persons: Person[];
+  persons: PersonSummary[];
   myPersonId?: string | null;
   relationships?: Relationship[];
 }
 
 function resolveRelatives(
   myId: string,
-  persons: Person[],
+  persons: PersonSummary[],
   relationships: Relationship[]
-): Map<string, Person[]> {
-  const personMap = new Map<string, Person>();
+): Map<string, PersonSummary[]> {
+  const personMap = new Map<string, PersonSummary>();
   for (const p of persons) personMap.set(p.id, p);
 
-  const parents: Person[] = [];
-  const children: Person[] = [];
-  const spouses: Person[] = [];
-  const siblings: Person[] = [];
+  const parents: PersonSummary[] = [];
+  const children: PersonSummary[] = [];
+  const spouses: PersonSummary[] = [];
+  const siblings: PersonSummary[] = [];
 
   for (const r of relationships) {
     if (r.relationship_type === "parent") {
@@ -83,7 +83,7 @@ function resolveRelatives(
     }
   }
 
-  const result = new Map<string, Person[]>();
+  const result = new Map<string, PersonSummary[]>();
   result.set("parents", parents);
   result.set("children", children);
   result.set("spouse", spouses);
@@ -201,7 +201,7 @@ export function MentionPlugin({ persons, myPersonId, relationships = [] }: Menti
     // Smart shortcuts (only if myPersonId is set)
     if (myPersonId && relatives) {
       const me = persons.find(p => p.id === myPersonId);
-      const shortcuts: { keyword: string; persons: Person[] }[] = [
+      const shortcuts: { keyword: string; persons: PersonSummary[] }[] = [
         { keyword: "me", persons: me ? [me] : [] },
         { keyword: "dad", persons: (relatives.get("parents") ?? []).filter(p => p.gender === "male" || p.gender === "m") },
         { keyword: "mom", persons: (relatives.get("parents") ?? []).filter(p => p.gender === "female" || p.gender === "f") },

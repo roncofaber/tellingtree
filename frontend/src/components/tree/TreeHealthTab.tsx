@@ -9,13 +9,13 @@ import { Button } from "@/components/ui/button";
 import { LoadingSpinner } from "@/components/common/LoadingSpinner";
 import { PersonCompare } from "@/components/tree/PersonCompare";
 import { AlertTriangle, CheckCircle, ChevronDown, ChevronUp, GitCompareArrows, X } from "lucide-react";
-import type { Person } from "@/types/person";
+import type { PersonSummary } from "@/types/person";
 
 interface Issue {
   type: "duplicate" | "missing-date" | "missing-gender" | "ungeocoded" | "orphan" | "no-bio" | "unrealistic-age";
   severity: "warning" | "info";
   label: string;
-  persons: Person[];
+  persons: PersonSummary[];
 }
 
 // ─── localStorage helpers ─────────────────────────────────────────────────────
@@ -32,7 +32,7 @@ function saveDismissed(treeId: string, set: Set<string>) {
 }
 
 // Duplicate groups are dismissed by a key over all person IDs in the group
-function dupKey(persons: Person[]) {
+function dupKey(persons: PersonSummary[]) {
   return `duplicate:${persons.map(p => p.id).sort().join(":")}`;
 }
 
@@ -65,7 +65,7 @@ export function TreeHealthTab({ treeId }: { treeId: string }) {
     const result: Issue[] = [];
 
     // Duplicates
-    const nameMap = new Map<string, Person[]>();
+    const nameMap = new Map<string, PersonSummary[]>();
     for (const p of persons) {
       const key = nameKey(p);
       if (!key) continue;
@@ -94,7 +94,7 @@ export function TreeHealthTab({ treeId }: { treeId: string }) {
     const orphans = persons.filter(p => !relPersonIds.has(p.id));
     if (orphans.length > 0) result.push({ type: "orphan", severity: "warning", label: "No relationships (disconnected)", persons: orphans });
 
-    const noBio = persons.filter(p => !p.bio);
+    const noBio = persons.filter(p => !p.has_bio);
     if (noBio.length > 0) result.push({ type: "no-bio", severity: "info", label: "Missing biography", persons: noBio });
 
     const currentYear = new Date().getFullYear();

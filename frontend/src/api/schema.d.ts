@@ -1688,10 +1688,10 @@ export interface components {
              */
             created_at: string;
         };
-        /** PaginatedResponse[PersonResponse] */
-        PaginatedResponse_PersonResponse_: {
+        /** PaginatedResponse[PersonSummary] */
+        PaginatedResponse_PersonSummary_: {
             /** Items */
-            items: components["schemas"]["PersonResponse"][];
+            items: components["schemas"]["PersonSummary"][];
             /** Total */
             total: number;
             /** Skip */
@@ -1816,11 +1816,6 @@ export interface components {
              * Format: uuid
              */
             id: string;
-            /**
-             * Tree Id
-             * Format: uuid
-             */
-            tree_id: string;
             /** Given Name */
             given_name: string | null;
             /** Family Name */
@@ -1869,24 +1864,99 @@ export interface components {
             occupation: string | null;
             /** Nationalities */
             nationalities: string[] | null;
-            /** Education */
-            education: string | null;
-            /** Bio */
-            bio: string | null;
+            /** Has Bio */
+            has_bio: boolean;
             /** Profile Picture Id */
             profile_picture_id: string | null;
-            /** Deleted At */
-            deleted_at: string | null;
             /**
              * Created At
              * Format: date-time
              */
             created_at: string;
             /**
+             * Tree Id
+             * Format: uuid
+             */
+            tree_id: string;
+            /** Education */
+            education: string | null;
+            /** Bio */
+            bio: string | null;
+            /** Deleted At */
+            deleted_at: string | null;
+            /**
              * Updated At
              * Format: date-time
              */
             updated_at: string;
+        };
+        /**
+         * PersonSummary
+         * @description A person as listed: everything but the long texts.
+         */
+        PersonSummary: {
+            /**
+             * Id
+             * Format: uuid
+             */
+            id: string;
+            /** Given Name */
+            given_name: string | null;
+            /** Family Name */
+            family_name: string | null;
+            /** Maiden Name */
+            maiden_name: string | null;
+            /** Nickname */
+            nickname: string | null;
+            /** Birth Date */
+            birth_date: string | null;
+            /** Birth Date Qualifier */
+            birth_date_qualifier: string | null;
+            /** Birth Date 2 */
+            birth_date_2: string | null;
+            /** Birth Date Precision */
+            birth_date_precision: ("day" | "month" | "year") | null;
+            /** Birth Date 2 Precision */
+            birth_date_2_precision: ("day" | "month" | "year") | null;
+            /** Birth Date Original */
+            birth_date_original: string | null;
+            /** Death Date */
+            death_date: string | null;
+            /** Death Date Qualifier */
+            death_date_qualifier: string | null;
+            /** Death Date 2 */
+            death_date_2: string | null;
+            /** Death Date Precision */
+            death_date_precision: ("day" | "month" | "year") | null;
+            /** Death Date 2 Precision */
+            death_date_2_precision: ("day" | "month" | "year") | null;
+            /** Death Date Original */
+            death_date_original: string | null;
+            /** Birth Location */
+            birth_location: string | null;
+            /** Birth Place Id */
+            birth_place_id: string | null;
+            /** Death Location */
+            death_location: string | null;
+            /** Death Place Id */
+            death_place_id: string | null;
+            /** Gender */
+            gender: string | null;
+            /** Is Living */
+            is_living: boolean | null;
+            /** Occupation */
+            occupation: string | null;
+            /** Nationalities */
+            nationalities: string[] | null;
+            /** Has Bio */
+            has_bio: boolean;
+            /** Profile Picture Id */
+            profile_picture_id: string | null;
+            /**
+             * Created At
+             * Format: date-time
+             */
+            created_at: string;
         };
         /** PersonUpdate */
         PersonUpdate: {
@@ -3494,7 +3564,7 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": components["schemas"]["PaginatedResponse_PersonResponse_"];
+                    "application/json": components["schemas"]["PaginatedResponse_PersonSummary_"];
                 };
             };
             /** @description Validation Error */

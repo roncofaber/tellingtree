@@ -17,13 +17,13 @@ import { useTreeRole } from "@/hooks/useTreeRole";
 import { formatFlexDate } from "@/lib/dates";
 import { getFullName, getInitials } from "@/lib/person";
 import { placeQuery } from "@/lib/queries";
-import type { Person } from "@/types/person";
+import type { Person, PersonSummary } from "@/types/person";
 
 export function PersonHeader({ treeId, treeSlug, person, persons, onEdit }: {
   treeId: string;
   treeSlug: string;
   person: Person;
-  persons: Person[];
+  persons: PersonSummary[];
   onEdit: () => void;
 }) {
   const navigate = useNavigate();

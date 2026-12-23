@@ -1,9 +1,9 @@
-import { useMemo, useState } from "react";
+import { lazy, Suspense, useMemo, useState } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { updatePerson } from "@/api/persons";
 import { searchPlaces, updatePlace } from "@/api/places";
 import { FormField } from "@/components/common/FormField";
-import { PickerMap } from "@/components/tree/PlacesMap";
+import { LoadingSpinner } from "@/components/common/LoadingSpinner";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Dialog, DialogContent, DialogHeader, DialogTitle } from "@/components/ui/dialog";
@@ -14,6 +14,8 @@ import { getFullName } from "@/lib/person";
 import { personsQuery } from "@/lib/queries";
 import { queryKeys } from "@/lib/queryKeys";
 import type { Place } from "@/types/place";
+
+const PickerMap = lazy(() => import("@/components/tree/PlacesMap").then(m => ({ default: m.PickerMap })));
 
 export function EditPlaceDialog({ place, treeId, onClose }: { place: Place | null; treeId: string; onClose: () => void }) {
   const [displayName, setDisplayName] = useState(place?.display_name ?? "");
@@ -156,11 +158,13 @@ export function EditPlaceDialog({ place, treeId, onClose }: { place: Place | nul
             {showPicker && (
               <div className="mt-2 rounded-lg overflow-hidden border">
                 <p className="text-xs text-muted-foreground px-2 py-1 bg-muted border-b">Click on the map to set coordinates</p>
-                <PickerMap
-                  lat={lat ? parseFloat(lat) : null}
-                  lon={lon ? parseFloat(lon) : null}
-                  onPick={handleMapPick}
-                />
+                <Suspense fallback={<div className="h-[200px]"><LoadingSpinner /></div>}>
+                  <PickerMap
+                    lat={lat ? parseFloat(lat) : null}
+                    lon={lon ? parseFloat(lon) : null}
+                    onPick={handleMapPick}
+                  />
+                </Suspense>
               </div>
             )}
           </div>

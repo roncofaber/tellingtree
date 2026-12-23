@@ -1,14 +1,17 @@
+import { lazy, Suspense } from "react";
 import { Field } from "@base-ui/react/field";
 import { useQuery } from "@tanstack/react-query";
 import { FormField, FormGroup } from "@/components/common/FormField";
+import { LoadingSpinner } from "@/components/common/LoadingSpinner";
 import { PersonPicker } from "@/components/common/PersonPicker";
-import { GraphPreview } from "@/components/tree-settings/GraphPreview";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { useGraphSettings } from "@/hooks/useGraphSettings";
 import { EMPTY_LIST } from "@/lib/constants";
 import { getResolvedLayout, getResolvedStyle, type GraphLayout, type GraphStyle } from "@/lib/graphSettings";
 import { personsQuery } from "@/lib/queries";
+
+const GraphPreview = lazy(() => import("@/components/tree-settings/GraphPreview").then(m => ({ default: m.GraphPreview })));
 
 function rgbToHex(color: string): string {
   if (color.startsWith("#")) return color.length === 4
@@ -141,7 +144,7 @@ export function AppearanceSettings({ treeId }: { treeId: string }) {
       <Card>
         <CardHeader className="pb-2"><CardTitle className="text-sm">Live preview</CardTitle></CardHeader>
         <CardContent>
-          <GraphPreview style={style} layout={layout} />
+          <Suspense fallback={<div className="h-[280px]"><LoadingSpinner /></div>}><GraphPreview style={style} layout={layout} /></Suspense>
         </CardContent>
       </Card>
     </>

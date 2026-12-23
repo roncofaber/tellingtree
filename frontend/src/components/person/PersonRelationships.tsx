@@ -13,7 +13,7 @@ import { useTreeMutation } from "@/hooks/useTreeMutation";
 import { useTreeRole } from "@/hooks/useTreeRole";
 import { getFullName, getInitials } from "@/lib/person";
 import { groupRelationships, RELATIONSHIP_GROUPS, RELATIVE_KINDS } from "@/lib/relationships";
-import type { Person } from "@/types/person";
+import type { PersonSummary } from "@/types/person";
 import type { Relationship } from "@/types/relationship";
 
 function dateRange(rel: Relationship) {
@@ -24,8 +24,8 @@ function dateRange(rel: Relationship) {
 export function PersonRelationships({ treeId, treeSlug, person, persons, relationships }: {
   treeId: string;
   treeSlug: string;
-  person: Person;
-  persons: Person[];
+  person: PersonSummary;
+  persons: PersonSummary[];
   relationships: Relationship[];
 }) {
   const { canEdit } = useTreeRole();

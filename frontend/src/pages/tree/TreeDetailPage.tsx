@@ -14,12 +14,12 @@ import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { Card, CardContent } from "@/components/ui/card";
 import { LoadingSpinner } from "@/components/common/LoadingSpinner";
 import { ErrorMessage } from "@/components/common/ErrorMessage";
-import { PlacesMap } from "@/components/tree/PlacesMap";
 import { PeopleTabWrapper } from "@/components/tree/PeopleTabWrapper";
 import { MediaTab }         from "@/components/tree/MediaTab";
 import { useTreeTabShortcuts } from "@/hooks/useKeyboardShortcuts";
 import { TreeSearch } from "@/components/tree/TreeSearch";
 
+const PlacesMap = lazy(() => import("@/components/tree/PlacesMap").then(m => ({ default: m.PlacesMap })));
 const GraphTab  = lazy(() => import("@/components/graph/GraphTab").then(m => ({ default: m.GraphTab })));
 const StoriesTab = lazy(() => import("@/components/tree/StoriesTab").then(m => ({ default: m.StoriesTab })));
 const MapTab    = lazy(() => import("@/components/tree/MapTab").then(m => ({ default: m.MapTab })));
@@ -73,7 +73,7 @@ function DashboardTab({ treeId, treeSlug }: { treeId: string; treeSlug: string }
         if (y > maxYear) maxYear = y;
       }
       if (p.birth_location || p.birth_place_id) withLocation++;
-      if (p.bio) withBio++;
+      if (p.has_bio) withBio++;
       if (p.is_living === true) living++;
       if (p.is_living === false) deceased++;
       if (p.nationalities) allNationalities.push(...p.nationalities);
@@ -228,7 +228,7 @@ function DashboardTab({ treeId, treeSlug }: { treeId: string; treeSlug: string }
         {/* Map — 3/5 */}
         {geocodedPlaces.length > 0 ? (
           <div className="lg:col-span-3 overflow-hidden relative z-0 rounded-xl ring-1 ring-foreground/10 min-h-[300px]">
-            <PlacesMap places={geocodedPlaces} />
+            <Suspense fallback={<LoadingSpinner />}><PlacesMap places={geocodedPlaces} /></Suspense>
           </div>
         ) : (
           <Card className="lg:col-span-3">

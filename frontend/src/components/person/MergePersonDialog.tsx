@@ -5,12 +5,12 @@ import { Button } from "@/components/ui/button";
 import { Dialog, DialogContent, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { useTreeMutation } from "@/hooks/useTreeMutation";
 import { getFullName } from "@/lib/person";
-import type { Person } from "@/types/person";
+import type { PersonSummary } from "@/types/person";
 
 interface Props {
   treeId: string;
-  person: Person;
-  persons: Person[];
+  person: PersonSummary;
+  persons: PersonSummary[];
   onClose: () => void;
 }
 

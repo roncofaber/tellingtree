@@ -9,17 +9,17 @@ import { useTreeRole } from "@/hooks/useTreeRole";
 import { EMPTY_LIST } from "@/lib/constants";
 import { formatFlexDate } from "@/lib/dates";
 import { genderColor, getFullName, getInitials } from "@/lib/person";
-import { storiesQuery } from "@/lib/queries";
+import { personQuery, storiesQuery } from "@/lib/queries";
 import { groupRelationships, RELATIONSHIP_GROUPS, RELATIVE_KINDS } from "@/lib/relationships";
-import type { Person } from "@/types/person";
+import type { PersonSummary } from "@/types/person";
 import type { Relationship } from "@/types/relationship";
 
 export function GraphPersonPanel({
   person, persons, relationships, placeById, treeId, treeSlug,
   onSelect, onRecenter, onAddRelative, onClose,
 }: {
-  person: Person;
-  persons: Person[];
+  person: PersonSummary;
+  persons: PersonSummary[];
   relationships: Relationship[];
   placeById: Map<string, string>;
   treeId: string;
@@ -50,6 +50,7 @@ export function GraphPersonPanel({
   });
   const groups = groupRelationships(personRels, p.id);
 
+  const { data: full } = useQuery(personQuery(treeId, p.id));
   const { data: stories = EMPTY_LIST } = useQuery(storiesQuery(treeId, { person_id: p.id }));
 
   return (
@@ -103,7 +104,7 @@ export function GraphPersonPanel({
         )}
 
         {/* About */}
-        {(p.gender || p.occupation || p.nationalities?.length || p.education) && (
+        {(p.gender || p.occupation || p.nationalities?.length || full?.education) && (
           <div className="space-y-1.5 text-sm">
             {p.occupation && (
               <div className="flex items-center gap-2">
@@ -117,21 +118,21 @@ export function GraphPersonPanel({
                 <span>{p.nationalities.join(", ")}</span>
               </div>
             ) : null}
-            {p.education && (
+            {full?.education && (
               <div className="flex items-center gap-2">
                 <BookOpen className="h-3.5 w-3.5 text-muted-foreground shrink-0" />
-                <span className="text-xs">{p.education}</span>
+                <span className="text-xs">{full?.education}</span>
               </div>
             )}
           </div>
         )}
 
         {/* Bio */}
-        {p.bio && (
+        {full?.bio && (
           <div>
             <p className="text-xs font-semibold uppercase tracking-wide text-muted-foreground mb-1">Bio</p>
-            <p className={`text-sm whitespace-pre-wrap ${bioExpanded ? "" : "line-clamp-4"}`}>{p.bio}</p>
-            {p.bio.length > 200 && (
+            <p className={`text-sm whitespace-pre-wrap ${bioExpanded ? "" : "line-clamp-4"}`}>{full.bio}</p>
+            {full.bio.length > 200 && (
               <button className="text-xs text-primary hover:underline mt-1" onClick={() => setBioExpanded(e => !e)}>
                 {bioExpanded ? "Show less" : "Show more"}
               </button>

@@ -1,9 +1,9 @@
 import { apiClient } from "./client";
 import type { PaginatedResponse, Schemas } from "@/types/api";
-import type { Person } from "@/types/person";
+import type { Person, PersonSummary } from "@/types/person";
 
 export function listPersons(treeId: string, skip = 0, limit = 20) {
-  return apiClient.get<PaginatedResponse<Person>>(
+  return apiClient.get<PaginatedResponse<PersonSummary>>(
     `/trees/${treeId}/persons`,
     { skip: String(skip), limit: String(limit) }
   );

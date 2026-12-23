@@ -4,7 +4,7 @@ import uuid
 from datetime import date
 
 from app.schemas.common import PaginatedResponse
-from app.schemas.person import PersonResponse
+from app.schemas.person import PersonResponse, PersonSummary
 from client._base import BaseClient
 
 
@@ -24,14 +24,14 @@ class PersonsClient(BaseClient):
         tree_id: uuid.UUID | str,
         skip: int = 0,
         limit: int = 20,
-    ) -> PaginatedResponse[PersonResponse]:
+    ) -> PaginatedResponse[PersonSummary]:
         resp = self._get(
             f"/trees/{self._sid(tree_id)}/persons",
             params={"skip": skip, "limit": limit},
         )
         data = resp.json()
-        data["items"] = [PersonResponse.model_validate(i) for i in data["items"]]
-        return PaginatedResponse[PersonResponse].model_validate(data)
+        data["items"] = [PersonSummary.model_validate(i) for i in data["items"]]
+        return PaginatedResponse[PersonSummary].model_validate(data)
 
     def create(
         self,

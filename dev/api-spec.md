@@ -49,7 +49,7 @@ Note: `GET /trees/:tree_id` accepts tree slug or UUID.
 
 | Method | Path | Auth | Role | Description |
 |--------|------|------|------|-------------|
-| GET | /trees/:tree_id/persons | Yes | viewer+ | List persons (paginated) |
+| GET | /trees/:tree_id/persons | Yes | viewer+ | List persons (paginated), with `has_bio` instead of `bio` and `education` |
 | POST | /trees/:tree_id/persons | Yes | editor+ | Create person |
 | GET | /trees/:tree_id/persons/:person_id | Yes | viewer+ | Get person details |
 | PUT | /trees/:tree_id/persons/:person_id | Yes | editor+ | Update person |

@@ -15,14 +15,14 @@ import { TableRowsSkeleton } from "@/components/common/Skeleton";
 import { useTreeRole } from "@/hooks/useTreeRole";
 import { usePagination } from "@/hooks/usePagination";
 import { AddPersonDialog } from "@/components/common/AddPersonDialog";
-import type { Person } from "@/types/person";
+import type { PersonSummary } from "@/types/person";
 import { getFullName, matchesName, nameKey } from "@/lib/person";
 import { Pagination } from "@/components/common/Pagination";
 import { ScrollTable } from "@/components/common/ScrollTable";
 
 type SortKey = "name-asc" | "name-desc" | "birth-asc" | "birth-desc" | "added-desc";
 
-function sortPersons(persons: Person[], sort: SortKey): Person[] {
+function sortPersons(persons: PersonSummary[], sort: SortKey): PersonSummary[] {
   return [...persons].sort((a, b) => {
     const nameA = nameKey(a);
     const nameB = nameKey(b);
@@ -133,7 +133,7 @@ export function PersonsTab({ treeId }: { treeId: string }) {
             {filtered.length} / {data?.length ?? 0} people
           </span>
         </div>
-        {canEdit && <Button className="h-8 shrink-0" onClick={() => setAddDialogOpen(true)}>+ Add Person</Button>}
+        {canEdit && <Button className="h-8 shrink-0" onClick={() => setAddDialogOpen(true)}>+ Add PersonSummary</Button>}
         <AddPersonDialog open={addDialogOpen} treeId={treeId} onClose={() => setAddDialogOpen(false)} />
       </div>
 
