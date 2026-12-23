@@ -20,7 +20,7 @@ import { MediaTab }         from "@/components/tree/MediaTab";
 import { useTreeTabShortcuts } from "@/hooks/useKeyboardShortcuts";
 import { TreeSearch } from "@/components/tree/TreeSearch";
 
-const GraphTab  = lazy(() => import("@/components/tree/GraphTab").then(m => ({ default: m.GraphTab })));
+const GraphTab  = lazy(() => import("@/components/graph/GraphTab").then(m => ({ default: m.GraphTab })));
 const StoriesTab = lazy(() => import("@/components/tree/StoriesTab").then(m => ({ default: m.StoriesTab })));
 const MapTab    = lazy(() => import("@/components/tree/MapTab").then(m => ({ default: m.MapTab })));
 

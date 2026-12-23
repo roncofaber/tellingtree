@@ -42,7 +42,7 @@ frontend/
 ├── src/
 │   ├── api/          # Typed API client (fetch wrapper + per-resource modules)
 │   ├── contexts/     # AuthContext — tokens, login, logout, auto-refresh
-│   ├── components/   # UI: layout/, common/, tree/, ui/ (Shadcn auto-generated)
+│   ├── components/   # UI: layout/, common/, graph/, person/, places/, tree/, tree-settings/, ui/ (Shadcn auto-generated)
 │   ├── pages/        # Route-level components
 │   ├── lib/          # queries, queryKeys, queryClient, constants, utils
 │   └── types/        # TypeScript interfaces mirroring API schemas
