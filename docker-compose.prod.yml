@@ -40,7 +40,8 @@ services:
       dockerfile: Dockerfile.frontend
     restart: unless-stopped
     ports:
-      - "80:80"
+      # Clients that skip the tunnel could fake their address
+      - "127.0.0.1:80:80"
     depends_on:
       - app
     networks:

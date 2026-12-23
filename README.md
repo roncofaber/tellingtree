@@ -45,7 +45,7 @@ cp .env.production.example .env.production
 docker compose --env-file .env.production -f docker-compose.prod.yml up -d --build
 ```
 
-Migrations run when the API starts. Sign-in needs HTTPS, because the session cookie is only sent over a secure connection.
+The app is reachable through the tunnel, and on the server itself at `http://localhost`. Migrations run when the API starts. Sign-in needs HTTPS, because the session cookie is only sent over a secure connection.
 
 ### Option B: Manual setup
 
